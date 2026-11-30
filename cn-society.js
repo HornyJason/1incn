@@ -42,7 +42,7 @@
     if(l.age>=18&&l.flags.familyCrisisAge!==l.age&&!l.partner&&!l.spouse&&!l.romance?.candidate&&r.chance(.02)){if(meet(l,'日常相识'))log(l,'story',`${l.romance.candidate.name}说，想找个时间和你单独见面。`);}
     estate(l,log);
   }
-  function decisions(l,{dec,opt}){
+  function decisions(l,{dec,opt,log}){
     normalize(l);const f=l.fam.funeral[0];
     if(f&&l.age<18)return [dec(l,'funeral_'+f.key+'_'+f.age,'家人陪你告别',`亲人陪在你身边，告诉你${f.key==='father'?'爸爸':'妈妈'}不会再回来了。家里的大人已经在安排后事。`,[opt('和亲人一起送别','费用由家庭承担',l=>{l.fam.funeral.shift();l.fam.estate.cash=Math.max(0,l.fam.estate.cash-10000);return '亲人牵着你的手，陪你走完了这段难懂的告别。你把熟悉的声音和样子，慢慢留在了记忆里。';})])];
     if(f)return [dec(l,'funeral_'+f.key+'_'+f.age,'家里的告别',`电话那头停了很久，才低声说：“${f.key==='father'?'你爸':'你妈'}今天走了。家里人都在……你要回来吗？路上别着急。”`,[
@@ -50,11 +50,13 @@
       opt('委托亲人协助，远程安排后事','后事支出 10,000 元',l=>{l.savings-=10000;l.fam.funeral.shift();return '你和亲人一遍遍通电话，安排好后事。夜深时，你独自翻了很久的旧相册。';})])];
     const c=l.romance?.candidate;
     if(c){const can=c.sex===G.CNQueer.partnerSex(l);return [dec(l,'relationship_'+l.age+'_'+l.romance.count,c.confession?'旧相识说出了心事':'愿意和这个人更进一步吗？',c.confession?`${c.name}告诉你自己喜欢同性，也坦诚了对你的感情。`:`你和${c.name}慢慢熟悉起来，对方向你表达了好感。`,[
-      ...(can?[opt('试着认真交往','彼此了解，慢慢相处',l=>{l.partner={...c,sinceAge:l.age};l.flags.familyMilestoneAge=l.age;l.romance.candidate=null;l.stats.happy+=4;return `你答应和${c.name}交往。你们约好，有不舒服的事要坦诚地说。`;},2)]:[]),
+      ...(can?[opt('试着认真交往','彼此了解，慢慢相处',l=>{l.partner={...c,sinceAge:l.age};delete l.done.marriage;delete l.done.commitment;l.flags.familyMilestoneAge=l.age;l.romance.candidate=null;l.stats.happy+=4;return `你答应和${c.name}交往。你们约好，有不舒服的事要坦诚地说。`;},2)]:[]),
       opt(can?'先做朋友，不开始交往':'谢谢信任，坦诚说明没有同样的感情','尊重彼此的感受',l=>{l.romance.candidate=null;return `你认真回应了${c.name}，说明自己的感受，没有勉强开始一段关系。`;},2)])];}
-    if(l.partner&&l.age-l.partner.sinceAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&l.romance?.proposal)return [dec(l,'proposal_'+l.age,`${l.partner.name}想和你谈谈未来`,'对方认真地问，愿不愿意把今后的生活放在一起。',[
-      opt(l.partner.sex===l.sex?'作出长期相伴的承诺':'答应，一起准备结婚','商量住处与共同生活',l=>{l.spouse={...l.partner,marriedAge:l.age,...(l.partner.sex===l.sex?{union:'partnership'}:{})};l.flags.familyMilestoneAge=l.age;l.partner=null;l.romance.proposal=false;l.done.marriage=true;l.done.commitment=true;return `你和${l.spouse.name}决定一起走下去，开始商量两个人的日常。`;}),
-      opt('还需要一点时间','继续交往',l=>{l.romance.proposal=false;return '你说出了自己的顾虑。对方听完以后，你们决定再相处一段时间。';},2)])];
+    if(l.partner&&l.age-l.partner.sinceAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&l.romance?.proposal){
+      if(l.partner.sex!==l.sex)return G.CNFamily.marriage(l,{dec,opt,log},true);
+      return [dec(l,'proposal_'+l.age,`${l.partner.name}想和你谈谈未来`,'对方认真地问，愿不愿意把今后的生活放在一起。',[
+      opt('作出长期相伴的承诺','商量住处与共同生活',l=>{l.spouse={...l.partner,marriedAge:l.age,union:'partnership'};l.flags.familyMilestoneAge=l.age;l.partner=null;l.romance.proposal=false;l.done.commitment=true;return `你和${l.spouse.name}决定一起走下去，开始商量两个人的日常。`;}),
+      opt('还需要一点时间','继续交往',l=>{l.romance.proposal=false;return '你说出了自己的顾虑。对方听完以后，你们决定再相处一段时间。';},2)])];}
     return null;
   }
   G.CNSociety={normalize,friend,companion,hasFamily,parentsAlive,onParentDeath,meet,year,estate,decisions};

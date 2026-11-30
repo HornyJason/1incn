@@ -12,8 +12,8 @@
     const kinds = {
       schoolLetter:l.seed%2===0?{kind:'notice',doc:'毕业同学录',from:`小学同桌 ${desk.name}`,msgs:[`${name(l)}同学：`,'最难忘的事：课间一起跑去操场，回教室时总是踩着铃声。','想对你说：希望你去新的学校，也能遇到聊得来的朋友。','我们的约定：以后见面，讲讲各自去过的地方。','这一页，留给你写下我们的故事。']}:{kind:'letter',from:`小学同桌 ${desk.name}`,msgs:[`${name(l)}：`,`毕业纪念册传到我这里的时候，我想了半天，不知道写什么。`,`还记得我们趁课间跑去操场吗？你说以后要去看看很远的地方。`,`上了初中，也别忘了给我写信。祝你暑假快乐！`]},
       homeLetter:{kind:'letter',from:parent,msgs:[`${l.name.mei}：`,`放进行李的那封信，你应该看到了吧。到了新的地方，要记得按时吃饭，不要总舍不得花钱。`,`家里一切都好，窗台上的那盆花又开了。遇到不开心的事，也可以和我们说。`,`不必每次都报喜。照顾好自己，想家了就打电话。等放假回家，给你做爱吃的菜。`]},
-      interest:{kind:'line',from:'班级活动群',msgs:['这学期的课外活动开始报名啦。','运动、阅读、音乐都可以试试。你想参加哪一项？']},
-      schoolLife:{kind:'notice',doc:'班级活动通知',from:'班主任',msgs:['亲爱的同学：','新学期的班级活动开始了。你可以和同学一起参与，也可以认真完成一份自己的作品。','不用做得完美，试一试就很好。']},
+      interest:{kind:'line',from:'班级活动群',msgs:[d.text]},
+      schoolLife:{kind:'notice',doc:d.title,from:'班主任',msgs:[d.text]},
       zhongkao:{kind:'exam',doc:'中考志愿确认表',head:`${l.year} 年高中阶段学校招生`,sub:'升学意向'},
       further:{kind:'exam',doc:l.edu.stage==='hs'?'高考志愿确认表':'毕业去向意向表',head:`${l.year} 年毕业生去向登记`,sub:'下一步的选择'},
       major:{kind:'exam',doc:'专业志愿表',head:`${l.year} 年高校招生志愿`,sub:'专业意向'},
@@ -43,7 +43,8 @@
       children:[{say:'我们一起做好准备，也一起分担照料。',reply:'嗯，不是一个人的事，我们一起慢慢来。'},{say:'先把现在的日子过好，过阵子再认真聊。',reply:'好，不急，我们都想清楚再说。'},{say:'我想把心力留给彼此和现在的生活。',reply:'谢谢你认真说出来，我们一起把日子过好。'}],
       sameConfession:[{say:'谢谢你愿意告诉我。但我没有同样的感情，不能勉强答应。',reply:'谢谢你认真回答。我明白了，也会照顾好自己的感受。'},{say:'我没有同样的心动。我们先留一点空间，好吗？',reply:'好，我尊重你的边界。'}]
     };
-    return {...common,...(dynamic || kinds[d.id] || special || {kind:'sheet'}),replies:replies[d.id] || []};
+    const negotiation=d.terms?{kind:'sign',doc:'婚前商议单',terms:d.terms}:null;
+    return {...common,...(negotiation || dynamic || kinds[d.id] || special || {kind:'sheet'}),replies:replies[d.id] || []};
   }
 
   const $ = s => G.document.querySelector(s);
@@ -81,7 +82,7 @@
       if(p.kind==='exam'){el?.querySelector('.ov')?.classList.add('on');later(650,finish);}
       else if(p.kind==='sign'){
         // 仅表达确认当前选择，拒绝/维持现状不会盖上“同意”的印章。
-        const decline=/暂不|暂时|继续当前|继续工作|先不|不急|保持|租房|家庭住处/.test(p.options.find(o=>o.i===i)?.label || '');
+        const decline=/暂不|暂时|继续当前|继续工作|先不|不急|保持|租房|家庭住处|继续交往|分开|坦白办不到|坚持原方案|商量简办/.test(p.options.find(o=>o.i===i)?.label || '');
         if(decline){paper.classList.add('declined');later(700,finish);}
         else{paper.querySelector('.sig').classList.add('on');later(900,()=>{paper.querySelector('.hanko').classList.add('on');sound('land');});later(1500,finish);}
       }else finish();

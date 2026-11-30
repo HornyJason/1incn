@@ -62,7 +62,7 @@
   $('#homeMap').innerHTML=mapSVG();
   function seed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
   function newLife(){save();backupCurrent();S.life=E.createLife({seed:seed()});S.progress=0;S.speed=1;$$('[data-speed]').forEach(b=>{const on=b.dataset.speed==='1';b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});S.feedExpanded=false;S.life.started=false;save();renderBirth();go('birth');}
-  function renderBirth(){const l=S.life;$('#jmap').innerHTML=mapSVG(l.birthPref);$('#bPlace').textContent=E.place(l.birthPref,l.birthCity);$('#bTime').textContent=`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日 · ${l.sex==='M'?'男孩':'女孩'} · ${l.born.weight.toFixed(2)} 公斤`;$('#birthTags').innerHTML=[l.origin.settlement,l.origin.family].map(t=>`<span>${esc(t)}</span>`).join('');$('#inSei').value=l.name.sei;$('#inMei').value=l.name.mei;$('#bFamily').innerHTML=familyRows(l,true);$('#familyMood').textContent=['家人亲近 · 一起吃饭，慢慢长大','热热闹闹 · 屋子里有说有笑','安安静静 · 普通日子里的陪伴'][l.seed%3];CNAnimation.birth(l);}
+  function renderBirth(){const l=S.life;$('#jmap').innerHTML=mapSVG(l.birthPref);$('#bPlace').textContent=E.place(l.birthPref,l.birthCity);$('#bTime').textContent=`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日 · ${l.sex==='M'?'男孩':'女孩'} · ${l.born.weight.toFixed(2)} 公斤`;$('#birthTags').innerHTML=[l.origin.settlement,l.origin.family,'初始知识 '+Math.round(l.snaps[0]?.know??l.stats.know)].map(t=>`<span>${esc(t)}</span>`).join('');$('#inSei').value=l.name.sei;$('#inMei').value=l.name.mei;$('#bFamily').innerHTML=familyRows(l,true);$('#familyMood').textContent=['家人亲近 · 一起吃饭，慢慢长大','热热闹闹 · 屋子里有说有笑','安安静静 · 普通日子里的陪伴'][l.seed%3];CNAnimation.birth(l);}
 
   $('#btnBorn').onclick=newLife;
   $('#btnResume').onclick=()=>{try{openLife(store.get('current',null));}catch(e){toast(e.message||'存档无法读取，可以重新出生。');}};
@@ -82,7 +82,7 @@
     if(record?.id===d.id)record.presentation={...p,result:result.map(e=>({t:e.t}))};
     S.choice=null;save();renderLife();return result;
   }
-  function processChoices(){const l=S.life;if(!l?.alive||l.playback)return false;for(let n=0;n<32;n++){const d=E.pendingDecisions(l)[0];if(!d)return true;if(S.auto&&!/^(out_|relationship_|proposal_)/.test(d.id)){resolveDecision(d,E.autoChoice(l,d));continue;}showChoice(d);return false;}throw Error('选择循环超出范围');}
+  function processChoices(){const l=S.life;if(!l?.alive||l.playback)return false;for(let n=0;n<32;n++){const d=E.pendingDecisions(l)[0];if(!d)return true;if(S.auto&&!/^(out_|relationship_|proposal_|marriage(?:_|$))/.test(d.id)){resolveDecision(d,E.autoChoice(l,d));continue;}showChoice(d);return false;}throw Error('选择循环超出范围');}
   function advance(manual=false){
     const l=S.life;if(!l||S.view!=='life'||document.querySelector('dialog[open]'))return;
     if(l.playback){CNPlayback.update(l,1);CNPlayback.finish(l);renderLife();if(!l.alive){complete(l);return;}}
@@ -131,7 +131,8 @@
 
   function familyRows(l,birth=false){const f=l.fam;
     const parent=p=>p?`${esc((p.sei||'')+p.name)} · ${p.alive?(p.age0+l.age)+' 岁 · '+esc(p.job.title)+' · 健康 '+Math.round(p.health??75):'享年 '+(p.deathAge??p.age0+l.age)+' 岁'}`:'暂无记录';
-    return `<dt>家庭住处</dt><dd>${esc(!birth&&l.flags.livingWithChild?l.flags.livingWithChild.city+' · 和'+l.flags.livingWithChild.name+'一家同住':l.house?.name||f.home)}</dd><dt>父亲</dt><dd>${parent(f.father)}</dd><dt>母亲</dt><dd>${parent(f.mother)}</dd>${birth?`<dt>家庭年收入</dt><dd>约 ${esc(E.money(f.parentHH))}</dd><dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+'（'+s.age+'岁）').join('、'):'暂时是家里唯一的孩子'}</dd>`:`<dt>学历 / 学习</dt><dd>${esc(l.eduDone||l.edu.label)}${l.edu.major?' · '+esc(l.edu.major):''}</dd><dt>伴侣</dt><dd>${esc(l.spouse?.name||l.partner?.name||'暂无')}${l.spouse?(l.spouse.union==='partnership'?' · 长期伴侣':' · 已婚'):l.partner?' · 交往中':''}</dd><dt>孩子</dt><dd>${l.kids.length?l.kids.map(k=>esc(k.name)+(k.adopted?' · 领养':'')+(k.alive===false?'（已故）':'（'+(l.age-k.birthAge)+'岁）')).join('、'):'暂无'}</dd>${l.kids.some(k=>k.grandchild)?`<dt>孙辈</dt><dd>${l.kids.filter(k=>k.grandchild).map(k=>esc(k.grandchild.name)+'（'+(l.age-k.grandchild.birthAge)+'岁）').join('、')}</dd>`:''}<dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+(s.alive===false?'（已故）':'（'+(s.age+l.age)+'岁）')).join('、'):'暂无'}</dd><dt>朋友</dt><dd>${l.friends.map(p=>esc(p.role+' '+p.name)+(p.alive?'':'（已故）')).join('、')}</dd><dt>兴趣</dt><dd>${esc(l.hobbies.join('、')||'慢慢探索中')}</dd>${l.age>=6?`<dt>生活重心</dt><dd>${esc(l.focus)}</dd>`:''}`}`;
+    const home=birth?f.home:l.flags.livingWithChild?l.flags.livingWithChild.city+' · 和'+l.flags.livingWithChild.name+'一家同住':l.house?.name||(CNFamily.spouseHome(l)?'与伴侣同住婚房':f.home);
+    return `<dt>家庭住处</dt><dd>${esc(home)}</dd><dt>父亲</dt><dd>${parent(f.father)}</dd><dt>母亲</dt><dd>${parent(f.mother)}</dd>${birth?`<dt>家庭年收入</dt><dd>约 ${esc(E.money(f.parentHH))}</dd><dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+'（'+s.age+'岁）').join('、'):'暂时是家里唯一的孩子'}</dd>`:`<dt>学历 / 学习</dt><dd>${esc(l.eduDone||l.edu.label)}${l.edu.major?' · '+esc(l.edu.major):''}</dd><dt>伴侣</dt><dd>${esc(l.spouse?.name||l.partner?.name||'暂无')}${l.spouse?(l.spouse.union==='partnership'?' · 长期伴侣':' · 已婚'):l.partner?' · 交往中':''}</dd><dt>孩子</dt><dd>${l.kids.length?l.kids.map(k=>esc(k.name)+(k.adopted?' · 领养':'')+(k.alive===false?'（已故）':'（'+(l.age-k.birthAge)+'岁）')+(k.interest?' · '+esc(k.interest):'')).join('、'):'暂无'}</dd>${l.kids.some(k=>k.grandchild)?`<dt>孙辈</dt><dd>${l.kids.filter(k=>k.grandchild).map(k=>esc(k.grandchild.name)+'（'+(l.age-k.grandchild.birthAge)+'岁）').join('、')}</dd>`:''}<dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+(s.alive===false?'（已故）':'（'+(s.age+l.age)+'岁）')).join('、'):'暂无'}</dd><dt>朋友</dt><dd>${l.friends.map(p=>esc(p.role+' '+p.name)+(p.alive?'':'（已故）')).join('、')}</dd><dt>兴趣</dt><dd>${esc(l.hobbies.join('、')||'慢慢探索中')}</dd>${l.age>=6?`<dt>生活重心</dt><dd>${esc(l.focus)}</dd>`:''}`}`;
   }
 
   function renderSide(){const l=S.life;$('#tab-fam').innerHTML=`<h3>身边的人，日常的事</h3><dl class="famlist">${familyRows(l)}</dl>`;
@@ -150,6 +151,13 @@
   function renderAssets(){clearAssetIntent();$('#assetBody').innerHTML=CNViews.assets(S.life);}
   $('#btnAssets').onclick=()=>{if(!S.life||S.life.age<6)return;S.paused=true;closeMenus();$('#lifeMenu').open=false;renderControls();renderAssets();$('#assetDialog').showModal();};
   $('#assetClose').onclick=()=>$('#assetDialog').close();$('#assetDialog').onclose=clearAssetIntent;
+  $('#assetBody').onsubmit=e=>{
+    if(e.target.id!=='interestPlan')return;
+    e.preventDefault();
+    const result=E.transact(S.life,'exploreInterest',{name:$('#interestName').value});
+    if(result.ok){save();renderLife();renderAssets();}
+    toast(result.message);
+  };
   $('#assetBody').onclick=e=>{const b=e.target.closest('[data-asset]');if(!b||b.disabled)return;
     if(assetIntent?.button===b){const {action,args}=assetIntent;clearAssetIntent();b.disabled=true;const result=E.transact(S.life,action,args);if(result.ok){save();renderLife();}renderAssets();toast(result.message);return;}
     clearAssetIntent();assetIntent={button:b,html:b.innerHTML,action:b.dataset.asset,args:JSON.parse(b.dataset.args||'{}')};const label=b.textContent;b.textContent='确认：'+label;b.dataset.confirming='true';

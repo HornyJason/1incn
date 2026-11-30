@@ -1,0 +1,122 @@
+const assert = require('node:assert/strict');
+for (const file of ['data','engine','cn-data','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine','cn-views','cn-interactions']) {
+  require('../' + file + '.js');
+}
+const E = CNEngine;
+const date = '2026-10-23T08:00:00+08:00';
+
+function make(seed, sex='M', age=30) {
+  const l = E.createLife({seed, sex, date, pref:'河南省'});
+  l.birthCity = l.city = '洛阳';
+  l.rural = true;
+  l.origin.settlement = '乡村';
+  l.age = age;
+  l.year = l.born.y + age;
+  l.edu.stage = 'work';
+  l.flags.livesWithParents = false;
+  l.done = {social:true, ruralCoop:true, festival:true, career:true};
+  l.finances = {year:l.year, balance:0, expense:0, daily:0, pay:0};
+  return l;
+}
+
+function couple(seed, sex, savings) {
+  const l = make(seed, sex);
+  l.partner = {name:'陈清和', sex:sex==='M'?'F':'M', sinceAge:26, alive:true};
+  l.savings = savings;
+  return l;
+}
+
+function findWedding(sex, savings, check) {
+  for (let seed=1; seed<=500; seed++) {
+    const l = couple(seed, sex, savings);
+    const d = E.pendingDecisions(l)[0];
+    if (check(d)) return [l,d];
+  }
+  assert.fail('找不到所需的婚前条件');
+}
+const hasHomeAndCar = d => /自住的婚房/.test(d.terms.join('')) && /代步车/.test(d.terms.join(''));
+const hasGifts = d => d.terms.some(t=>t.startsWith('男方准备彩礼')) && d.terms.some(t=>t.startsWith('女方准备现金陪嫁'));
+const pick = (l,d,label) => {
+  const option = d.options.find(o=>o.label.includes(label));
+  assert.ok(option, label);
+  E.resolve(l,d,option.i);
+};
+
+const [groom,proposal] = findWedding('M',480000,d=>hasHomeAndCar(d)&&hasGifts(d));
+groom.age = 27; groom.year = groom.born.y + 27; groom.partner.sinceAge = 25;
+assert.equal(E.pendingDecisions(groom).some(d=>d.id==='marriage'),false);
+groom.romance = {proposal:true};
+assert.ok(E.pendingDecisions(groom)[0].terms, '收到求婚同样需要经过协商');
+groom.age = 30; groom.year = groom.born.y + 30; groom.partner.sinceAge = 26;
+const before = groom.savings;
+const first = E.pendingDecisions(groom)[0];
+assert.deepEqual(first.terms,proposal.terms);
+assert.equal(CNInteractions.describe(groom,first).doc,'婚前商议单');
+pick(groom,first,'同意原方案');
+assert.ok(groom.spouse && groom.house && groom.car);
+assert.ok(groom.finances.bridePriceOut && groom.finances.dowryIn);
+assert.equal(groom.savings-before,groom.finances.balance);
+assert.equal(groom.finances.expense,groom.finances.assetOut+groom.finances.bridePriceOut+groom.finances.weddingCost+(groom.finances.earlyRepayment||0));
+assert.match(CNViews.budget(groom),/收到陪嫁.*支付彩礼.*婚礼开支/);
+const paid = E.serialize(groom);
+E.resolve(groom,first,0);
+assert.deepEqual(E.serialize(groom),paid,'重复确认不能重复转账或买房');
+
+const [bride,brideDecision] = findWedding('F',100000,d=>hasHomeAndCar(d)&&hasGifts(d)&&d.options[0].label.startsWith('同意原方案'));
+pick(bride,brideDecision,'同意原方案');
+assert.ok(bride.spouse.maritalCar && CNFamily.spouseHome(bride));
+assert.equal(bride.properties.length,0);
+assert.equal(bride.car,null);
+assert.equal(bride.finances.balance,bride.finances.bridePriceIn-bride.finances.dowryOut-bride.finances.weddingCost);
+const married = E.hydrate(E.serialize(bride));
+married.age++; married.year++;
+CNLocal.year(married,{log(){}});
+assert.equal(married.finances.rent,0,'入住伴侣的婚房不再支付租金');
+
+const [broke,strict] = findWedding('M',0,d=>hasHomeAndCar(d)&&d.options.some(o=>o.hint.includes('对方坚持婚前条件')));
+pick(broke,strict,'坦白办不到');
+assert.equal(broke.partner,null);
+assert.equal(broke.spouse,null);
+assert.equal(broke.savings,0);
+assert.equal(broke.car,null);
+assert.equal(broke.properties.length,0);
+assert.match(broke.log.at(-1).t,/分手/);
+
+const [delayed,original] = findWedding('M',0,d=>hasHomeAndCar(d)&&hasGifts(d));
+pick(delayed,original,'两年后再谈');
+const resumed = E.hydrate(E.serialize(delayed));
+resumed.age++; resumed.year++; resumed.romance = {proposal:true};
+assert.equal(E.pendingDecisions(resumed).some(d=>d.id.startsWith('marriage')),false);
+resumed.age++; resumed.year++; resumed.savings=480000;
+const retry = E.pendingDecisions(resumed)[0];
+assert.match(retry.id,/^marriage_/);
+assert.deepEqual(retry.terms.slice(0,4),original.terms.slice(0,4));
+pick(resumed,retry,'同意原方案');
+assert.ok(resumed.spouse && resumed.house && resumed.car);
+
+const [flexible,offer] = findWedding('M',10000,d=>hasHomeAndCar(d)&&d.options.some(o=>o.hint.includes('可商量先租住')));
+pick(flexible,offer,'商量简办');
+assert.ok(flexible.spouse);
+assert.equal(flexible.properties.length,0);
+assert.equal(flexible.car,null);
+assert.equal(flexible.finances.bridePriceOut,undefined);
+
+for (const [age,id] of [[9,'ruralMarket'],[17,'ruralSummer'],[26,'ruralCoop']]) {
+  const l = make(1,'M',age);
+  delete l.done.ruralCoop;
+  const d = E.pendingDecisions(l).find(d=>d.id===id);
+  assert.ok(d);
+  E.resolve(l,d,0);
+  assert.ok(l.done[id]);
+  assert.equal(E.pendingDecisions(l).some(d=>d.id===id),false);
+  const town = make(1,'M',age); town.rural = false; delete town.done.ruralCoop;
+  assert.equal(E.pendingDecisions(town).some(d=>d.id===id),false);
+}
+const returning = make(1,'F',42);
+returning.rural = false;
+const housing = E.pendingDecisions(returning).find(d=>d.id==='housing');
+pick(returning,housing,'回到家乡');
+assert.equal(returning.rural,true,'同一地级市也可以从城区回到老家的村镇');
+assert.equal(returning.flags.livesWithParents,true);
+assert.notEqual(CNLocal.contextualStory(returning,'adult',['普通日常']),'普通日常');
+console.log('通过农村日常、三段选择和同城返乡，以及婚前条件、协商分手、两年延期存档、双方彩礼陪嫁、房车与账本。');
