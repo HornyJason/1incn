@@ -32,7 +32,10 @@ for(let seed=0;seed<3000;seed++){
     const worker=make(seed,27);worker.eduDone='本科';
     CNCareer.hire(worker,{title:'运营专员',income:80000,kind:'college'});
     if(reason==='layoff')CNCareer.layoff(worker,()=>{});
-    else assert.ok(E.transact(worker,'resign',{}).ok);
+    else {
+      if(seed===1)assert.match(CNViews.assets(worker),/data-asset="resign"/);
+      assert.ok(E.transact(worker,'resign',{}).ok);
+    }
     counts[reason]+=worker.employment.parentCheck?.reason===reason;
     if(worker.employment.parentCheck&&reason==='resign'){
       const save=E.hydrate(E.serialize(worker)),prompt=get(save,'jobParent_');
