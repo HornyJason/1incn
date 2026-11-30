@@ -9,6 +9,12 @@ for(const [age,id] of [[12,'schoolLetter'],[19,'homeLetter']]){
   const d=E.pendingDecisions(l)[0];assert.equal(d.id,id);
   const before=E.serialize(l),p=CNInteractions.describe(l,d);
   assert.equal(p.kind,'letter');assert.ok(p.msgs.length>=4);
+  if(id==='homeLetter'){
+    assert.ok(p.msgs.some(t=>t.includes('同住一个屋檐')));
+    const away=E.hydrate(E.serialize(l));away.flags.livesWithParents=false;
+    const awayDecision=E.pendingDecisions(away)[0];
+    assert.ok(CNInteractions.describe(away,awayDecision).msgs.some(t=>t.includes('行李')));
+  }
   assert.deepEqual(E.serialize(l),before,'阅读展示不消耗随机数、不修改人生');
   E.resolve(l,d,0);const after=E.serialize(l);
   E.resolve(l,d,0);assert.deepEqual(E.serialize(l),after,'重复选择不重复增加属性或记录');

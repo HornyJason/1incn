@@ -30,6 +30,16 @@ for (const p of CN_DATA.provinces) {
     assert.ok(rural.homePrice<localCity.homePrice && rural.rent<localCity.rent);
   }
 }
+const deliveries={rural:new Set(),urban:new Set()};
+for(const settlement of Object.keys(deliveries)) {
+  for(let seed=0;seed<100;seed++) {
+    const baby=create(seed,{settlement,pref:'江西省'});
+    deliveries[settlement].add(baby.born.place);
+    assert.equal(E.hydrate(E.serialize(baby)).born.place,baby.born.place);
+  }
+  assert.ok(deliveries[settlement].size>=3);
+}
+assert.ok(deliveries.rural.has('市里的综合医院产科')&&deliveries.rural.has('有产科的中心卫生院'));
 for(const l of mayMigrate) {
   const home=E.birthplace(l);
   l.age=28;l.year=l.born.y+l.age;l.savings=1e6;
@@ -38,6 +48,13 @@ for(const l of mayMigrate) {
   assert.equal(E.birthplace(l),home);
   assert.ok(CNCareer.relocate(l,l.birthPref,l.birthCity,true));
   assert.equal(E.trailPlace(l,l.trail.at(-1)),home);
+}
+for(const pref of ['北京市','上海市','贵州省','西藏自治区']) {
+  const province=E.province(pref);
+  const size=2500;
+  let rural=0;
+  for(let seed=0;seed<size;seed++) if(create(seed,{pref}).rural) rural++;
+  assert.ok(Math.abs(rural/size-province.ruralShare)<.04,pref+' 随机城乡抽样');
 }
 const old=create(19,{settlement:'rural'});
 delete old.birthVillage;delete old.villageFamily;

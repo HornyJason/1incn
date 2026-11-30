@@ -44,6 +44,9 @@
       if(available.length) city=geo.pick(available);
     }
     const candidates=rural && villages?.[city], village=candidates?.length ? {...geo.pick(candidates)} : null;
+    const localHospital=village?.county?.endsWith('县')?'县城的综合医院产科':village?.county?.endsWith('区')?'区里的综合医院产科':'附近的综合医院产科';
+    const facilities=rural?[localHospital,'当地妇幼保健院产科','市里的综合医院产科','有产科的中心卫生院']:['当地妇幼保健院产科','附近的综合医院产科','市妇幼保健院产科'];
+    const facility=base.R(l.seed ^ 0x42495254).pick(facilities);
     const date=new Date(o.date||Date.now()),parentIncome=G.CNHousehold.income({rural,province:p.name,wealth});
     // 百分制的学习起点：两次独立抽取使中间值更常见，不占用人生事件的随机序列。
     const learningR=base.R(l.seed ^ 0x4b4e4f57);
@@ -51,7 +54,7 @@
     l.learningStart=initialKnowledge;
     Object.assign(l,{
       name:{sei:r.pick(D.surnames),mei:r.pick(D.given[sex])},birthVillage:village,sex,pref:p.name,city,birthPref:p.name,birthCity:city,
-      born:{y:date.getFullYear(),m:date.getMonth()+1,d:date.getDate(),weight:clamp(r.norm(3.2,.4),1.8,4.5),place:rural?'当地乡镇卫生院':'市妇幼保健院'},
+      born:{y:date.getFullYear(),m:date.getMonth()+1,d:date.getDate(),weight:clamp(r.norm(3.2,.4),1.8,4.5),place:facility},
       year:date.getFullYear(),age:0,alive:true,era:'modern',rural,wealth,
       stats:{health:clamp(r.norm(85,6)),happy:clamp(r.norm(74,8)),know:initialKnowledge,social:clamp(r.norm(50,9))},
       fam:{father:{name:r.pick(D.parentNames.M),age0:r.int(26,36),alive:true,job:{title:r.pick(['技术工人','企业职员','个体经营者','物流从业者'])}},mother:{name:r.pick(D.parentNames.F),age0:r.int(24,34),alive:true,job:{title:r.pick(['企业职员','社区工作人员','商店经营者','医护人员'])}},parentHH:parentIncome,incomeModel:'province2025',home:rural?geo.pick(['村里的自建房','村里的自建房','村里与家人合住的老屋','村里租住的小院']):r.pick(['城市租住房','普通商品房','老小区住房']),siblings:[]},
@@ -123,10 +126,52 @@
     if(a>=60&&!l.done.retirement)return [dec(l,'retirement','慢一点，也可以','你开始考虑未来几年的工作安排。',[
       opt('逐步退休，留出生活',`每月养老金 ${money(G.CNPension.quote(l).monthly)}${G.CNPension.quote(l).annuity?'（含职业年金）':''}，健康 +7`,l=>{G.CNPension.retire(l);s.health+=7;s.happy+=6;return '你慢慢放下了工作，把早晨留给散步，把下午留给喜欢的事。';},2),
       opt('再工作几年','65 岁结束全职工作',l=>{l.flags.retireAt=65;s.know+=3;return '你决定再工作几年，也开始培养能够接手的年轻同事。';})])];
-    if(a>=72&&!l.done.later)return [dec(l,'later','晚年的日常，想怎样安排？','比起“还有多少时间”，你现在更在意“想和谁一起、怎样度过”。',[
-      opt('和家人多相处','关系 +10，心情 +6',l=>{s.social+=10;s.happy+=6;return '你和家人约好，每隔一阵就坐下来吃一顿饭。饭菜不复杂，话却总是说不完。';},2),
-      opt('把兴趣继续下去','知识 +6，心情 +8',l=>{s.know+=6;s.happy+=8;return '你参加了社区的兴趣活动。认识新朋友、学新东西，原来从来不嫌晚。';}),
-      opt('整理一份人生记录','留下自己的故事',l=>{s.happy+=8;l.flags.memoir=true;return '你整理老照片，把一路上的人和事写了下来。有些名字，写着写着就笑了。';})])];
+    if(a>=72){
+      const relative=[l.spouse,l.partner,...l.kids,...l.fam.siblings].find(p=>p&&p.alive!==false);
+      const grandchild=l.kids.find(k=>k.grandchild)?.grandchild;
+      const close=relative?.name||(l.fam.father.alive?'爸爸':l.fam.mother.alive?'妈妈':grandchild?.name);
+      const place=l.rural?'村口晒谷场边':'小区活动室门口';
+      if(!l.done.later){
+        const options=[];
+        if(close)options.push(opt('和'+close+'留些相处的时间','关系 +6，心情 +4',()=>{
+          l.flags.laterPlan='family';s.social+=6;s.happy+=4;
+          return '你和'+close+'约好，隔一段时间就聊聊近况，见得上面就一起做顿便饭。';
+        },2));
+        if(l.friends.length<30)options.push(opt('去'+place+'参加散步小组','结识一位散步伙伴，关系 +5',()=>{
+          const r=base.R(l.seed^0x4e454947),sex=r.pick(['F','M']),name=r.pick(D.surnames)+r.pick(D.given[sex]);
+          l.friends.push({id:'later-walker',role:'散步伙伴',name,sex,ageDiff:-r.int(0,6),alive:true,lastContactAge:l.age});
+          l.flags.laterPlan='walk';s.social+=5;
+          return '在'+place+'，'+name+'先跟你打了招呼。走到半路两个人都想坐一会儿，约好下回也照这个速度走。';
+        },2));
+        options.push(opt('把自己的兴趣继续下去','知识 +6，心情 +5',()=>{
+          l.flags.laterPlan='interest';s.know+=6;s.happy+=5;
+          return '你挑了一件喜欢的事，为它空出每周一个下午。想和人交流时就出门，想专心时就在家慢慢做。';
+        }),opt('照自己的节奏，写几页人生记录','心情 +6，留下自己的故事',()=>{
+          l.flags.laterPlan='solo';l.flags.memoir=true;s.happy+=6;
+          return '你决定把清静的上午留给自己。纸上头一行，是今天早饭吃了什么。写完抬头，阳光刚好照到桌角。';
+        }));
+        return [dec(l,'later','往后的日子，想怎么过？','在日历上翻到下个月，你想给自己留下一件愿意常做的事。',options)];
+      }
+      const first=l.flags.laterPlan&&!l.done.laterReturn&&l.choices.find(c=>c.id==='later');
+      if(first&&a>=first.age+4){
+        const walker=l.flags.laterPlan==='walk'&&l.friends.find(p=>p.id==='later-walker');
+        const text=walker?(walker.alive?walker.name+'发来问候。你想起初次结伴散步的那段路。':'旧纸条上还记着和'+walker.name+'散步的日子。对方已经去世，你把纸条收进了本子。'):
+          l.flags.laterPlan==='solo'?'四年前写下的早饭清单还在，如今旁边已经多了一沓手记。':l.flags.laterPlan==='family'?'你翻过这几年的日历，上面留着几处特意圈起来的日子。':'给兴趣留出的那些下午，已经攒成了厚厚一本记录。';
+        const options=[];
+        if(walker?.alive)options.push(opt('给'+walker.name+'回个电话','更新联络记录，关系 +4',()=>{
+          walker.lastContactAge=l.age;s.social+=4;return '电话那头的'+walker.name+'说起最近常走的一条小路。你们各讲了件新鲜事，又一次聊过了原本打算挂电话的时间。';
+        }));
+        else if(close)options.push(opt('问问'+close+'最近怎么样','关系 +3',()=>{
+          s.social+=3;return '你和'+close+'留了点时间，听彼此把最近的小事讲完。';
+        }));
+        options.push(opt('按自己的步调，给今天留个记号','心情 +4，继续自己的安排',()=>{
+          s.happy+=4;return '你记下今天最舒服的一刻，又留了半页空白。下次想写，就接着写。';
+        }),opt('去看看附近最近有什么活动','关系 +3，心情 +2',()=>{
+          s.social+=3;s.happy+=2;return '你路过'+place+'，停下来听大家商量下一次活动的时间，把日子记在了手边。';
+        }));
+        return [dec(l,'laterReturn','几年以后，再翻开这页',text,options)];
+      }
+    }
     return [];
   }
   function choiceState(l) {

@@ -29,7 +29,8 @@
       career:{kind:'sign',doc:'职业发展意向确认书',terms:[`当前岗位：${l.job?.title || '工作岗位'}`,'你可以继续投入职业发展，也可以学习新的技能。','请结合自己的健康、家庭与生活期待作决定。','把想清楚的选择写下来。']},
       housing:{kind:'sign',doc:'居住安排确认单',terms:[`居住城市：${l.city}`,'可选择租住、购买住房或回到家庭住处过渡。','购房支出、借款与后续还款以选项和账本为准。','留出应急资金，再决定接下来的住处。']},
       retirement:{kind:'sign',doc:'退休生活安排意向书',terms:[`姓名：${name(l)}　年龄：${l.age} 岁`,'决定接下来几年的工作与休息安排。','可以选择渐渐放慢，也可以继续当前的工作。','认真安排往后的收入、住处和陪伴。']},
-      later:{kind:'letter',from:l.kids.some(k=>k.alive!==false)?'孩子们':pal.alive?pal.name:'社区的朋友',msgs:[`${l.name.mei}：`,'整理旧照片的时候，看见了以前的合影。照片有点褪色，那天的事倒还记得。','最近有空的话，我们一起吃顿饭吧。也想听你讲讲，这些年都怎么走过来的。','往后的日子，你最想留下些什么，又想和谁一起度过？']},
+      later:{kind:'letter',from:'写给自己',msgs:[l.name.mei+'：',d.text,'哪些时刻想和人分享，哪些时间想留给自己？在这里记下一件吧。']},
+      laterReturn:{kind:'letter',from:'生活手记',msgs:[d.text,'把今天想做的事也记下来。']},
       queerCrush:{kind:'letter',from:'写给自己的信',msgs:['有些心事，先写下来也好。',`我发现，自己会留意那个${l.sex==='M'?'男生':'女生'}的消息。想和对方多说两句话，见到时又会有点紧张。`,'这些感觉并不需要立刻向谁解释。什么时候说、向谁说，都可以慢慢决定。']},
       sameConfession:{kind:'line',from:pal.alive?pal.name:'一位信任你的朋友',msgs:['有件事想认真和你说。','我对你的喜欢，好像已经超出了朋友的感情。','你不用勉强自己，也不用急着回答。我会尊重你的感受。']}
     };
@@ -43,6 +44,7 @@
       children:[{say:'我们一起做好准备，也一起分担照料。',reply:'嗯，不是一个人的事，我们一起慢慢来。'},{say:'先把现在的日子过好，过阵子再认真聊。',reply:'好，不急，我们都想清楚再说。'},{say:'我想把心力留给彼此和现在的生活。',reply:'谢谢你认真说出来，我们一起把日子过好。'}],
       sameConfession:[{say:'谢谢你愿意告诉我。但我没有同样的感情，不能勉强答应。',reply:'谢谢你认真回答。我明白了，也会照顾好自己的感受。'},{say:'我没有同样的心动。我们先留一点空间，好吗？',reply:'好，我尊重你的边界。'}]
     };
+    if(d.letter)return {...common,kind:'letter',from:d.letter.from,msgs:d.letter.msgs,replies:[]};
     const negotiation=d.terms?{kind:'sign',doc:'婚前商议单',terms:d.terms}:null;
     return {...common,...(negotiation || dynamic || kinds[d.id] || special || {kind:'sheet'}),replies:replies[d.id] || []};
   }

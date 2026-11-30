@@ -19,7 +19,7 @@ const kit={
   opt:(label,hint,apply,w)=>({label,hint,apply,w})
 };
 const next=l=>CNCityStories.decisions(l,kit)?.[0];
-const cases=[['泉州','nanyin'],['齐齐哈尔','wetland'],['烟台','orchard'],['金华','market'],['大理','indigo'],['深圳','electronics'],['武汉','repairs'],['武汉','parcel',true]];
+const cases=[['泉州','nanyin'],['齐齐哈尔','wetland'],['烟台','orchard'],['金华','market'],['大理','indigo'],['深圳','electronics'],['宜宾','bamboo'],['成都','irrigation'],['西宁','lantern'],['武汉','repairs'],['武汉','parcel',true]];
 const jobs=new Set();
 for(const [city,key,rural] of cases){
   for(const index of [0,1,2]){
@@ -50,7 +50,7 @@ for(const [city,key,rural] of cases){
     assert.ok(copy.hobbies.length);
   }
 }
-assert.equal(jobs.size,16);
+assert.equal(jobs.size,22);
 const away=life('泉州');
 E.resolve(away,next(away),0);
 away.city='福州';away.age++;away.year++;
@@ -63,4 +63,4 @@ assert.equal(next(retired).options.length,2);
 assert.equal(next(life('金华',false,1981)),undefined);
 const school=life('深圳');school.age=15;school.year=school.born.y+15;
 assert.equal(next(school),undefined);
-console.log('地方人生回归通过：8 种机会、16 类岗位、工资及兴趣、迁居退休、年代门槛与读档。');
+console.log('地方人生回归通过：11 种机会、22 类岗位、工资及兴趣、迁居退休、年代门槛与读档。');
