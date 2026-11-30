@@ -44,6 +44,39 @@
       project:'想把街坊的故事录成一段声音，写好了问题，还缺一位愿意开口的人',help:'让孩子先拿你试一次采访',later:'自己剪掉了长长的停顿，却特意保留了你们同时笑出来的那一段',laterEcho:'放给你听新录的一段采访，开头那句问候听着已经很自然了'}
   ];
   const childInterests=activities.map(a=>a.interest);
+  const futures={
+    '动手制作':['智能制造','设备维修','设备技术员'],
+    '画画':['视觉设计','印刷制版','印务制作员'],
+    '自然观察':['园艺','苗圃养护','苗木养护员'],
+    '运动':['社会体育','运动场地维护','场馆运营员'],
+    '讲故事':['编辑出版','音频剪辑','音频制作助理']
+  };
+  function childStatus(k){
+    const p=k.nextStep;
+    if(!p)return k.education==='大学在读'?'曾获大学录取':k.education||'';
+    const [subject,trade,job]=futures[p.focus];
+    if(p.route==='study')return p.completed?subject+'毕业 · '+job:subject+'在读';
+    if(p.route==='apprentice')return p.completed?trade+'已出师 · '+job:trade+'学徒';
+    return job+' · 已就业';
+  }
+  function validChildStep(l,k){
+    const p=k.nextStep,age=l.age-k.birthAge;
+    return p==null||age>=18&&Object.hasOwn(futures,p.focus)&&['study','apprentice','work'].includes(p.route)
+      &&(p.support==null||['funds','time','own'].includes(p.support))
+      &&(p.completed==null||p.completed===true&&p.route!=='work'&&age>=(p.route==='study'?22:20));
+  }
+  const allowance=p=>p.route==='study'?2400:p.route==='apprentice'?1200:0;
+  function childExpenses(l){
+    let basic=0,adult=0;
+    for(const k of l.kids){
+      if(k.alive===false)continue;
+      const age=l.age-k.birthAge,p=k.nextStep;
+      if(age<18)basic+=age<6?12000:9000;
+      else if(!p){if(age<22&&(age>18||k.collegeChecked))basic+=16000;}
+      else if(p.support==='funds'&&!p.completed&&age>18&&age<=(p.route==='study'?22:20))adult+=allowance(p);
+    }
+    return basic+Math.min(adult,Math.max(0,Math.floor(l.savings)));
+  }
   function childPlan(l,child,index){
     const salt=0x43c210+child.birthAge*151;
     const base=Math.floor(draw(l,salt)*activities.length)+index;
@@ -108,7 +141,7 @@
         log(l,'family',name+follow,'good');
       }
     }
-    if(age===22){
+    if(age===22&&!child.nextStep){
       const greetings=child.education==='大学在读'
         ?['正为毕业答辩作准备，约你当第一遍试讲的听众','发来毕业照，说终于轮到自己站到校门口拍这张照片了']
         :['自己张罗了一顿晚饭，请你来尝尝新学的菜','跟你聊起眼下的打算，有了几项想自己慢慢做成的事'];
@@ -121,12 +154,25 @@
       if(k.alive===false)continue;const age=l.age-k.birthAge;
       if(age===18&&!k.collegeChecked){
         k.collegeChecked=true;
-        if(r.chance(.65)){
-          k.education='大学在读';enqueue(l,'college_'+k.id,k.name,'孩子升学',`${k.name}收到了大学录取通知书，准备收拾行李去报到。`);log(l,'family',`${k.name}考上了大学。你们开始商量开学前的准备。`,'good');
-        }else{
-          const next=['想学一门手艺，已经约好去看一次实训课','找了份入门岗位，正练习怎么向师傅请教','给自己再留一年准备升学，想过一阵再决定学校和专业'];
-          log(l,'family',k.name+next[Math.floor(draw(l,0x61425+k.birthAge*13+i)*next.length)]+'。','good');
-        }
+        const salt=0x61425+k.birthAge*13+i;
+        const focus=k.interest||childInterests[Math.floor(draw(l,salt+1)*childInterests.length)];
+        const route=r.chance(.65)?'study':draw(l,salt)<(focus==='动手制作'?.75:.45)?'apprentice':'work';
+        k.nextStep={route,focus};
+        const [subject,trade,job]=futures[focus];
+        const text=k.name+(k.interest?'提起小时候喜欢的'+k.interest+'，说':'说')+'：“'+
+          (route==='study'?'录取通知书到了，我想去读'+subject+'。':route==='apprentice'?'我去看过师傅做活，想先当两年'+trade+'学徒。':'我自己去面试了，刚办好入职，先从'+job+'做起。')+'”';
+        if(route==='study')k.education='大学在读';
+        else{k.pref=l.pref;k.city=l.city;}
+        enqueue(l,'college_'+k.id,k.name,route==='study'?'孩子升学':route==='apprentice'?'孩子学艺':'孩子就业',text);
+        log(l,'family',text,'good');
+      }
+      const future=k.nextStep;
+      if(future&&!future.completed&&future.route!=='work'&&age>=(future.route==='study'?22:20)){
+        future.completed=true;
+        if(future.route==='study')k.education='大学毕业';
+        const [subject,trade,job]=futures[future.focus];
+        const echo=future.support==='time'?'你们还记得当年一起准备报到的那一天。':future.support==='funds'?'孩子还留着你当初资助买的那份用具。':'';
+        log(l,'family',k.name+(future.route==='study'?'完成了'+subject+'学业':'结束了两年的'+trade+'学徒期')+'，开始做'+job+'。'+echo,'good');
       }
       childYear(l,k,i,age,log);
       if(age>=22&&!k.city){const p=r.chance(.6)?G.CN_DATA.provinces.find(p=>p.name===l.birthPref):r.pick(G.CN_DATA.provinces);k.pref=p.name;k.city=r.pick(p.cities);}
@@ -145,6 +191,22 @@
       opt(l.spouse?'和伴侣商量好，一起搬过去':'答应，搬过去帮忙照顾','搬到儿女家同住',l=>{const together=!!l.spouse;G.CNCareer.relocate(l,c.pref,c.city);l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');G.CNAssets.sync(l);l.flags.livesWithParents=false;l.flags.livingWithChild={id:c.childId,name:c.name,pref:c.pref,city:c.city};if(l.spouse){l.spouse.pref=c.pref;l.spouse.city=c.city;}s.care=null;return `你${together?'和伴侣一起':''}搬到了${c.city}的${c.name}家，开始帮忙照顾${c.grandchild}。原来的住处先保留下来，新的日常慢慢展开。`;}),
       opt('暂时不搬，按自己的节奏探望','保留目前的住处',l=>{s.care=null;return '你说明了自己的身体和生活安排，决定暂时不搬家。你们约好，有空时再去探望。';},2)])];
     const p=s.pendingGifts[0];
+    const child=p&&l.kids.find(k=>k.nextStep&&p.id==='college_'+k.id);
+    if(child){
+      const f=child.nextStep,fee=amounts(l)[0],yearly=allowance(f);
+      const options=[];
+      const finish=how=>{f.support=how;s.pendingGifts.shift();};
+      if(l.savings>=fee)options.push(opt('按预算资助第一份用具',`现在送 ${money(fee)}`+(yearly?`，此后每年最多 ${money(yearly)}，至${f.route==='study'?'毕业':'出师'}，按可用积蓄量力给付`:'，以后的生活费由孩子自己安排'),l=>{
+        if(!gift(l,{id:child.id,name:child.name},fee,p.kind)){finish('own');return '临出门重新核对预算，你们决定先各自安排，不勉强出钱。';}
+        finish('funds');return '你把预算说清楚，让'+child.name+'自己挑最先用得上的东西。';
+      }));
+      options.push(opt('留出半天，陪孩子准备报到','关系 +3，往后的开支由孩子自行安排',l=>{
+        finish('time');l.stats.social+=3;return '你和'+child.name+'把报到时间、要带的东西和过去怎么坐车都核对了一遍。第二天是孩子自己出的门。';
+      }),opt('听完打算，尊重孩子独立安排','心情 +2，由孩子自行安排开支',l=>{
+        finish('own');l.stats.happy+=2;return '你把自己的疑问问完，发现'+child.name+'早就想过好几遍了。你说好，有需要再来找你。';
+      },2));
+      return [dec(l,'gift_'+p.id,p.kind+' · 自己选的路',p.text,options)];
+    }
     if(p){const options=amounts(l).filter(n=>n<=l.savings).map((n,i)=>opt(`包 ${money(n)} 红包`,'量力而行，送上祝福',l=>{s.pendingGifts.shift();const ok=gift(l,{id:p.id,name:p.name},n,p.kind);return ok?`你给${p.name}包了 ${money(n)} 红包，认真送上这份祝福。`:'你重新看了看预算，决定先送上祝福。';},i===0?3:1));options.push(opt('先送上祝福，暂时不包红包','保留日常生活的预算',l=>{s.pendingGifts.shift();return `你向${p.name}送上祝福，说明这次先不包红包。心意也留在了认真说出口的话里。`;}));return [dec(l,'gift_'+p.id,p.kind+' · 包一份心意',p.text,options)];}
     return childDecisions(l,{dec,opt});
   }
@@ -356,12 +418,12 @@
     if(child)return location+'和'+child.name+'一家同住';
     if(l.house)return location+l.house.name;
     if(spouseHome(l))return location+(l.spouse.maritalHome.familyShared?'婚后与家人约定使用的老屋':'与伴侣同住婚房');
-    if(l.age>=18&&!l.job&&['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||22))return location+'在校住宿';
+    if(l.age>=18&&!l.job&&['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||22))return location+(l.edu.campus?.lodging==='commute'&&G.CNEngine.sameHome(l)?'从家里通学':'在校住宿');
     if(l.villageFamily?.route==='moved'&&l.age<18)return location+'与务工家人在当地生活';
     if(l.flags.livesWithParents||G.CNLocal.isDependent(l)){
       return location+(G.CNEngine.sameHome(l)?l.fam.home:'与家人在当地生活');
     }
     return location+'租住';
   }
-  G.CNFamily={normalize,amounts,recipients,request,year,decisions,marriage,spouseHome,residence,childInterests};
+  G.CNFamily={normalize,amounts,recipients,request,year,decisions,marriage,spouseHome,residence,childInterests,childStatus,validChildStep,childExpenses};
 })(typeof window!=='undefined'?window:globalThis);

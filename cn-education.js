@@ -15,7 +15,13 @@
     return `你收到了${type}的录取通知书。${type==='私立高中'?'家里商量好学费，支持你继续读书。':'新课本比初中的厚了许多。'}`;
   }
   const admissionChance=(l,base)=>Math.min(.99,Math.max(0,base)+Math.max(0,Math.min(.05,l.edu.highSchool?.bonus||0)));
-  function ensure(l){if(!l.edu.admission&&l.age===18&&!l.done.further)l.edu.admission={phase:'exam'};return l.edu.admission;}
+  function ensure(l){
+    const stage=l.edu.stage;
+    if(!l.edu.admission&&l.age===18&&!l.done.further&&!l.job&&['hs','voc','training'].includes(stage)){
+      l.edu.admission={phase:'exam',route:stage};
+    }
+    return l.edu.admission;
+  }
   // 匿名志愿提供一组可选校址；重点院校只用有相应院校的城市，不给每个县虚构大学。
   // 教育部历史名单：https://www.moe.gov.cn/srcsite/A22/s7065/200612/t20061206_128833.html
   // https://www.moe.gov.cn/srcsite/A22/s7065/200512/t20051223_82762.html
@@ -70,15 +76,36 @@
   }
   function decisions(l,{dec,opt}){
     const a=ensure(l);if(!a||a.phase==='done')return null;
+    if(a.phase==='exam'&&['voc','training'].includes(a.route)){
+      const vocational=a.route==='voc';
+      return [dec(l,'further',vocational?'中职毕业，手艺往哪里用？':'学了几年手艺，下一步怎么走？',
+        vocational?'实训课的工件已经交了，招聘会上也有人来招学徒。你可以带着作品去应聘，也可以选一条继续读高职的路。'
+          :'手头已经有了几样能拿得出手的活儿。成年后可以正式应聘，也可以留出一年准备升学考试。',[
+          opt(vocational?'参加技能升学考核':'留一年准备升学考试',vocational?'考核成绩用于本局高职志愿':'明年参加考试，期间继续学习',l=>{
+            if(!vocational){
+              a.phase='repeat';a.retryAge=l.age+1;
+              return '你给接下来的一年排了复习计划，借来教材，准备明年参加升学考试。';
+            }
+            a.score=Math.round(Math.max(80,Math.min(740,l.r.norm(350+G.CNQueer.draw(l.seed,17291)*260+preparation(l)*5-65,65))));
+            a.phase='score';
+            return '你完成了实操考核和笔试，这一次拿到 '+a.score+' 分。接下来可以对照高职志愿的要求。';
+          },2),
+          opt(vocational?'带作品去找工作':'凭手艺正式找工作','立即进入求职，保留实际完成的学历',l=>{
+            a.phase='done';l.eduDone=vocational?'中职':(l.eduDone||'初中');l.edu.stage='work';l.edu.label='寻找新的工作';
+            l.flags.gradAge=l.age;l.flags.jobType='skilled';
+            return '你把这几年做过的活整理成一份介绍，开始和用人单位谈岗位。';
+          },2)
+        ])];
+    }
     if(a.phase==='exam')return [dec(l,'further','六月，走进高考考场','你把准考证和文具放进透明袋。铃声响起，三年的准备落在面前的试卷上。',[
       opt('参加高考','考完后查询成绩',l=>{a.score=Math.round(Math.max(80,Math.min(740,l.r.norm(350+G.CNQueer.draw(l.seed,17291)*260+preparation(l)*5+(l.edu.stage==='hs'?25:-65),65))));a.phase='score';l.income=0;return `成绩公布了，你考了 ${a.score} 分。${a.score>=200?'接下来要认真看招生计划，选择院校和专业。':'你没有达到专科投档线，可以选择复读或先学一门技能。'}`;},4),
       opt('先学技能，准备就业','结束这一阶段的在校生活',l=>{a.phase='done';l.eduDone=l.edu.stage==='voc'?'中职':'高中';l.edu.stage='work';l.flags.gradAge=18;l.flags.jobType='skilled';return '你决定把一门手艺学扎实，再去寻找工作。';})])];
     if(a.phase==='score'&&a.score<200)return [dec(l,'examRetry','成绩之后，下一步怎么走？','这次的分数没有达到投档线。你可以再准备一年，也可以换一条路。',[
       opt('复读一年','明年重新参加高考',l=>{a.phase='repeat';a.retryAge=l.age+1;l.edu.stage='hs';return '你收起成绩单，重新买了一套复习资料。明年，再试一次。';}),
-      opt('学习技能，开始找工作','进入招聘市场',l=>{a.phase='done';l.eduDone='高中';l.edu.stage='work';l.flags.gradAge=l.age;return '你开始学习技能，也留意起招聘信息。';},3)])];
-    if(a.phase==='repeat'){if(l.age<a.retryAge)return null;return [dec(l,'examAgain_'+l.age,'又一次走进考场','你做完最后一张模拟卷，明天就要再一次走进考场。',[
+      opt('学习技能，开始找工作','进入招聘市场',l=>{a.phase='done';l.eduDone=a.route==='voc'?'中职':a.route==='training'?(l.eduDone||'初中'):'高中';l.edu.stage='work';l.flags.gradAge=l.age;return '你开始学习技能，也留意起招聘信息。';},3)])];
+    if(a.phase==='repeat'){if(l.age<a.retryAge)return null;return [dec(l,'examAgain_'+l.age,a.route==='training'?'走进准备了一年的考场':a.route==='voc'?'再次参加技能升学考核':'又一次走进考场','你做完最后一张模拟卷，把考试用品逐一装进了包。',[
       opt('认真答完每一道题','查询这一次的成绩',l=>{a.score=Math.round(Math.max(200,Math.min(740,l.r.norm(400+G.CNQueer.draw(l.seed,17291)*220+preparation(l)*5,60))));a.phase='score';return `这一次，你考了 ${a.score} 分。招生计划已经公布，可以开始填志愿了。`;})])];}
-    if(a.phase==='score')return [dec(l,'collegeChoices','填报院校志愿',`高考 ${a.score} 分。你翻看招生计划，把分数、城市和学费放在一起比较。`,tiers.filter(t=>a.score>=t[1]-35).map(([tier,line])=>opt(`${tier}院校`,a.score>=line?'分数较有把握':'冲一冲，有落档的可能',l=>{a.wish=tier;a.line=line;a.chooseCampus=true;a.phase='major';return `你在志愿表上填下了${tier}层次的院校，接下来选择想学的专业。`;},a.score>=line?3:1)).concat(opt('不填志愿，先去打工','结束在校学习，开始找工作',l=>{a.phase='done';l.eduDone=l.edu.stage==='voc'?'中职':'高中';l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.gradAge=l.age;return '你把志愿表收好，决定先去工作。你整理了自己的经历，开始留意正在招聘的岗位。';})))];
+    if(a.phase==='score')return [dec(l,'collegeChoices','填报院校志愿',`${a.route==='voc'?'技能升学考核':'升学考试'} ${a.score} 分。你翻看招生计划，把分数、城市和学费放在一起比较。`,tiers.filter(t=>(a.route!=='voc'||t[0]==='专科')&&a.score>=t[1]-35).map(([tier,line])=>opt(`${tier}院校`,a.score>=line?'分数较有把握':'冲一冲，有落档的可能',l=>{a.wish=tier;a.line=line;a.chooseCampus=true;a.phase='major';return `你在志愿表上填下了${tier}层次的院校，接下来选择想学的专业。`;},a.score>=line?3:1)).concat(opt('不填志愿，先去打工','结束在校学习，开始找工作',l=>{a.phase='done';l.eduDone=a.route==='voc'||l.edu.stage==='voc'?'中职':a.route==='training'?(l.eduDone||'初中'):'高中';l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.gradAge=l.age;return '你把志愿表收好，决定先去工作。你整理了自己的经历，开始留意正在招聘的岗位。';})))];
     if(a.phase==='major')return [dec(l,'major','填报专业志愿','专业要和院校志愿一起提交。你查阅了课程内容，也认真想了想自己愿意学什么。',G.CN_DATA.majors.map(m=>opt(m.name,m.skill,l=>{l.flags.major=m.id;l.edu.major=m.name;a.phase='result';return a.chooseCampus?`你填下了${m.name}方向，最后还需要核对院校所在的城市，再提交志愿。`:`你填下了${m.name}方向，核对信息后提交了志愿。接下来等候录取消息。`;})))];
     if(a.phase==='result'){
       const admit=(l,c)=>{

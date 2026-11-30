@@ -61,7 +61,7 @@
   }
   function year(l,log){
     normalize(l);const r=l.r;
-    if(parentsAlive(l))l.fam.estate.cash+=Math.round(l.fam.parentHH*.07);
+    l.fam.estate.cash+=Math.round(G.CNHousehold.currentIncome(l)*.07);
     for(const s of l.fam.siblings){if(s.alive&&r.chance(G.CNEngine.qx(s.sex,l.age+s.age))){s.alive=false;s.deathAge=l.age+s.age;log(l,'family',`${s.sei||l.name.sei}${s.name}去世的消息传来，你想起了小时候一起生活的日子。`,'bad');}if(s.alive&&s.atHome&&l.age+s.age>=22&&r.chance(.08)){s.atHome=false;log(l,'family',`${s.sei||l.name.sei}${s.name}搬出了老家的房子，开始独立生活。`);}}
     for(const f of l.friends){if(l.age<(f.id==='desk'?6:f.id==='school'?12:f.id==='friend'?17:0))continue;const age=l.age+f.ageDiff;if(f.alive&&r.chance(G.CNEngine.qx(f.sex,age))){f.alive=false;f.deathAge=age;log(l,'story',`你收到消息，${f.role}${f.name}去世了，享年 ${age} 岁。你翻出旧照片，想起你们相识的日子。`,'bad');}else if(f.alive&&l.age>=20&&r.chance(.025)){f.lastContactAge=l.age;log(l,'story',`${f.role}${f.name}发来消息，问你最近过得怎样。你们聊起近况，也聊起从前。`);}}
     for(const p of [l.partner,l.spouse])if(p&&p.alive!==false&&r.chance(G.CNEngine.qx(p.sex,l.age+(p.ageDiff||0)))){l.flags.familyCrisisAge=l.age;p.alive=false;p.deathAge=l.age+(p.ageDiff||0);log(l,'family',`${p.name}离开了人世。那些一起过的日子，成了你舍不得翻完的回忆。`,'bad');if(p===l.partner)l.partner=null;else l.spouse=null;}

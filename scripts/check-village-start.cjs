@@ -76,6 +76,9 @@ for(const route of [0,1,2,3]) {
   assert.ok(l.done.workshopDoor);
   if(route===3){assert.ok(!l.workshop && !l.done.workshopReturn);continue;}
   assert.ok(l.workshop.practised && l.done.workshopPass);
+  const history=CNViews.recollections(l), album=CNViews.album(l);
+  assert.ok(history.includes('那间修车铺') && history.includes('14 岁到 48 岁'));
+  assert.ok(album.includes(history) && album.includes(l.log.find(e=>e.effect).effect));
   E.hydrate(E.serialize(l));
   CNCareer.startSearch(l);
   assert.ok(CNCareer.offers(l).some(o=>o.title===CNWorkshop.referral(l)[0]));

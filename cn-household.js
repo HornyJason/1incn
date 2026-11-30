@@ -48,5 +48,9 @@
     return Math.round(mean*members*variation);
   }
   const sources=[{title:'国家统计局 · 2025 年居民收入和消费支出情况',url:'https://www.stats.gov.cn/sj/zxfb/202601/t20260119_1962321.html',use:'全年城镇人均可支配收入均值 56,502 元、中位数 51,115 元；农村均值 24,456 元、中位数 20,711 元。游戏出生家庭以本省城乡均值和三人家庭近似估算，组内波动参考全国对应组的中位数与均值之比。各省调查来源见 cn-household.js。'}];
-  G.CNHousehold={income,provinces,sources};
+  function currentIncome(l){
+    const living=Number(l.fam.father.alive)+Number(l.fam.mother.alive);
+    return Math.round(l.fam.parentHH*living/2);
+  }
+  G.CNHousehold={income,currentIncome,provinces,sources};
 })(typeof window!=='undefined'?window:globalThis);

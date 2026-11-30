@@ -31,6 +31,7 @@ for(const o of d.options){
   assert.ok(l.edu.school.includes(l.edu.campus.city));
   assert.equal(l.birthCity,home);
   if(l.edu.campus.lodging==='commute'){
+    assert.match(CNFamily.residence(l),/从家里通学/);
     assert.equal(l.city,city);assert.equal(l.trail.length,trail);
     assert.ok(!CNEducation.arrival(l).includes('宿舍'));
   }else{

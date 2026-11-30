@@ -152,6 +152,7 @@
     clampStats(l);
     if(t) {
       log(l,'choice',t,'choice');
+      l.choices[l.choices.length-1].logIndex=l.log.length-1;
       const effect=choiceEffect(beforeChoice,l);
       if(effect) l.log[l.log.length-1].effect=effect;
     }
@@ -211,6 +212,7 @@
     const text=v=>typeof v==='string'&&v.length<=3000,list=(v,max,check)=>Array.isArray(v)&&v.length<=max&&v.every(check);
     for(const c of x.choices){
       if(!c||typeof c.id!=='string'||typeof c.label!=='string')fail();
+      if(c.logIndex!=null && (!Number.isInteger(c.logIndex) || x.log[c.logIndex]?.c!=='choice' || x.log[c.logIndex].age!==c.age)) fail();
       const p=c.presentation;if(p==null)continue;
       if(!['letter','line','call','mail','exam','sign','notice','payslip','sheet'].includes(p.kind)||!text(p.title)||!text(p.text)||!text(p.name)||!text(p.surname)||!Number.isInteger(p.age)||p.age<0||p.age>x.age||p.year!==x.born.y+p.age||!list(p.options,20,o=>o&&Number.isInteger(o.i)&&text(o.label)&&text(o.hint)))fail();
       if (G.CNCrossroads && (!G.CNCrossroads.valid(p.paths,c.age) || p.paths && (!Number.isInteger(p.picked) || !p.paths.some(r=>r.i===p.picked)))) fail();
@@ -226,6 +228,7 @@
       if(k.care&&(!text(k.care.childId)||!x.kids.some(c=>c.id===k.care.childId)||!province(k.care.pref)||!text(k.care.city)||!text(k.care.name)||!text(k.care.grandchild)))fail();
     }
     if(x.kids.some(k=>k.grandchild&&(!text(k.grandchild.name)||!['M','F'].includes(k.grandchild.sex)||!Number.isInteger(k.grandchild.birthAge)||!finite(k.grandchild.birthAge,k.birthAge+18,x.age))))fail();
+    if(x.kids.some(k=>!G.CNFamily.validChildStep(x,k)))fail();
     if(x.kids.some(k=>k.interest!=null&&!G.CNFamily.childInterests.includes(k.interest)))fail();
     if(x.flags.livingWithChild&&(!text(x.flags.livingWithChild.id)||!text(x.flags.livingWithChild.name)||!province(x.flags.livingWithChild.pref)||!text(x.flags.livingWithChild.city)))fail();
     if([x.fam.father,x.fam.mother].some(p=>!finite(p.age0,14,65)||typeof p.name!=='string'||typeof p.alive!=='boolean'||!p.job||typeof p.job.title!=='string'))fail();

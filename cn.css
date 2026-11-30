@@ -328,3 +328,8 @@ header.top { gap:8px; }
 .cn-income-context { font-size: .78rem; margin-top: .35rem; color: var(--muted); }
 .cn-income-context summary { cursor: pointer; }
 .cn-income-context p { margin: .4rem 0; }
+
+.cn-recollections { margin: 1.2rem auto; max-width: 36rem; text-align: start; }
+.cn-recollections details { border-bottom: 1px solid var(--line); padding: .45rem 0; }
+.cn-recollections summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.cn-recollections details p { font-size: .88rem; line-height: 1.7; }

@@ -280,9 +280,9 @@
     const independent=!dependent&&!l.flags.livesWithParents&&!l.flags.livingWithChild;
     const rent=studying?(l.edu.campus?.lodging==='commute'&&G.CNEngine.sameHome(l)?0:6000):l.house||G.CNFamily.spouseHome(l)||!independent?0:p.rent*12;
     const daily=dependent?0:Math.round(p.food*12*(l.spouse?1.6:1)*(l.flags.livesWithParents?.65:l.flags.livingWithChild?.7:l.retired?.8:1));
-    const children=l.kids.filter(k=>k.alive!==false&&a-k.birthAge<22).reduce((sum,k)=>sum+(a-k.birthAge<6?12000:a-k.birthAge<18?9000:16000),0);
+    const children=G.CNFamily.childExpenses(l);
     const care=(l.fam.father.alive||l.fam.mother.alive)?(l.flags.care==='service'?4800:l.flags.care==='time'?1800:0):0;
-    if(studying){tuition=l.edu.stage==='grad'?10000:8000;support=G.CNSociety.parentsAlive(l)?Math.min(tuition+daily+rent,Math.round(l.fam.parentHH*.2)):0;}
+    if(studying){tuition=l.edu.stage==='grad'?10000:8000;support=Math.min(tuition+daily+rent,Math.round(G.CNHousehold.currentIncome(l)*.2));}
     const {campusPay,campusGrant}=G.CNStudy.settleCampus(l,studying,tuition+daily+rent,support,log);
     const loanFunding=studying?Math.max(0,tuition+daily+rent-support-campusPay-campusGrant):0;
     l.studentDebt+=loanFunding;

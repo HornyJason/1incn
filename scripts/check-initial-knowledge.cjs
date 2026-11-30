@@ -34,6 +34,14 @@ for (let seed = 0; seed < 1000; seed++) {
   assert.equal(decision?.id,'further');
   atExam.push(life.stats.know);
   E.resolve(life,decision,0);
+  if(life.edu.admission.phase==='repeat'){
+    E.runAuto(life,life.edu.admission.retryAge);
+    if(!life.alive)continue;
+    let exam=E.pendingDecisions(life)[0];
+    while(exam&&!exam.id.startsWith('examAgain_')){E.resolve(life,exam,E.autoChoice(life,exam));exam=E.pendingDecisions(life)[0];}
+    assert.ok(exam.id.startsWith('examAgain_'));
+    E.resolve(life,exam,0);
+  }
   scores.push(life.edu.admission.score);
   const savedScore=life.edu.admission.score;
   assert.equal(E.hydrate(E.serialize(life)).edu.admission.score,savedScore);

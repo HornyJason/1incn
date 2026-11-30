@@ -42,4 +42,17 @@ for(const l of [urban,rural]){
 assert.ok(rural.finances.support<urban.finances.support);
 assert.ok(rural.studentDebt>urban.studentDebt);
 assert.ok(rural.fam.estate.cash<urban.fam.estate.cash);
+for(const survivors of [2,1,0]){
+  const l=make('rural');
+  l.fam.parentHH=40000;
+  l.fam.father.alive=survivors===2;l.fam.mother.alive=survivors>0;
+  assert.equal(H.currentIncome(l),20000*survivors);
+  const start=l.fam.estate.cash;
+  CNSociety.year(l,()=>{});
+  assert.equal(l.fam.estate.cash,start+1400*survivors);
+  l.age=19;l.year=l.born.y+19;l.edu.stage='univ';l.flags.gradAge=22;
+  CNLocal.year(l,{log(){}});
+  assert.equal(l.finances.support,4000*survivors);
+  assert.equal(l.fam.parentHH,40000);
+}
 console.log('家庭收入回归通过：31 省城乡各抽 1 万户，检验均值、中位数、分布交叠、求学资助、教育借款与现金继承。');

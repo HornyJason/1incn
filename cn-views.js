@@ -6,7 +6,7 @@
   function budget(l){
     const f=l.finances,p=E.cityProfile(l);
     if(!f)return '<h3>把日子算清楚</h3><p class="small muted">推进一年后，这里会生成新的年度账本。旧版存档的历史收支仍保留在原记录中。</p>';
-    if(G.CNLocal.isDependent(l))return `<h3>家人撑起的日常</h3><p>你还在成长，日常开支由家庭承担。</p><dl class="famlist"><dt>家庭年可支配收入</dt><dd>${m(l.fam.parentHH)}</dd><dt>出生环境</dt><dd>${esc(l.origin.settlement)}</dd><dt>家庭底色</dt><dd>${esc(l.origin.family)}</dd></dl>`;
+    if(G.CNLocal.isDependent(l))return `<h3>家人撑起的日常</h3><p>你还在成长，日常开支由家庭承担。</p><dl class="famlist"><dt>父母当前年可支配收入</dt><dd>${m(G.CNHousehold.currentIncome(l))}</dd><dt>出生环境</dt><dd>${esc(l.origin.settlement)}</dd><dt>家庭底色</dt><dd>${esc(l.origin.family)}</dd></dl>`;
     const row=(title,value)=>`<div><span>${title}</span><b>${m(value)}</b></div>${title==='你的到账'&&f.severance?`<div><span>离职赔偿到账</span><b>${m(f.severance)}</b></div>`:''}`;
     const item=(title,key)=>f[key]?row(title,f[key]):'';
     const received=item('家人资助返乡','moveSupport')+item('校内勤工助学','campusPay')+item('校内困难补助','campusGrant')+item('旧书摊回款','marketIn')+item('零工收入','sideJobs')+item('收到彩礼','bridePriceIn')+item('收到陪嫁','dowryIn');
@@ -84,9 +84,35 @@
     const last=l.jobHist.at(-1)?.title;
     return `${E.nameOf(l)}出生在${birthplace}。${l.eduDone==='高中及以下'?'后来较早开始了自己的工作。':l.eduDone?'后来完成了'+l.eduDone+'阶段的学习。':''}${last?'做过'+last+'，也在工作与生活之间寻找自己的节奏。':''}${l.trail.some(t=>t.pref!==l.birthPref||t.city!==l.birthCity)?'曾经离开家乡，去别的地方生活。':'许多重要的日子，留在了熟悉的地方。'}${l.kids.length?'这一生迎来了'+l.kids.length+'个孩子。':''}${l.notes.length?'留下了'+l.notes.length+'段自己的心情。':''}`;
   }
+  function recollections(l) {
+    const stories=[];
+    const pairs=[
+      ['workshopDoor','workshopPass','那间修车铺'],
+      ['careAlbum','careProject','家里留下的旧照片'],
+      ['villageBeforeSchool','villageReunion','两地之间的一家人'],
+      ['ruralSummer','ruralCoop','在村里学的本事'],
+      ['zhongkao','admission','离开初中以后']
+    ];
+    for(const [first,last,title] of pairs) {
+      const a=l.choices.find(c=>c.id===first), b=l.choices.find(c=>c.id===last);
+      if(a && b && b.age>a.age) stories.push({title,a,b});
+    }
+    for(const a of l.choices.filter(c=>c.id.startsWith('placeProject_'))) {
+      const key=a.id.split('_')[1],b=l.choices.find(c=>c.id==='placeFollow_'+key && c.age>a.age);
+      if(b) stories.push({title:'在当地遇见的机会',a,b});
+    }
+    for(const child of l.kids) {
+      const a=l.choices.find(c=>c.id==='childExplore_'+child.id), b=l.choices.find(c=>c.id==='gift_college_'+child.id);
+      if(a&&b&&a.age<b.age) stories.push({title:child.name+'慢慢长大',a,b});
+    }
+    if(!stories.length) return '';
+    const outcome=c=>l.log[c.logIndex]?.t || c.presentation?.result?.at(-1)?.t || c.label;
+    return `<section class="cn-recollections"><h3>后来怎么样了</h3>${stories.sort((x,y)=>x.a.age-y.a.age).map(({title,a,b})=>
+      `<details><summary>${esc(title)} · ${a.age} 岁到 ${b.age} 岁</summary><p><b>${a.age} 岁</b>　${esc(outcome(a))}</p><p><b>${b.age} 岁</b>　${esc(outcome(b))}</p></details>`).join('')}</section>`;
+  }
   function album(l){
     const groups=[...new Set(l.log.map(e=>e.age))].sort((a,b)=>a-b);
-    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(E.nameOf(l))}的人生册</title><style>body{max-width:760px;margin:48px auto;padding:24px;font:16px/1.9 'PingFang SC','Microsoft YaHei',sans-serif;color:#27231e;background:#fffdf8}h1,h2{font-family:'Songti SC',serif}h1{font-size:40px}header{border-bottom:2px solid #ba4435;padding-bottom:24px}small,footer{color:#786e63}section{break-inside:avoid;border-top:1px solid #e4dccf;margin-top:28px;padding-top:12px}.note{background:#f5eee2;padding:12px}.star{color:#b43c2c}footer{margin-top:40px;font-size:13px}@media print{body{margin:0;padding:12px;background:white}h2{break-after:avoid}}</style></head><body><header><small>十四亿分之一 · 一份可以留下的人生记录</small><h1>${esc(E.nameOf(l))}</h1><p>${l.born.y}—${l.year} · ${l.age} 岁${l.alive?'，人生仍在继续':''}</p><p>${esc(biography(l))}</p></header>${groups.map(age=>`<section><h2>${age} 岁 <small>· ${l.born.y+age} 年</small></h2>${l.log.filter(e=>e.age===age).map(e=>`<p class="${e.c==='note'?'note':''}">${e.star?'<span class="star">★ </span>':''}${esc(e.t).replace(/\n/g,'<br>')}</p>`).join('')}</section>`).join('')}<footer>本记录为虚构人生模拟。地区人口与全国指标来自公开统计，事件、收入、住房、借款和寿命包含游戏设定。代码基于 satorunet/1injp（MIT）改编。此文件不加载外部脚本或上传数据。</footer></body></html>`;
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(E.nameOf(l))}的人生册</title><style>body{max-width:760px;margin:48px auto;padding:24px;font:16px/1.9 'PingFang SC','Microsoft YaHei',sans-serif;color:#27231e;background:#fffdf8}h1,h2{font-family:'Songti SC',serif}h1{font-size:40px}header{border-bottom:2px solid #ba4435;padding-bottom:24px}small,footer{color:#786e63}section{break-inside:avoid;border-top:1px solid #e4dccf;margin-top:28px;padding-top:12px}.note{background:#f5eee2;padding:12px}.star{color:#b43c2c}footer{margin-top:40px;font-size:13px}@media print{body{margin:0;padding:12px;background:white}h2{break-after:avoid}}</style></head><body><header><small>十四亿分之一 · 一份可以留下的人生记录</small><h1>${esc(E.nameOf(l))}</h1><p>${l.born.y}—${l.year} · ${l.age} 岁${l.alive?'，人生仍在继续':''}</p><p>${esc(biography(l))}</p></header>${recollections(l)}${groups.map(age=>`<section><h2>${age} 岁 <small>· ${l.born.y+age} 年</small></h2>${l.log.filter(e=>e.age===age).map(e=>`<p class="${e.c==='note'?'note':''}">${e.star?'<span class="star">★ </span>':''}${esc(e.t).replace(/\n/g,'<br>')}${e.effect?`<br><small>${esc(e.effect)}</small>`:''}</p>`).join('')}</section>`).join('')}<footer>本记录为虚构人生模拟。地区人口与全国指标来自公开统计，事件、收入、住房、借款和寿命包含游戏设定。代码基于 satorunet/1injp（MIT）改编。此文件不加载外部脚本或上传数据。</footer></body></html>`;
   }
-  G.CNViews={assets,budget,peers,badges,biography,album};
+  G.CNViews={assets,budget,peers,badges,biography,recollections,album};
 })(typeof window!=='undefined'?window:globalThis);
