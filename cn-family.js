@@ -210,7 +210,13 @@
       home:pressure>=.35,car:pressure>=.75||pressure<.15,flexible:weddingDraw(l,4)<.65,example
     };
   }
-  const here=(l,p)=>p&&p.pref===l.pref&&p.city===l.city&&!!p.rural===!!l.rural;
+  const here=(l,p)=>p&&G.CNEconomy.sameLocation(l,p);
+  function shareableFamilyHome(l){
+    const estate=l.fam.estate;
+    return l.rural&&G.CNEngine.sameHome(l)&&!l.house&&estate?.homeValue>0&&!estate.homeSettled
+      &&/自建房|与家人合住的老屋/.test(l.fam.home)
+      &&(G.CNSociety.parentsAlive(l)||estate.keptVillageHome);
+  }
   const weddingMoney=n=>n.toLocaleString('zh-CN')+' 元';
   function weddingPlan(l,terms){
     const pay=l.sex==='M'?terms.bridePrice:terms.dowry;
@@ -264,14 +270,15 @@
   }
   function marry(l,terms,log){
     const plan=weddingPlan(l,terms),name=l.partner.name;
-    if(!plan.ready){delayWedding(l);return '眼下的预算或资产变了，这份方案没有办成。你们约好两年后再谈。';}
+    if(!plan.ready||terms.familyHome&&!shareableFamilyHome(l)){delayWedding(l);return '眼下的预算或资产变了，这份方案没有办成。你们约好两年后再谈。';}
     for(const purchase of [plan.home,plan.car].filter(Boolean))G.CNAssets.transact(l,purchase.action,purchase.args,log);
     const partner={...l.partner};delete partner.marriageReview;
     recordWedding(l,terms);
     l.spouse={...partner,marriedAge:l.age};
-    if(l.sex==='F'&&terms.home){
-      l.spouse.maritalHome={pref:l.pref,city:l.city,rural:!!l.rural};
-      l.flags.livesWithParents=false;delete l.flags.livingWithChild;
+    if(terms.familyHome||l.sex==='F'&&terms.home){
+      l.spouse.maritalHome={pref:l.pref,city:l.city,rural:!!l.rural,...(l.countySeat?{countySeat:l.countySeat}:{})};
+      if(terms.familyHome)l.spouse.maritalHome.familyShared=true;
+      l.flags.livesWithParents=!!terms.familyHome&&G.CNSociety.parentsAlive(l);delete l.flags.livingWithChild;
       l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');
       G.CNAssets.sync(l);l.done.housing=true;
     }
@@ -279,7 +286,8 @@
     l.flags.familyMilestoneAge=l.age;l.partner=null;if(l.romance)l.romance.proposal=false;
     l.stats.happy+=10;l.stats.social+=6;
     const gifts=[terms.bridePrice&&`男方付了 ${money(terms.bridePrice)} 彩礼`,terms.dowry&&`女方带来 ${money(terms.dowry)} 现金陪嫁`].filter(Boolean);
-    return `你和${name}领了结婚证。${gifts.length?gifts.join('，')+'。':''}${terms.home?'你们商量好，婚后住进婚房。':'你们开始一起安排住处和生活开支。'}`;
+    const housing=terms.familyHome?'家人腾出了村里老屋的一间房。你们住了进去，房子仍由家人共同保留。':terms.home?'你们商量好，婚后住进婚房。':'你们开始一起安排住处和生活开支。';
+    return `你和${name}领了结婚证。${gifts.length?gifts.join('，')+'。':''}${housing}`;
   }
   function marriage(l,{dec,opt,log},proposal=false){
     const p=l.partner;
@@ -302,6 +310,10 @@
       return breakUp(l,p.name,'房车或礼金的条件谈不下来，双方也无法接受继续等。');
     }));
     const giftOnly={...terms,home:false,car:false};
+    if(terms.home&&terms.flexible&&shareableFamilyHome(l)){
+      const shared={...terms,home:false,familyHome:true};
+      if(weddingPlan(l,shared).ready)options.push(opt('两家同意，婚后住进自家村里的老屋','已有可长期使用的房间，礼金与用车条件照旧，房屋产权不变',l=>marry(l,shared,log)));
+    }
     if(terms.flexible&&(terms.home||terms.car)&&(terms.bridePrice||terms.dowry)&&weddingPlan(l,giftOnly).ready){
       options.push(opt('商量暂缓买房买车，礼金照约定','先安排住处，房车等有需要再添置',l=>marry(l,giftOnly,log),2));
     }
@@ -330,7 +342,7 @@
     d.terms=customary?[
       terms.bridePrice?`男方准备彩礼 ${weddingMoney(terms.bridePrice)}。`:'两边都同意不收彩礼。',
       terms.dowry?`女方准备现金陪嫁 ${weddingMoney(terms.dowry)}。`:'女方家没有安排现金陪嫁。',
-      ...(terms.home?[`女方希望男方在${l.city}${l.rural?'附近的乡镇':'当地'}有一套可以自住的婚房。`]:[]),
+      ...(terms.home?[`女方希望男方在${G.CNEconomy.locationName(l)}有一套可以自住的婚房。`]:[]),
       ...(terms.car?['女方希望男方婚前备一辆日常代步车。']:[]),
       budget+'。'
     ]:['两边都同意不办彩礼和陪嫁，婚前也没有买房买车的要求。'];
@@ -338,5 +350,18 @@
     return [d];
   }
   const spouseHome=l=>here(l,l.spouse?.maritalHome);
-  G.CNFamily={normalize,amounts,recipients,request,year,decisions,marriage,spouseHome,childInterests};
+  function residence(l){
+    const child=l.flags.livingWithChild;
+    const location=G.CNEconomy.locationName(l)+' · ';
+    if(child)return location+'和'+child.name+'一家同住';
+    if(l.house)return location+l.house.name;
+    if(spouseHome(l))return location+(l.spouse.maritalHome.familyShared?'婚后与家人约定使用的老屋':'与伴侣同住婚房');
+    if(l.age>=18&&!l.job&&['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||22))return location+'在校住宿';
+    if(l.villageFamily?.route==='moved'&&l.age<18)return location+'与务工家人在当地生活';
+    if(l.flags.livesWithParents||G.CNLocal.isDependent(l)){
+      return location+(G.CNEngine.sameHome(l)?l.fam.home:'与家人在当地生活');
+    }
+    return location+'租住';
+  }
+  G.CNFamily={normalize,amounts,recipients,request,year,decisions,marriage,spouseHome,residence,childInterests};
 })(typeof window!=='undefined'?window:globalThis);

@@ -139,7 +139,16 @@
     }else{
       sheet.innerHTML=buttons(p);bind(sheet);sound('open');
     }
+    if(p.readonly && p.paths){(box.firstElementChild || sheet).insertAdjacentHTML('beforeend',crossroads(p));}
     if(!modal.open)modal.showModal();
+  }
+  function crossroads(p) {
+    if(!p.paths) return '';
+    const rows=p.paths.map(r=>{
+      const caption=r.i===p.picked?'（当时的选择）':'';
+      return `<li><strong>${esc(r.label)}${caption}</strong><small>${r.age} 岁 · ${esc(r.life)}</small><small>积蓄 ${esc(G.CNEngine.money(r.money))} · 心情 ${r.happy} · 知识 ${r.know}</small></li>`;
+    }).join('');
+    return `<details class="cn-crossroads"><summary>如果当时走了另一条路</summary><p>从这一刻分别出发，后面的选择交给游戏，看看五年内可能发生什么。</p><ul>${rows}</ul></details>`;
   }
   function showResult(p,i,logs,next){
     const modal=$('#modal'),box=$('#mPhone'),root=box.firstElementChild;root?.classList.add('letter-complete');
@@ -152,7 +161,7 @@
       if(words?.reply)list.insertAdjacentHTML('beforeend',`<div class="bub them"><span>${esc(words.reply)}</span>${p.kind==='line'?`<time>${hhmm()}</time>`:''}</div>`);
       const status=root.querySelector('.phst');if(status)status.textContent='通话结束';
     }else root?.querySelector('.popts, .exopts')?.setAttribute('hidden','');
-    const res=`<div class="phres"><span class="lbl">你选择了「${esc(label)}」</span>${logs.map(e=>`<p>${esc(e.t)}${e.effect?`<small class="cn-choice-effect">${esc(e.effect)}</small>`:''}</p>`).join('') || '<p>这个决定已经记下。</p>'}</div>`;
+    const res=`<div class="phres"><span class="lbl">你选择了「${esc(label)}」</span>${logs.map(e=>`<p>${esc(e.t)}${e.effect?`<small class="cn-choice-effect">${esc(e.effect)}</small>`:''}</p>`).join('') || '<p>这个决定已经记下。</p>'}${crossroads(p)}</div>`;
     if(root){const list=root.querySelector('.phlist');(list || root).insertAdjacentHTML('beforeend',res);root.insertAdjacentHTML('beforeend','<button type="button" class="phend">继续 ▸</button>');if(list){const scroll=root.querySelector('.mlscroll')||list;scroll.scrollTop=scroll.scrollHeight;}}
     else $('#mOpts').innerHTML=`${res}<button type="button" class="mnext">继续 ▸</button>`;
     const proceed=()=>{close();next?.();};

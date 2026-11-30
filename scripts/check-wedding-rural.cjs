@@ -112,6 +112,39 @@ assert.equal(flexible.properties.length,0);
 assert.equal(flexible.car,null);
 assert.equal(flexible.finances.bridePriceOut,undefined);
 
+// 同城村里的老屋可以经双方同意使用，不会变成个人可出售的商品房。
+function homeOption(l){
+  const d=scenario(l)[0];
+  return d.options.find(o=>o.label.includes('住进自家村里的老屋'));
+}
+let shared;
+for(let seed=1;seed<=200&&!shared;seed++){
+  const l=couple(seed,'M',400000);
+  l.fam.home='村里的自建房';l.fam.estate.homeValue=350000;
+  if(homeOption(l))shared=l;
+}
+assert.ok(shared);
+shared.fam.home='在村里租住的房子';assert.equal(homeOption(shared),undefined);
+shared.fam.home='村里的自建房';shared.rural=false;assert.equal(homeOption(shared),undefined);
+assert.match(CNFamily.residence(shared),/洛阳城区 · 租住/);
+shared.rural=true;shared.fam.father.alive=shared.fam.mother.alive=false;
+shared.fam.estate.keptVillageHome=true;
+const villageOffer=scenario(shared)[0];
+pick(shared,villageOffer,'住进自家村里的老屋');
+assert.equal(shared.properties.length,0);assert.equal(shared.house,null);
+assert.ok(shared.spouse.maritalHome.familyShared);assert.match(CNFamily.residence(shared),/约定使用的老屋/);
+assert.ok(CNFamily.spouseHome(E.hydrate(E.serialize(shared))));
+shared.rural=false;assert.equal(CNFamily.spouseHome(shared),false);assert.match(CNFamily.residence(shared),/租住/);
+
+const oldAsset=make(7);
+oldAsset.savings=1000000;
+assert.ok(E.transact(oldAsset,'buyHome',{size:'small',mode:'cash',use:'self'}).ok);
+oldAsset.rural=false;
+const restoredProperty=E.hydrate(E.serialize(oldAsset));
+assert.equal(restoredProperty.house,null);assert.equal(restoredProperty.properties[0].use,'vacant');
+assert.ok(E.transact(restoredProperty,'useHome',{id:restoredProperty.properties[0].id,use:'self'}).ok);
+assert.equal(restoredProperty.rural,true);assert.ok(restoredProperty.house);
+
 for (const [age,id] of [[9,'ruralMarket'],[17,'ruralSummer'],[26,'ruralCoop']]) {
   const l = make(1,'M',age);
   delete l.done.ruralCoop;

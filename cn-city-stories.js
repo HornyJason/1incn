@@ -1,7 +1,18 @@
 /* 地方叙事素材；在当前居住城市触发，不把出生地当成永远不变的住处。 */
 (function(G){
   const places={北京:['一碗炸酱面','什刹海边走走'],天津:['一套煎饼果子','海河边散步'],石家庄:['一碗饸饹','正定古城闲逛'],太原:['一碗刀削面','汾河边看晚霞'],呼和浩特:['一笼烧卖','大召附近逛逛'],沈阳:['一份鸡架','中街闲逛'],长春:['一顿东北家常菜','南湖公园走走'],哈尔滨:['一根红肠','中央大街散步'],上海:['一笼生煎','苏州河边散步'],南京:['一碗鸭血粉丝汤','玄武湖边走走'],苏州:['一碗苏式汤面','平江路慢慢走'],无锡:['一笼小笼包','太湖边吹风'],徐州:['一份把子肉','云龙湖边散步'],杭州:['一碗片儿川','西湖边走走'],宁波:['一碗汤圆','老外滩散步'],温州:['一碗糯米饭','江心屿附近走走'],合肥:['一碗牛肉面','逍遥津散步'],福州:['一碗鱼丸','三坊七巷闲逛'],厦门:['一碗沙茶面','环岛路吹海风'],泉州:['一碗面线糊','西街逛逛'],南昌:['一碗拌粉','赣江边散步'],济南:['一份油旋','大明湖边走走'],青岛:['一份鲅鱼水饺','海边吹吹风'],郑州:['一碗烩面','紫荆山公园走走'],洛阳:['一碗牛肉汤','老城看灯'],武汉:['一碗热干面','东湖边散步'],长沙:['一碗米粉','湘江边看晚霞'],广州:['一笼虾饺','珠江边散步'],深圳:['一份肠粉','深圳湾看海'],佛山:['一碗双皮奶','祖庙附近逛逛'],东莞:['一份烧鹅濑粉','可园附近走走'],南宁:['一碗老友粉','邕江边走走'],桂林:['一碗桂林米粉','漓江边散步'],海口:['一碗清补凉','骑楼老街散步'],三亚:['一碗抱罗粉','海边等日落'],重庆:['一碗重庆小面','江边看两岸灯火'],成都:['一碗担担面','人民公园喝茶'],贵阳:['一碗肠旺面','甲秀楼附近走走'],遵义:['一碗羊肉粉','老城闲逛'],昆明:['一份饵块','翠湖边散步'],大理:['一份烤乳扇','洱海边吹风'],拉萨:['一杯甜茶','八廓街慢慢走'],西安:['一碗凉皮','城墙下散步'],兰州:['一碗牛肉面','黄河边看晚霞'],西宁:['一碗酿皮','湟水河边走走'],银川:['一碗羊杂碎','老城闲逛'],乌鲁木齐:['一份烤包子','大巴扎逛逛'],喀什:['一块热馕','古城慢慢走'],延吉:['一碗冷面','延边大学附近逛逛'],大连:['一碗海鲜面','星海湾看海'],烟台:['一份鲅鱼水饺','海边散步'],宜昌:['一碗凉虾','长江边走走'],襄阳:['一碗牛肉面','古城附近逛逛']};
-  function year(l,log){if(l.rural||l.age<6||l.flags.cityEvent?.city===l.city&&l.age-l.flags.cityEvent.age<3||!l.r.chance(.22))return;l.flags.cityEvent={city:l.city,age:l.age};const a=places[l.city],culture=G.CNLocal.culture[l.pref],who=G.CNSociety.companion(l);log(l,'story',a?l.r.chance(.5)?`在${l.city}的一个休息日，你和${who}吃了${a[0]}。聊着近况，一顿饭不知不觉吃了很久。`:`天气晴朗，你和${who}去${a[1]}。熟悉的城市，也还有没留意过的风景。`:`在${l.city}生活的日子里，你和${who}去逛附近的老街，又在小店吃了${culture[1]}。路边的招呼声让人觉得亲切。`);}
+  function year(l,log) {
+    const here=l.countySeat||l.city;
+    if(l.rural || l.age<6 || l.flags.cityEvent?.city===here && l.age-l.flags.cityEvent.age<3 || !l.r.chance(.22)) return;
+    l.flags.cityEvent={city:here,age:l.age};
+    const local=l.countySeat?null:places[here],who=G.CNSociety.companion(l);
+    if(local) {
+      log(l,'story',l.r.chance(.5)?`在${here}的一条熟街上，你和${who}找了家店，点了${local[0]}。`:`天气正好，你和${who}去${local[1]}。`);
+    } else {
+      const food=G.CNLocal.culture[l.pref][1];
+      log(l,'story',`在${G.CNEconomy.locationName(l)}，你和${who}走到附近的老街，在小店吃了${food}。回去时，店主还记得你们的口味。`);
+    }
+  }
   // 场景取材于下列地方资料。具体人物、单位、录用及薪酬均为虚构。
   const sources=[
     ['联合国教科文组织 · 南音','https://ich.unesco.org/en/RL/nanyin-00199','泉州方言、弦管合奏和民间演唱场景。'],
@@ -81,7 +92,7 @@
   const prefix='placeProject_';
   function followUp(l,entry,key,city,{dec,opt}){
     const project=projects[key],route=project.routes[entry.option];
-    const moved=l.city!==city;
+    const moved=(l.countySeat||l.city)!==city;
     const id='placeFollow_'+key;
     if(!route||l.done[id]||l.age<=entry.age)return null;
     const [,,invitation,hobby,title]=route;
@@ -96,13 +107,13 @@
     options.push(opt('把'+hobby+'当成长期兴趣','记入个人兴趣，心情 +5',l=>{
       if(!l.hobbies.includes(hobby))l.hobbies.push(hobby);
       l.stats.happy+=5;
-      return moved?`你告诉${city}的老伙伴，自己在${l.city}也会继续做${hobby}，又请对方寄一份最近的笔记。`:`你给${hobby}固定留出一些空闲。这件事从偶尔帮忙，变成了自己的爱好。`;
+      return moved?`你告诉${city}的老伙伴，自己在${l.countySeat||l.city}也会继续做${hobby}，又请对方寄一份最近的笔记。`:`你给${hobby}固定留出一些空闲。这件事从偶尔帮忙，变成了自己的爱好。`;
     },2));
     options.push(opt('把经验交给下一位','关系 +3，结束这次参与',l=>{
       l.stats.social+=3;
       return `你把做${hobby}时记下的细节交给接手的人。对方回了一句「这下我就知道从哪儿开始了」。`;
     }));
-    const text=moved?`搬到${l.city}以后，你收到${city}旧伙伴的问候。以前留下的${hobby}笔记，对方还在用。`:invitation;
+    const text=moved?`搬到${l.countySeat||l.city}以后，你收到${city}旧伙伴的问候。以前留下的${hobby}笔记，对方还在用。`:invitation;
     return [dec(l,id,`${hobby}，还想继续吗？`,text,options)];
   }
   function decisions(l,kit){
@@ -118,7 +129,7 @@
       if(l.age-last.age<8)return null;
     }
     if(l.age<20||l.age>68||entered.length>=2)return null;
-    const local=entries.find(([,p])=>p.city===l.city&&p.since<=l.year);
+    const local=!l.countySeat&&entries.find(([,p])=>p.city===l.city&&p.since<=l.year);
     const [key,p]=local||(l.rural?['parcel',projects.parcel]:['repairs',projects.repairs]);
     if(l.year<p.since||entered.some(c=>c.id.startsWith(prefix+key+'_')))return null;
     if(G.CNQueer.draw(l.seed,92019+l.age*7919)>=.16)return null;
@@ -127,7 +138,7 @@
       return result;
     }));
     options.push(kit.opt('这次只看看','留一点空闲，心情 +2',l=>{l.stats.happy+=2;return '你看了一会儿，打过招呼便先回家，把剩下的空闲留给自己。';}));
-    return [kit.dec(l,prefix+key+'_'+l.city,p.title,l.rural?p.rural:p.urban,options)];
+    return [kit.dec(l,prefix+key+'_'+(l.countySeat||l.city),p.title,l.rural?p.rural:p.urban,options)];
   }
   G.CNCityStories={year,decisions,sources};
 })(typeof window!=='undefined'?window:globalThis);

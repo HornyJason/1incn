@@ -4,7 +4,11 @@
   const homes={small:{name:'普通两居',factor:1},family:{name:'改善型三居',factor:1.55},flat:{name:'大平层',factor:2.6},villa:{name:'别墅',factor:4.5}};
   const cars=[{id:'used',name:'二手代步车',price:40000},{id:'compact',name:'经济型新车',price:90000},{id:'family',name:'家庭用车',price:160000}];
   function sync(l){
-    const home=l.properties.find(p=>p.use==='self'&&p.pref===l.pref&&p.city===l.city);
+    // 旧记录里同市城乡搬家可能留下一套仍标作自住的原住房。
+    for(const p of l.properties){
+      if(p.use==='self'&&!G.CNEconomy.sameLocation(l,p))p.use='vacant';
+    }
+    const home=l.properties.find(p=>p.use==='self');
     l.house=home||null;l.mortgage=home?.loan||l.legacyMortgage||null;
     l.debt=Math.round((l.studentDebt||0)+l.properties.reduce((s,p)=>s+(p.loan?.balance||0),0)+(l.legacyMortgage?.balance||0));
   }
@@ -38,25 +42,28 @@
       const q=quote(l,args.size,args.mode);if(args.mode==='loan'&&q.years<5)return fail('该年龄仅支持全款购房。');
       if(l.savings<q.down+q.fees)return fail('结余不足以支付房款和手续费。');
       if(args.use==='self')l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');
-      const p={id:'home-'+(++l.assetSerial),name:homes[args.size].name,value:q.price,purchasePrice:q.price,purchaseYear:l.year,pref:l.pref,city:l.city,rural:l.rural,use:args.use,loan:q.balance?{balance:q.balance,rate:q.rate,yearsLeft:q.years,annualPayment:q.annualPayment}:null};
+      const p={id:'home-'+(++l.assetSerial),name:homes[args.size].name,value:q.price,purchasePrice:q.price,purchaseYear:l.year,pref:l.pref,city:l.city,rural:l.rural,...(l.countySeat?{countySeat:l.countySeat}:{}),use:args.use,loan:q.balance?{balance:q.balance,rate:q.rate,yearsLeft:q.years,annualPayment:q.annualPayment}:null};
       l.properties.push(p);l.done.housing=true;if(args.use==='self'){l.flags.livesWithParents=false;delete l.flags.livingWithChild;}
-      record(l,'buyHome',`你在${l.city}买下一套${p.name}，用作${args.use==='self'?'自住':'出租'}。支付${money(q.down)}房款和${money(q.fees)}手续费${q.balance?'，剩余房款分期偿还':''}。`,-q.down-q.fees,log);
+      record(l,'buyHome',`你在${G.CNEconomy.locationName(l)}买下一套${p.name}，用作${args.use==='self'?'自住':'出租'}。支付${money(q.down)}房款和${money(q.fees)}手续费${q.balance?'，剩余房款分期偿还':''}。`,-q.down-q.fees,log);
     }else if(action==='sellHome'){
       const p=l.properties.find(p=>p.id===args.id);if(!p)return fail('这套房产已经不在名下。');
       const fee=Math.round(p.value*.02),net=Math.round(p.value-fee-(p.loan?.balance||0));
       if(net+l.savings<0)return fail('卖房款不足以结清借款，当前结余也无法补足差额。');
       l.properties=l.properties.filter(x=>x!==p);if(p.use==='self')l.flags.livesWithParents=false;
-      record(l,'sellHome',`你卖出了${p.city}的${p.name}，成交${money(p.value)}；扣除手续费与剩余借款后${net>=0?'到账':'补付'}${money(Math.abs(net))}。`,net,log);
+      record(l,'sellHome',`你卖出了${G.CNEconomy.locationName(p)}的${p.name}，成交${money(p.value)}；扣除手续费与剩余借款后${net>=0?'到账':'补付'}${money(Math.abs(net))}。`,net,log);
     }else if(action==='useHome'){
       const p=l.properties.find(p=>p.id===args.id);if(!p||!['self','rent','vacant'].includes(args.use))return fail('无法更改这套房产的用途。');
       if(p.use===args.use)return fail('这套房产已经是该用途。');
       if(args.use==='self'){
         delete l.flags.livingWithChild;
         l.properties.filter(x=>x.use==='self').forEach(x=>x.use='vacant');
-        if(l.pref!==p.pref||l.city!==p.city||!!l.rural!==!!p.rural){l.pref=p.pref;l.city=p.city;l.rural=p.rural;l.trail.push({age:l.age,pref:p.pref,city:p.city,rural:!!p.rural});}
+        if(!G.CNEconomy.sameLocation(l,p)){
+          if(p.countySeat||l.countySeat)G.CNCareer.relocate(l,p.pref,p.city,!!p.rural,p.countySeat);
+          else {l.pref=p.pref;l.city=p.city;l.rural=!!p.rural;l.trail.push({age:l.age,pref:p.pref,city:p.city,rural:!!p.rural});}
+        }
         l.flags.livesWithParents=false;
       }else if(p.use==='self')l.flags.livesWithParents=false;
-      p.use=args.use;record(l,'useHome',`你将${p.city}的${p.name}改为${{self:'自住',rent:'出租',vacant:'空置'}[args.use]}${args.use==='rent'?'，租金将从下一年开始结算':''}。`,0,log);
+      p.use=args.use;record(l,'useHome',`你将${G.CNEconomy.locationName(p)}的${p.name}改为${{self:'自住',rent:'出租',vacant:'空置'}[args.use]}${args.use==='rent'?'，租金将从下一年开始结算':''}。`,0,log);
     }else if(action==='buyCar'){
       if(l.car)return fail('已有一辆车，请先卖掉再更换。');const c=cars.find(c=>c.id===args.id);if(!c)return fail('请选择一辆车。');
       if(l.savings<c.price)return fail('结余不足以全款购车。');l.car={...c,value:c.price,purchasePrice:c.price,purchaseYear:l.year};
@@ -76,9 +83,9 @@
     l.properties.forEach(p=>{
       const old=p.value;p.value=Math.round(cap(old*cap(l.r.norm(1.01,.07),.82,1.18),p.purchasePrice*.2,p.purchasePrice*5));valueChange+=p.value-old;
       propertyCost+=Math.round(p.value*.003);
-      if(p.use==='rent'){const region={...l,pref:p.pref,city:p.city,rural:p.rural};const rent=G.CNLocal.cityProfile(region).rent*(p.purchasePrice/G.CNLocal.cityProfile(region).homePrice);rentalIncome+=Math.round(rent*12*(l.r.chance(.12)?.5:.92));}
+      if(p.use==='rent'){const region={pref:p.pref,city:p.city,rural:p.rural,countySeat:p.countySeat};const rent=G.CNLocal.cityProfile(region).rent*(p.purchasePrice/G.CNLocal.cityProfile(region).homePrice);rentalIncome+=Math.round(rent*12*(l.r.chance(.12)?.5:.92));}
       const before=p.loan?.balance||0,q=repay(p.loan);principal+=q.principal;interest+=q.interest;
-      if(before>0&&!p.loan.balance)log(l,'money',`${p.city}的${p.name}还清了最后一笔住房借款。`,'good');
+      if(before>0&&!p.loan.balance)log(l,'money',`${G.CNEconomy.locationName(p)}的${p.name}还清了最后一笔住房借款。`,'good');
     });
     const q=repay(l.legacyMortgage);principal+=q.principal;interest+=q.interest;
     let carCost=0;if(l.car){carCost=Math.round(3000+l.car.purchasePrice*.025);l.car.value=Math.max(Math.round(l.car.purchasePrice*.05),Math.round(l.car.value*.85));}

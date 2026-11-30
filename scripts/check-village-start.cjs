@@ -56,6 +56,18 @@ for(const route of [0,1,2,3]) {
     const d=E.pendingDecisions(l)[0];
     if(!d) E.step(l);
     else {
+      if(d.id==='workshopDoor') {
+        const snapshot=E.serialize(l), paths=CNCrossroads.preview(l,d);
+        assert.ok(CNCrossroads.valid(paths,14));
+        assert.equal(paths.length,4);
+        assert.deepEqual(E.serialize(l),snapshot);
+        assert.deepEqual(CNCrossroads.preview(l,d),paths);
+        const alternate=E.hydrate(snapshot);
+        E.resolve(alternate,E.pendingDecisions(alternate)[0],route);
+        E.runAuto(alternate,19);
+        assert.equal(paths[route].know,Math.round(alternate.stats.know));
+        assert.equal(paths[route].money,alternate.savings);
+      }
       const i=d.id==='workshopDoor'?route:0;
       E.resolve(l,d,i);
       if(d.id.startsWith('workshop')) assert.ok(l.log.at(-1).effect);
@@ -67,5 +79,6 @@ for(const route of [0,1,2,3]) {
   E.hydrate(E.serialize(l));
   CNCareer.startSearch(l);
   assert.ok(CNCareer.offers(l).some(o=>o.title===CNWorkshop.referral(l)[0]));
+  assert.equal(E.hydrate(E.serialize(l)).employment.search.offers.length,4);
 }
 console.log('31 省 775 个农村与 775 个城区定向开局，覆盖 '+samples.size+' 个村庄；迁居返乡、旧档、老屋和修车铺四条选择均通过。');

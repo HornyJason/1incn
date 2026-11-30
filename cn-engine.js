@@ -26,16 +26,18 @@
   }
   function trailPlace(l,entry) {
     if(entry.age === 0 || (entry.rural && entry.pref === l.birthPref && entry.city === l.birthCity && l.birthVillage)) return birthplace(l);
+    if(entry.countySeat) return G.CNEconomy.locationName(entry);
     return place(entry.pref,entry.city) + (entry.rural === true ? ' · 乡村' : entry.rural === false ? ' · 城区' : '');
   }
   function sameHome(l) {
-    return l.pref === l.birthPref && l.city === l.birthCity && !!l.rural === (l.origin.settlement !== '城区');
+    return !l.countySeat && l.pref === l.birthPref && l.city === l.birthCity && !!l.rural === (l.origin.settlement !== '城区');
   }
   function createLife(o={}) {
     const l=attachR({version:D.version,seed:o.seed>>>0,rngCount:0});const r=l.r;
-    const p=province(o.pref)||r.wpick(D.provinces,p=>p.population),sex=o.sex||(r()<.515?'M':'F');
+    const p=province(o.pref)||r.wpick(D.provinces,p=>p.estimatedBirths*(o.settlement==='rural'?p.ruralShare:o.settlement==='urban'?1-p.ruralShare:1));
+    const sex=o.sex||(r()<.515?'M':'F');
     let city=r.pick(p.cities);
-    const drawnRural=r.chance(.34),rural=o.settlement==='rural'||(o.settlement!=='urban'&&drawnRural),wealth=r.norm(0,.65);
+    const drawnRural=r.chance(p.ruralShare),rural=o.settlement==='rural'||(o.settlement!=='urban'&&drawnRural),wealth=r.norm(0,.65);
     const geo=G.LifeEngine.R(l.seed ^ 0x56494c4c), villages=G.CNVillages?.byCity;
     if(rural && villages && !villages[city]?.length) {
       const available=p.cities.filter(c=>villages[c]?.length);
@@ -52,7 +54,7 @@
       born:{y:date.getFullYear(),m:date.getMonth()+1,d:date.getDate(),weight:clamp(r.norm(3.2,.4),1.8,4.5),place:rural?'当地乡镇卫生院':'市妇幼保健院'},
       year:date.getFullYear(),age:0,alive:true,era:'modern',rural,wealth,
       stats:{health:clamp(r.norm(85,6)),happy:clamp(r.norm(74,8)),know:initialKnowledge,social:clamp(r.norm(50,9))},
-      fam:{father:{name:r.pick(D.parentNames.M),age0:r.int(26,36),alive:true,job:{title:r.pick(['技术工人','企业职员','个体经营者','物流从业者'])}},mother:{name:r.pick(D.parentNames.F),age0:r.int(24,34),alive:true,job:{title:r.pick(['企业职员','社区工作人员','商店经营者','医护人员'])}},parentHH:parentIncome,home:rural?geo.pick(['村里的自建房','村里的自建房','村里与家人合住的老屋','村里租住的小院']):r.pick(['城市租住房','普通商品房','老小区住房']),siblings:[]},
+      fam:{father:{name:r.pick(D.parentNames.M),age0:r.int(26,36),alive:true,job:{title:r.pick(['技术工人','企业职员','个体经营者','物流从业者'])}},mother:{name:r.pick(D.parentNames.F),age0:r.int(24,34),alive:true,job:{title:r.pick(['企业职员','社区工作人员','商店经营者','医护人员'])}},parentHH:parentIncome,incomeModel:'province2025',home:rural?geo.pick(['村里的自建房','村里的自建房','村里与家人合住的老屋','村里租住的小院']):r.pick(['城市租住房','普通商品房','老小区住房']),siblings:[]},
       edu:{stage:'baby',school:'',label:'婴儿',level:''},eduDone:'',job:null,jobHist:[],income:0,savings:0,debt:0,
       focus:'平衡',flags:{},done:{},log:[],snaps:[],notes:[],kids:[],spouse:null,partner:null,retired:false,
       house:null,healthCondition:null,hobbies:[],peak:{income:0,savings:0},nisa:0,choices:[],trail:[{age:0,pref:p.name,city,rural}]
@@ -60,7 +62,7 @@
     G.CNLocal.normalize(l);
     if(rural) l.origin.settlement='乡村';
     G.CNVillageFamily?.create(l);
-    log(l,'birth',`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日，你出生在${birthplace(l)}的一个家庭。${sex==='M'?'男孩':'女孩'}，${l.born.weight.toFixed(2)} 公斤。`,'good','地区抽样按第七次人口普查的各省常住人口加权；城市、城乡和家庭情况为游戏抽样。');
+    log(l,'birth',`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日，你出生在${birthplace(l)}的一个家庭。${sex==='M'?'男孩':'女孩'}，${l.born.weight.toFixed(2)} 公斤。`,'good','出生省份按估算出生数加权，省内城乡参考乡村常住人口占比，具体家庭随机生成。');
     if (o.opening === 'workshop') l.flags.workshopOpening = true;
     if (!G.CNCareStory?.birth(l,log,o.opening)) log(l,'family',(G.CNVillageFamily?.birthText(l)||`你和父母住在${l.fam.home}里。`)+`这个家庭的年可支配收入约为${money(parentIncome)}。`,'neutral','家庭年可支配收入参考本省城乡居民统计，以三口之家近似折算，并抽取家庭间差异。');
     if(r.chance(.33)) l.fam.siblings.push({name:r.pick(D.given[r.chance(.5)?'M':'F']),age:r.int(2,7)});
@@ -128,7 +130,7 @@
     return [];
   }
   function choiceState(l) {
-    return {...l.stats, savings:l.savings, debt:l.debt, income:l.income, city:l.city, job:l.job?.title, school:l.edu?.label};
+    return {...l.stats, savings:l.savings, debt:l.debt, income:l.income, city:G.CNEconomy.locationName?.(l)||place(l.pref,l.city)+(l.rural?'乡村':'城区'), job:l.job?.title, school:l.edu?.label};
   }
   function choiceEffect(before, l) {
     const after = choiceState(l), changes = [];
@@ -211,10 +213,12 @@
       if(!c||typeof c.id!=='string'||typeof c.label!=='string')fail();
       const p=c.presentation;if(p==null)continue;
       if(!['letter','line','call','mail','exam','sign','notice','payslip','sheet'].includes(p.kind)||!text(p.title)||!text(p.text)||!text(p.name)||!text(p.surname)||!Number.isInteger(p.age)||p.age<0||p.age>x.age||p.year!==x.born.y+p.age||!list(p.options,20,o=>o&&Number.isInteger(o.i)&&text(o.label)&&text(o.hint)))fail();
+      if (G.CNCrossroads && (!G.CNCrossroads.valid(p.paths,c.age) || p.paths && (!Number.isInteger(p.picked) || !p.paths.some(r=>r.i===p.picked)))) fail();
       if(['from','doc','head','sub'].some(k=>p[k]!=null&&!text(p[k]))||['msgs','terms'].some(k=>p[k]!=null&&!list(p[k],20,text))||p.result!=null&&!list(p.result,100,e=>e&&text(e.t))||p.replies!=null&&!list(p.replies,20,r=>r&&text(r.say)&&text(r.reply)))fail();
     }
     if(!x.fam||!x.fam.father||!x.fam.mother||!Array.isArray(x.fam.siblings)||!x.edu||!x.done||typeof x.done!=='object'||!x.flags||typeof x.flags!=='object'||!x.peak||!Array.isArray(x.hobbies)||typeof x.city!=='string'||typeof x.birthCity!=='string')fail();
     const finite=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
+    if(x.edu.campus!=null&&!G.CNEducation.validCampus(x.edu.campus))fail();
     if(x.edu.highSchool&&(!['重点高中','普通高中','私立高中'].includes(x.edu.highSchool.type)||!finite(x.edu.highSchool.bonus,0,.05)))fail();
     if(x.kinship){const k=x.kinship;
       if(!list(k.gifts,1000,g=>g&&Number.isInteger(g.age)&&finite(g.age,18,x.age)&&text(g.to)&&text(g.name)&&text(g.occasion)&&finite(g.amount,200,10000))||!list(k.pendingGifts,25,g=>g&&text(g.id)&&text(g.name)&&text(g.kind)&&text(g.text)))fail();
@@ -246,7 +250,7 @@
     if(x.romance&&(x.romance.candidate&&!person(x.romance.candidate)||x.romance.count!=null&&!finite(x.romance.count,0,500)))fail();
     const admission=x.edu.admission;if(admission&&(!['exam','score','repeat','major','result','done'].includes(admission.phase)||admission.score!=null&&!finite(admission.score,0,750)||admission.line!=null&&!finite(admission.line,0,750)||admission.retryAge!=null&&!finite(admission.retryAge,18,116)))fail();
     const employment=x.employment;if(employment?.gov&&(!finite(employment.gov.startAge,18,x.age)||employment.gov.resultAge!==employment.gov.startAge+1))fail();
-    if(employment?.search){const s=employment.search;if(s.availableAge!=null&&!finite(s.availableAge,0,116)||s.round!=null&&!finite(s.round,0,2)||s.offers&&!list(s.offers,3,o=>o&&text(o.title)&&text(o.company)&&text(o.kind)&&finite(o.income,0,1e10)&&Number.isInteger(o.id))||s.applied&&!list(s.applied,3,n=>Number.isInteger(n)&&n>=0&&n<3))fail();}
+    if(employment?.search){const s=employment.search;if(s.availableAge!=null&&!finite(s.availableAge,0,116)||s.round!=null&&!finite(s.round,0,2)||s.offers&&!list(s.offers,4,o=>o&&text(o.title)&&text(o.company)&&text(o.kind)&&finite(o.income,0,1e10)&&Number.isInteger(o.id))||s.applied&&!list(s.applied,4,n=>Number.isInteger(n)&&n>=0&&n<(s.offers?.length||4)))fail();}
     if([x.partner,x.spouse].some(p=>p&&(typeof p.name!=='string'||p.name.length>40)))fail();
     const review=x.partner?.marriageReview,maritalHome=x.spouse?.maritalHome;
     if(review!=null&&(!Number.isInteger(review)||!finite(review,20,117)))fail();
@@ -261,6 +265,8 @@
     if(x.car&&(typeof x.car.name!=='string'||!finite(x.car.value,0,1e9)||!finite(x.car.purchasePrice,1,1e9)))fail();
     if(x.assetHistory&&(!Array.isArray(x.assetHistory)||x.assetHistory.length>2000||x.assetHistory.some(a=>typeof a.text!=='string'||!finite(a.delta,-1e12,1e12))))fail();
     if(x.queer&&(typeof x.queer.enabled!=='boolean'||!['self','admirer'].includes(x.queer.type)||!['gay','straight'].includes(x.queer.orientation)||!x.queer.out||Object.entries(x.queer.out).some(([k,v])=>!['friends','family','work'].includes(k)||!['support','strained'].includes(v))||x.queer.pending!=null&&!['friends','family','work'].includes(x.queer.pending)))fail();
+    const locations=[x,...x.trail,...(x.properties||[]),x.spouse?.maritalHome].filter(place=>place?.countySeat!=null);
+    if(locations.some(place=>!G.CNEconomy.validCountySeat(place)))fail();
     if(x.learningStart!=null&&(!Number.isInteger(x.learningStart)||x.learningStart<24||x.learningStart>68))fail();
     if (x.birthVillage != null) {
       const v=x.birthVillage;

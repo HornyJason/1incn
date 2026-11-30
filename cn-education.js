@@ -16,7 +16,54 @@
   }
   const admissionChance=(l,base)=>Math.min(.99,Math.max(0,base)+Math.max(0,Math.min(.05,l.edu.highSchool?.bonus||0)));
   function ensure(l){if(!l.edu.admission&&l.age===18&&!l.done.further)l.edu.admission={phase:'exam'};return l.edu.admission;}
+  // 匿名志愿提供一组可选校址；重点院校只用有相应院校的城市，不给每个县虚构大学。
+  // 教育部历史名单：https://www.moe.gov.cn/srcsite/A22/s7065/200612/t20061206_128833.html
+  // https://www.moe.gov.cn/srcsite/A22/s7065/200512/t20051223_82762.html
+  const highCities=new Set('北京 天津 大连 沈阳 长春 哈尔滨 上海 南京 杭州 合肥 厦门 济南 青岛 武汉 长沙 广州 成都 重庆 西安 兰州'.split(' '));
+  const additionalCities=new Set('太原 呼和浩特 延吉 苏州 无锡 徐州 福州 南昌 郑州 南宁 海口 贵阳 昆明 拉萨 西宁 银川 乌鲁木齐'.split(' '));
+  function validCampus(c){
+    return !!c&&['commute','dorm'].includes(c.lodging)&&
+      G.CN_DATA.provinces.some(p=>p.name===c.pref&&p.cities.includes(c.city));
+  }
+  function campusOptions(l,tier){
+    const places=G.CN_DATA.provinces.flatMap(p=>p.cities.map(city=>({pref:p.name,city})));
+    const available=places.filter(c=>tier==='985'?highCities.has(c.city):
+      tier==='211'?highCities.has(c.city)||additionalCities.has(c.city):true);
+    const nearby=available.find(c=>c.pref===l.pref&&c.city===l.city);
+    const provincial=available.filter(c=>c.pref===l.pref&&c.city!==l.city);
+    const away=available.filter(c=>c.pref!==l.pref);
+    const r=G.LifeEngine.R(l.seed^0x63616d70);
+    const list=[];
+    if(nearby){
+      // 部分校址有可行的通学线路；住得远的同城学生仍可以住校。
+      if(G.CNEngine.sameHome(l)&&(!l.rural||G.CNQueer.draw(l.seed,271831)<.5)){
+        list.push({...nearby,lodging:'commute'});
+      }
+      list.push({...nearby,lodging:'dorm'});
+    }
+    if(provincial.length)list.push({...r.pick(provincial),lodging:'dorm'});
+    if(away.length)list.push({...r.pick(away),lodging:'dorm'});
+    return list;
+  }
+  function moveToCampus(l,c){
+    l.edu.campus={...c};
+    if(c.lodging==='commute')return;
+    const target={pref:c.pref,city:c.city,rural:false};
+    if(!G.CNEconomy.sameLocation(l,target)){
+      Object.assign(l,target);delete l.countySeat;
+      l.trail.push({age:l.age,...target});
+      for(const h of l.properties)if(h.use==='self')h.use='vacant';
+      G.CNAssets.sync(l);
+    }
+    l.flags.livesWithParents=false;
+    delete l.flags.livingWithChild;
+  }
   function arrival(l){
+    if(l.edu.campus?.lodging==='commute'){
+      if(l.stats.social<35||l.queer?.out.family==='strained'||!G.CNSociety.parentsAlive(l))return '开学那天，你独自试了一遍从家到学校的路线，办完手续又沿着原路回了家。';
+      const who=l.fam.father.alive?(l.fam.mother.alive?'父母':'父亲'):'母亲';
+      return '开学那天，'+who+'陪你走了一遍通学的路。晚上你照常回家，饭桌上多了几件新鲜事。';
+    }
     if(l.stats.social<35||l.queer?.out.family==='strained')return '开学那天，你独自背着行李走进校门，把报到手续一项项办完。';
     const parents=[l.fam.father,l.fam.mother].filter(p=>p.alive);
     return parents.length===2?'开学那天，父母陪你走到宿舍楼下。临走时，他们红了眼眶，反复叮嘱你照顾好自己。':parents.length===1?`开学那天，${l.fam.father.alive?'父亲':'母亲'}帮你提着行李，走到校门口时又忍不住回头，眼里含着泪。`:'开学那天，你自己提着行李走进校门，先找到宿舍，再去食堂吃了第一顿饭。';
@@ -31,11 +78,31 @@
       opt('学习技能，开始找工作','进入招聘市场',l=>{a.phase='done';l.eduDone='高中';l.edu.stage='work';l.flags.gradAge=l.age;return '你开始学习技能，也留意起招聘信息。';},3)])];
     if(a.phase==='repeat'){if(l.age<a.retryAge)return null;return [dec(l,'examAgain_'+l.age,'又一次走进考场','你做完最后一张模拟卷，明天就要再一次走进考场。',[
       opt('认真答完每一道题','查询这一次的成绩',l=>{a.score=Math.round(Math.max(200,Math.min(740,l.r.norm(400+G.CNQueer.draw(l.seed,17291)*220+preparation(l)*5,60))));a.phase='score';return `这一次，你考了 ${a.score} 分。招生计划已经公布，可以开始填志愿了。`;})])];}
-    if(a.phase==='score')return [dec(l,'collegeChoices','填报院校志愿',`高考 ${a.score} 分。你翻看招生计划，把分数、城市和学费放在一起比较。`,tiers.filter(t=>a.score>=t[1]-35).map(([tier,line])=>opt(`${tier}院校`,a.score>=line?'分数较有把握':'冲一冲，有落档的可能',l=>{a.wish=tier;a.line=line;a.phase='major';return `你在志愿表上填下了${tier}层次的院校，接下来选择想学的专业。`;},a.score>=line?3:1)).concat(opt('不填志愿，先去打工','结束在校学习，开始找工作',l=>{a.phase='done';l.eduDone=l.edu.stage==='voc'?'中职':'高中';l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.gradAge=l.age;return '你把志愿表收好，决定先去工作。你整理了自己的经历，开始留意正在招聘的岗位。';})))];
-    if(a.phase==='major')return [dec(l,'major','填报专业志愿','专业要和院校志愿一起提交。你查阅了课程内容，也认真想了想自己愿意学什么。',G.CN_DATA.majors.map(m=>opt(m.name,m.skill,l=>{l.flags.major=m.id;l.edu.major=m.name;a.phase='result';return `你填下了${m.name}方向，核对信息后提交了志愿。接下来等候录取消息。`;})))];
-    if(a.phase==='result')return [dec(l,'admission','录取结果公布','你打开录取查询页面，输入准考证号。',[
-      opt('查看录取结果','',l=>{const admitted=l.r.chance(admissionChance(l,a.score>=a.line?.94:.38));const index=tiers.findIndex(t=>t[0]===a.wish),tier=admitted?a.wish:tiers[Math.min(tiers.length-1,index+1)][0];l.edu.tier=tier;l.edu.school=`${tier==='专科'?'一所职业技术学院':tier+'院校'}`;l.edu.stage=tier==='专科'?'college':'univ';l.edu.label=tier==='专科'?'专科在读':'本科在读';l.flags.degree=tier==='专科'?'大专':'本科';l.flags.gradAge=l.age+(tier==='专科'?3:4);a.phase='done';return `${admitted?'你被填报的院校录取了':'第一志愿没有投上，你通过后续志愿被录取'}：${l.edu.school}，${l.edu.major}。${arrival(l)}`;})])];
+    if(a.phase==='score')return [dec(l,'collegeChoices','填报院校志愿',`高考 ${a.score} 分。你翻看招生计划，把分数、城市和学费放在一起比较。`,tiers.filter(t=>a.score>=t[1]-35).map(([tier,line])=>opt(`${tier}院校`,a.score>=line?'分数较有把握':'冲一冲，有落档的可能',l=>{a.wish=tier;a.line=line;a.chooseCampus=true;a.phase='major';return `你在志愿表上填下了${tier}层次的院校，接下来选择想学的专业。`;},a.score>=line?3:1)).concat(opt('不填志愿，先去打工','结束在校学习，开始找工作',l=>{a.phase='done';l.eduDone=l.edu.stage==='voc'?'中职':'高中';l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.gradAge=l.age;return '你把志愿表收好，决定先去工作。你整理了自己的经历，开始留意正在招聘的岗位。';})))];
+    if(a.phase==='major')return [dec(l,'major','填报专业志愿','专业要和院校志愿一起提交。你查阅了课程内容，也认真想了想自己愿意学什么。',G.CN_DATA.majors.map(m=>opt(m.name,m.skill,l=>{l.flags.major=m.id;l.edu.major=m.name;a.phase='result';return a.chooseCampus?`你填下了${m.name}方向，最后还需要核对院校所在的城市，再提交志愿。`:`你填下了${m.name}方向，核对信息后提交了志愿。接下来等候录取消息。`;})))];
+    if(a.phase==='result'){
+      const admit=(l,c)=>{
+        const admitted=l.r.chance(admissionChance(l,a.score>=a.line?.94:.38));
+        const index=tiers.findIndex(t=>t[0]===a.wish);
+        const tier=admitted?a.wish:tiers[Math.min(tiers.length-1,index+1)][0];
+        if(c)moveToCampus(l,c);
+        l.edu.tier=tier;l.edu.school=(c?c.city+'的':'')+(tier==='专科'?'一所职业技术学院':tier+'院校');
+        l.edu.stage=tier==='专科'?'college':'univ';l.edu.label=tier==='专科'?'专科在读':'本科在读';
+        l.flags.degree=tier==='专科'?'大专':'本科';l.flags.gradAge=l.age+(tier==='专科'?3:4);a.phase='done';
+        return `${admitted?'你被填报的院校录取了':'第一志愿没有投上，你通过后续志愿被录取'}：${l.edu.school}，${l.edu.major}。${arrival(l)}`;
+      };
+      if(!a.chooseCampus)return [dec(l,'admission','录取结果公布','你打开录取查询页面，输入准考证号。',[
+        opt('查看录取结果','',l=>admit(l,null))])];
+      const options=campusOptions(l,a.wish).map(c=>{
+        const local=c.pref===l.pref&&c.city===l.city;
+        const area=local?'本地':c.pref===l.pref?'省内':'外省';
+        const commute=c.lodging==='commute';
+        return opt(area+' · '+c.city+' · '+(commute?'通学':'住宿'),
+          commute?'校区在通学范围内，继续住家里':'在'+c.city+'的校区住宿，学年账本计入住宿费',l=>admit(l,c));
+      });
+      return [dec(l,'admission','核对院校所在地，提交志愿',a.wish+'层次、'+l.edu.major+'方向已选好。选择一组同城院校志愿，确认后投档并查询结果。',options)];
+    }
     return null;
   }
-  G.CNEducation={decisions,arrival,enterHighSchool,admissionChance};
+  G.CNEducation={decisions,arrival,enterHighSchool,admissionChance,validCampus};
 })(typeof window!=='undefined'?window:globalThis);

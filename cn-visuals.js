@@ -1,6 +1,33 @@
 /* 像素人物沿用 satorunet/1injp app.js（MIT），增加中国校服配色。 */
 (function(){
   const PX = { h: '#2b2017', H: '#6b4a2e', g: '#b9b4ab', s: '#f2c9a5', e: '#2b2017', m: '#b5443a', r: '#f19a8e', t: '#7fb3e0', w: '#ffffff', y: '#e8b94a', k: '#8a6a45', f: '#3a332b', z: '#c0392b' };
+  // 小院、土路和树荫使用同一套像素色板；城里的街景由动画模块绘制。
+  function villageLane({W,gr,r},seed=0){
+    const roof=seed%2?'#8b827c':'#87746b';
+    r(0,0,W,gr,'#e6eff1');
+    r(0,gr-22,W,22,'#bfcb9e');
+    for(let x=-16;x<W;x+=116){
+      r(x+6,gr-34,28,20,'#d7c8ac');
+      r(x+4,gr-36,32,4,roof);r(x+8,gr-39,24,3,roof);
+      r(x+10,gr-29,7,6,'#90aaac');r(x+23,gr-24,6,10,'#897d68');
+      r(x+44,gr-24,3,14,'#988369');
+      r(x+38,gr-31,15,10,'#9baa79');r(x+41,gr-35,10,5,'#a9b88a');
+      r(x+62,gr-40,29,26,'#ded9c7');r(x+60,gr-42,33,3,roof);
+      for(const dx of [65,78])r(x+dx,gr-36,7,6,'#9cb2b3');
+      r(x+65,gr-23,6,9,'#8f8679');r(x+78,gr-23,7,6,'#9cb2b3');
+      r(x+88,gr-20,21,9,'#c8b79d');
+    }
+    r(0,gr-10,W,10,'#daceb7');
+    for(let x=4;x<W;x+=17)r(x,gr-6+(x%3),3,1,'#bbaf9d');
+  }
+  function jobSetting(title=''){
+    if(/农机|维修|工厂|质检|数控|机修|设备|电子样机|电子物料/.test(title))return 'factory';
+    if(/种植|养殖|农业从业|果品分选/.test(title))return 'farm';
+    if(/配送|寄递|快递|货运/.test(title))return 'truck';
+    if(/餐饮|烘焙|厨师/.test(title))return 'kitchen';
+    if(/商店|店员|门店/.test(title))return 'shop';
+    return '';
+  }
   function pixelChar(l, asGrid) {
     let hand = 5;
     const a = l.alive ? l.age : l.deathAge, F = l.sex === 'F', hap = l.stats.happy, ill = l.stats.health < 35;
@@ -9,7 +36,7 @@
     const hline = (y, x0, x1, c) => { for (let x = x0; x <= x1; x++) put(y, x, c); };
     // 体の寸法：[頭の高さ, 胴, 脚]
     const dims = a <= 1 ? null : a <= 5 ? [5, 3, 2] : a <= 11 ? [5, 4, 3] : a <= 17 ? [6, 5, 4] : a <= 74 ? [6, 6, 5] : a <= 84 ? [6, 5, 4] : [6, 5, 3];
-    const st = l.edu.stage, working = !!l.job && !l.retired, suit = working && a >= 22 && a < 65 && !/农业|配送|工厂|护理|社区|餐饮|店员|技师/.test(l.job.title || '');
+    const st = l.edu.stage, working = !!l.job && !l.retired, suit = working && a >= 22 && a < 65 && !jobSetting(l.job.title) && !/护理|社区|技师/.test(l.job.title || '');
     const Y0 = l.year || 2026 || 2026;
     const hair = a >= 70 ? 'g' : a >= 55 ? 'G' : (!F && a >= 4 && a <= 15 && Y0 < 1960) ? '#5a5650' : (F && a >= 18 && a < 40) ? 'H' : 'h';
     const cx = 6; // 頭の左端（幅6）は x=4..9
@@ -105,5 +132,5 @@
   }
 
 
-window.CN_PIXEL={pixelChar,PX};
+window.CN_PIXEL={pixelChar,PX,villageLane,jobSetting};
 })();
