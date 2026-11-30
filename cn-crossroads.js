@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
   const choices = new Set(['zhongkao','further','postgrad','workStyle','workshopDoor','workshopReturn',
-    'villageBeforeSchool','villageReunion','ruralSummer','marriage','housing','retirement']);
+    'adultPlan','villageBeforeSchool','villageReunion','ruralSummer','marriage','housing','retirement']);
   function preview(l, decision) {
     if (!choices.has(decision.id) || decision.options.length < 2) return null;
     const E = G.CNEngine, before = E.serialize(l);

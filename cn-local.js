@@ -182,6 +182,43 @@
     if([13,14,16].includes(age)&&!done.youthProject&&age>=childhoodPick(l,3503,[13,14,16]))return youthDecision(l,helpers);
     return null;
   }
+  function revisitOwnPlan(l,{dec,opt}){
+    if(l.age!==23&&l.age!==26)return null;
+    const plan=l.actions.filter(a=>a.id==='exploreInterest').at(-1);
+    if(!plan)return null;
+    const title='「'+plan.label+'」';
+    if(l.age===23&&!l.done.adultPlan){
+      const place=l.rural?'镇上的图书室':'社区图书馆';
+      return dec(l,'adultPlan','旧本子里，你给自己留了一行字',
+        '搬动书架时，一张折起来的纸掉下来。'+plan.age+' 岁那年，你写过想试试'+title+'。碰巧'+place+'正在征集“小时候喜欢做的事”。',[
+          opt('带这张纸去，讲讲自己试过什么','关系 +4，三年后还可能收到邀请',()=>{
+            l.stats.social+=4;rememberHobby(l,plan.label);
+            return '你带着旧纸去了'+place+'。有人听到一半笑起来，说自己也试过。散场时，馆员问能不能留一个联系方式。';
+          }),
+          opt('留给自己，找一个下午再试试','心情 +4，重新拾起这个兴趣',()=>{
+            l.stats.happy+=4;rememberHobby(l,plan.label);
+            return '你给自己留了一个下午。做得和记忆里不太一样，但做了一半才发现，窗外已经亮起了路灯。你在旧纸背面写下今天的日期。';
+          }),
+          opt('把那一页收好，现在喜欢别的事了','心情 +2，这段往事到这里就好',()=>{
+            l.stats.happy+=2;l.hobbies=l.hobbies.filter(h=>h!==plan.label);
+            return '你把纸摊平，夹回本子。小时候真的喜欢过，后来也真的有了别的兴趣。';
+          })]);
+    }
+    const first=l.age===26&&!l.done.adultPlanVisit&&l.choices.find(c=>c.id==='adultPlan');
+    if(!first||first.option>1)return null;
+    if(first.option===1)return dec(l,'adultPlanVisit','旧纸的背面又多了一行',
+      '你又翻到写着'+title+'的那页。三年前添上的日期下方，还有一小块空白。',[
+        opt('给今天的自己也写两行','知识 +3，心情 +3',()=>{l.stats.know+=3;l.stats.happy+=3;return '你记下这些年摸索出来的一点窍门，还特地留了一个问号，等下次再来答。';}),
+        opt('再折好，什么时候想起来再说','心情 +2',()=>{l.stats.happy+=2;return '这回你没给自己定日子。纸页轻轻一折，又回到了熟悉的位置。';})]);
+    return dec(l,'adultPlanVisit','上回听你讲故事的人又来信了',
+      '当年的馆员记得你讲过'+title+'。这回在整理一组童年口述，可以电话录音，无论住在哪里都能参加。',[
+        opt('约时间做口述，亲自核对文字稿','劳务报酬 180 元，关系 +3',()=>{
+          l.savings+=180;
+          if(l.finances?.year===l.year){l.finances.sideJobs=(l.finances.sideJobs||0)+180;l.finances.balance+=180;}
+          l.stats.social+=3;return '你把一段记错的先后顺序改了过来，确认了可以公开的部分。稿子收录后，约定的 180 元劳务报酬也到账了。';
+        }),
+        opt('只回一封近况，不收录口述','心情 +3',()=>{l.stats.happy+=3;return '你在信尾写了写近况，说这段经历还是想留给自己。对方回了句“收到”，又附了一声问候。';})]);
+  }
   function addDecisions(l,{dec,opt,log,getJob}){
     const a=l.age,s=l.stats,r=l.r,done=l.done;
     if(l.edu.campus&&!done.campusHoliday&&a>=19&&a<(l.flags.gradAge||22)&&!l.job&&['univ','college','grad'].includes(l.edu.stage)){
@@ -216,6 +253,8 @@
       opt('帮忙做台账和接单','知识 +3，关系 +5',l=>{s.know+=3;s.social+=5;return '你在闲暇时做了份订单表，又教会几位邻居查自己的发货记录。月底大家一起核账，第一次把成本算清楚了。';}),
       opt('报名帮忙送货','关系 +4，心情 +2',l=>{s.social+=4;s.happy+=2;return l.car||l.spouse?.maritalCar?'你把有车的日子排进行程表，顺路把货捎到镇上的取件点。':'你和有车的邻居搭上班，一起把分好的包裹送到镇上的取件点。';}),
       opt('只参加这次试卖','留出时间照顾自己的日常',l=>'你在周末的摊位帮了半天忙。收摊后，大家把剩下的菜分了，约好下回再来。')])];
+    const ownPlan=revisitOwnPlan(l,{dec,opt});
+    if(ownPlan)return [ownPlan];
     const growing=a<18&&growingUp(l,{dec,opt});
     if(growing)return [growing];
     if(a===12&&!done.schoolLetter&&G.CNSociety.friend(l).alive){const album=l.seed%2===0;return [dec(l,'schoolLetter',album?'毕业同学录，轮到你写了':'毕业纪念册里的一封信',album?'小学毕业前，同桌把一本同学录递到你手上，给你留了一页。':'小学毕业前，同桌把一封信夹进了你的纪念册。',[
