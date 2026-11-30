@@ -41,7 +41,7 @@ function findWedding(sex, savings, check) {
   for (let seed=1; seed<=500; seed++) {
     const l = couple(seed, sex, savings);
     const d = scenario(l)[0];
-    if (check(d)) return [l,d];
+    if (d?.terms&&check(d)) return [l,d];
   }
   assert.fail('找不到所需的婚前条件');
 }
@@ -84,7 +84,7 @@ married.age++; married.year++;
 CNLocal.year(married,{log(){}});
 assert.equal(married.finances.rent,0,'入住伴侣的婚房不再支付租金');
 
-const [broke,strict] = findWedding('M',0,d=>hasHomeAndCar(d)&&d.options.some(o=>o.hint.includes('对方坚持婚前条件')));
+const [broke,strict] = findWedding('M',0,d=>hasHomeAndCar(d)&&d.options.some(o=>o.hint.includes('家里坚持原条件')));
 pick(broke,strict,'坦白办不到');
 assert.equal(broke.partner,null);
 assert.equal(broke.spouse,null);
@@ -105,8 +105,8 @@ assert.deepEqual(retry.terms.slice(0,4),original.terms.slice(0,4));
 pick(resumed,retry,'同意原方案');
 assert.ok(resumed.spouse && resumed.house && resumed.car);
 
-const [flexible,offer] = findWedding('M',10000,d=>hasHomeAndCar(d)&&d.options.some(o=>o.hint.includes('可商量先租住')));
-pick(flexible,offer,'商量简办');
+const [flexible,offer] = findWedding('M',10000,d=>hasHomeAndCar(d)&&d.options.some(o=>o.label.includes('商量简办')));
+flexible.r.chance=()=>true;pick(flexible,offer,'商量简办');
 assert.ok(flexible.spouse);
 assert.equal(flexible.properties.length,0);
 assert.equal(flexible.car,null);
@@ -130,7 +130,7 @@ assert.match(CNFamily.residence(shared),/洛阳城区 · 租住/);
 shared.rural=true;shared.fam.father.alive=shared.fam.mother.alive=false;
 shared.fam.estate.keptVillageHome=true;
 const villageOffer=scenario(shared)[0];
-pick(shared,villageOffer,'住进自家村里的老屋');
+shared.r.chance=()=>true;pick(shared,villageOffer,'住进自家村里的老屋');
 assert.equal(shared.properties.length,0);assert.equal(shared.house,null);
 assert.ok(shared.spouse.maritalHome.familyShared);assert.match(CNFamily.residence(shared),/约定使用的老屋/);
 assert.ok(CNFamily.spouseHome(E.hydrate(E.serialize(shared))));

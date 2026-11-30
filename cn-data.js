@@ -55,6 +55,8 @@
     },
     focus: {'平衡':{},'学习':{know:.3,happy:-.25},'健康':{health:1.4,happy:.3},'事业':{know:0,health:-.6,happy:-.3},'家人':{social:1.4,happy:.8},'兴趣':{happy:1.3,know:.1}},
     sources: [
+      {title:'教育部 · 全国高等学校名单（截至 2026 年 6 月 17 日）',url:'https://www.moe.gov.cn/jyb_xxgk/s5743/s5744/A03/202606/t20260618_1441074.html',use:'从普通高校中选取游戏院校。各校投档线、模拟录取层次和专业大类属于游戏设定。'},
+      {title:'中共中央办公厅、国务院办公厅 · 双减意见',url:'https://www.moe.gov.cn/jyb_xxgk/moe_1777/moe_1778/202107/t20210724_546576.html',use:'学校可开展课后辅导与答疑，游戏提供校内答疑和同学互助路径。'},
       {title:'江西理工大学 2026–2027 学年学生缴费通知',url:'https://tmgc.jxust.edu.cn/info/1064/2029.htm',use:'六人间 800 元、四人间 1,000 元，每人每学年。游戏取这些档位作为普通宿舍的参考。'},
       {title:'兰州大学 2026 年本科招生章程',url:'https://zsb.lzu.edu.cn/zhaoshengdongtai/tongzhigonggao/2026/0526/332173.html',use:'本科住宿费每学年 1,200 元。游戏中的匿名院校沿用样本档位，实际收费以各校各年公示为准。'},
       {title:'南开大学信息与传播学院 2026 年硕士研究生招生复试实施细则',url:'https://ic.nankai.edu.cn/2026/0326/c28784a591553/page.htm',use:'全日制硕士住宿按条件分档，每人每学年 800 至 1,200 元。'},

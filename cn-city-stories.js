@@ -136,7 +136,7 @@
       l.stats.happy+=5;
       return moved?`你告诉${city}的老伙伴，自己在${l.countySeat||l.city}也会继续做${hobby}，又请对方寄一份最近的笔记。`:`你给${hobby}固定留出一些空闲。这件事从偶尔帮忙，变成了自己的爱好。`;
     },2));
-    options.push(opt('把经验交给下一位','关系 +3，结束这次参与',l=>{
+    options.push(opt('把经验交给下一位','社交 +3，结束这次参与',l=>{
       l.stats.social+=3;
       return `你把做${hobby}时记下的细节交给接手的人。对方回了一句「这下我就知道从哪儿开始了」。`;
     }));
@@ -160,7 +160,7 @@
     const [key,p]=local||(l.rural?['parcel',projects.parcel]:['repairs',projects.repairs]);
     if(l.year<p.since||entered.some(c=>c.id.startsWith(prefix+key+'_')))return null;
     if(G.CNQueer.draw(l.seed,92019+l.age*7919)>=.16)return null;
-    const options=p.routes.map(([label,result],i)=>kit.opt(label,i===0?'知识 +5，来年可能接到新的邀请':'关系 +3，来年可能接到新的邀请',l=>{
+    const options=p.routes.map(([label,result],i)=>kit.opt(label,i===0?'知识 +5，来年可能接到新的邀请':'社交 +3，来年可能接到新的邀请',l=>{
       if(i===0)l.stats.know+=5;else l.stats.social+=3;
       return result;
     }));

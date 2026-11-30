@@ -24,11 +24,12 @@ assert.ok(d.options.some(o=>o.label.includes('通学')));
 for(const o of d.options){
   const l=E.hydrate(E.serialize(urban)),trail=l.trail.length,city=l.city,home=l.birthCity;
   const savings=l.savings,jobHist=JSON.stringify(l.jobHist);
+  l.r.chance=()=>true;
   E.resolve(l,E.pendingDecisions(l)[0],o.i);
   assert.ok(CNEducation.validCampus(l.edu.campus));
   assert.equal(l.savings,savings);assert.equal(JSON.stringify(l.jobHist),jobHist);
   assert.equal(l.job,null);assert.equal(l.employment.search,null);
-  assert.ok(l.edu.school.includes(l.edu.campus.city));
+  assert.ok(l.edu.school===l.edu.campus.school&&o.label.includes(l.edu.school));
   assert.equal(l.birthCity,home);
   if(l.edu.campus.lodging==='commute'){
     assert.match(CNFamily.residence(l),/从家里通学/);
@@ -44,6 +45,7 @@ for(const o of d.options){
 const rural=applicant(17,'rural');
 const home=E.birthplace(rural);
 const away=E.pendingDecisions(rural)[0];
+rural.r.chance=()=>true;
 E.resolve(rural,away,away.options.find(o=>o.label.includes('外省')).i);
 assert.equal(rural.rural,false);assert.equal(rural.countySeat,undefined);
 assert.equal(E.birthplace(rural),home);
@@ -55,7 +57,7 @@ delete legacy.edu.admission.chooseCampus;
 const old=E.pendingDecisions(legacy)[0];
 assert.equal(old.options.length,1);
 E.resolve(legacy,old,0);
-assert.equal(legacy.edu.campus,undefined);
-assert.equal(legacy.trail.length,1);
+assert.ok(CNEducation.validCampus(legacy.edu.campus));
+assert.equal(legacy.edu.school,legacy.edu.campus.school);
 assert.equal(CNEducation.validCampus({pref:'江苏省',city:'不存在',lodging:'dorm'}),false);
 console.log('求学校址通过：通学、同城住校、同省/外省录取和迁移、乡村出生地、直辖市、旧志愿、读档和确定性。');

@@ -92,7 +92,7 @@
     if(record?.id===d.id)record.presentation={...p,result:result.map(e=>({t:e.effect?e.t+'（'+e.effect+'）':e.t}))};
     S.choice=null;save();renderLife();return result;
   }
-  function processChoices(){const l=S.life;if(!l?.alive||l.playback)return false;for(let n=0;n<32;n++){const d=E.pendingDecisions(l)[0];if(!d)return true;if(S.auto&&!/^(out_|relationship_|proposal_|marriage(?:_|$))/.test(d.id)){resolveDecision(d,E.autoChoice(l,d));continue;}showChoice(d);return false;}throw Error('选择循环超出范围');}
+  function processChoices(){const l=S.life;if(!l?.alive||l.playback)return false;for(let n=0;n<32;n++){const d=E.pendingDecisions(l)[0];if(!d)return true;if(S.auto&&!/^(out_|relationship_|proposal_|marriage(?:_|$)|postgrad$|graduationParent_|jobParent_)/.test(d.id)){resolveDecision(d,E.autoChoice(l,d));continue;}showChoice(d);return false;}throw Error('选择循环超出范围');}
   function advance(manual=false){
     const l=S.life;if(!l||S.view!=='life'||document.querySelector('dialog[open]'))return;
     if(l.playback){CNPlayback.update(l,1);CNPlayback.finish(l);renderLife();if(!l.alive){complete(l);return;}}
@@ -102,7 +102,7 @@
   }
   function showChoice(d){S.choice=d;CNInteractions.open(CNInteractions.describe(S.life,d),{resolve:(i,p)=>resolveDecision(d,i,p),next:()=>{processChoices();save();},hold:holdChoice});}
   function holdChoice(){S.paused=true;S.choice=null;renderControls();save();toast('选择已保留，点击顶部“继续”再决定。');}
-  const stats=[['health','健康','#5c8a5a'],['happy','心情','#c77b54'],['know','知识','#497aaa'],['social','关系','#8d70a2']];
+  const stats=[['health','健康','#5c8a5a'],['happy','心情','#c77b54'],['know','知识','#497aaa'],['social','社交','#8d70a2']];
   function renderLife(){const l=S.life;if(!l)return;
     $('#lName').textContent=E.nameOf(l);$('#lWhere').textContent=`${l.sex==='M'?'男':'女'} · ${E.birthplace(l)}出生${E.sameHome(l)?'':' · 现居'+E.trailPlace(l,{age:l.age,pref:l.pref,city:l.city,rural:l.rural,countySeat:l.countySeat})}`;$('#lStatus').textContent=E.statusLabel(l);
     $('#lAge').textContent=l.age;$('#lYear').textContent=l.year+'年';$('#sbAge').textContent=l.age;$('#sbYear').textContent=l.year+'年';$('#sbChar').innerHTML=CN_PIXEL.pixelChar(l);

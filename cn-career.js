@@ -9,7 +9,13 @@
   const educated=l=>/大专|本科|硕士|博士/.test(l.eduDone||l.flags.degree||'');
   const floor=l=>G.CNEconomy.profile(l).minMonthly*12;
   function startSearch(l,delay=0){const e=normalize(l);e.searchCount=(e.searchCount||0)+1;e.search={uid:e.searchCount,since:l.age,availableAge:l.age+delay,kind:l.job?.kind||(/本科|硕士/.test(l.eduDone||l.flags.degree||'')?'college':'skilled'),previousIncome:l.income,round:0};return e.search;}
-  function leave(l,delay=0){startSearch(l,delay);l.job=null;l.income=0;l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.flexible=false;}
+  function leave(l,delay=0,reason='resign'){
+    if(l.job&&l.age<30&&G.CNSociety.parentsAlive(l)){
+      const id=(l.employment?.searchCount||0)+1;
+      if(G.CNQueer.draw(l.seed,0x5052454e+l.age*131+id)<.8)l.employment.parentCheck={id,age:l.age,reason};
+    }
+    startSearch(l,delay);l.job=null;l.income=0;l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.flexible=false;
+  }
   function hire(l,offer){
     l.income=Math.max(floor(l),offer.income);
     l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[l.income]};
@@ -22,7 +28,7 @@
     if(!l.retired&&!G.CNEconomy.localCountyMove(l,target))leave(l);
     else if(l.employment?.search){delete l.employment.search.offers;delete l.employment.search.offersAge;}
     delete l.flags.livingWithChild;delete l.countySeat;
-    Object.assign(l,target);
+    Object.assign(l,target);delete l.flags.campusJobCity;
     l.flags.livesWithParents=G.CNEngine.sameHome(l)&&G.CNSociety.parentsAlive(l);
     l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');
     l.trail.push({age:l.age,...target});G.CNAssets.sync(l);return true;
@@ -36,7 +42,7 @@
   function layoff(l,log){
     const e=normalize(l),job=l.job;if(!job||civil(l)||l.retired||l.flags.flexible)return false;
     const amounts=severance(l),withheld=l.r.chance(educated(l)?.09:.3);
-    e.pending={age:l.age,title:job.title,kind:job.kind,previousIncome:l.income,...amounts,withheld};e.history.push({age:l.age,event:'layoff',title:job.title,due:amounts.due,received:0});leave(l,1);l.stats.happy-=6;
+    e.pending={age:l.age,title:job.title,kind:job.kind,previousIncome:l.income,...amounts,withheld};e.history.push({age:l.age,event:'layoff',title:job.title,due:amounts.due,received:0});leave(l,1,'layoff');l.stats.happy-=6;
     log(l,'work','公司业务收缩，决定裁撤你所在的岗位。你收到了裁员通知，工作收入暂时中断。','bad');return true;
   }
   function year(l,log){
@@ -51,15 +57,21 @@
   function offers(l){
     const e=normalize(l),s=e.search;if(s.offersAge===l.age&&s.offers)return s.offers;
     const D=G.CN_DATA,r=G.LifeEngine.R((l.seed+Math.imul(l.age+1,9013)+Math.imul(s.round||0,7981))>>>0);r.norm=(m=0,sd=1)=>m+sd*Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
-    const major=D.majors.find(m=>m.id===l.flags.major),matched=!!major&&educated(l)&&r()<.4,degree=/本科|硕士|博士/.test(l.eduDone||l.flags.degree||''),kind=degree?'college':educated(l)?'skilled':'basic';
+    const major=D.majors.find(m=>m.id===l.flags.major),matched=!!major&&educated(l)&&r()<cap(.4+(l.stats.social-50)*.006,.12,.72),degree=/本科|硕士|博士/.test(l.eduDone||l.flags.degree||''),kind=degree?'college':educated(l)?'skilled':'basic';
     const excluded=new Set(['中小学教师','医务人员',...(major?[major.job[0]]:[])]),pool=[...new Map([...D.jobs[kind],...D.jobs.basic].filter(j=>!excluded.has(j[0])).map(j=>[j[0],j])).values()];const rows=matched?[{job:major.job,kind,matched:true}]:[];
     while(rows.length<3){const job=pool.splice(Math.floor(Math.pow(r(),1+G.CNStudy.rank(l)*.12)*pool.length),1)[0];rows.push({job,kind:D.jobs.basic.some(j=>j[0]===job[0])?'basic':kind,matched:false});}
     const referral=G.CNWorkshop?.referral(l);
     if(referral && !rows.some(row=>row.job[0]===referral[0])) rows.push({job:referral,kind:'skilled',matched:false,workshop:true});
-    s.offers=rows.map(({job,kind,matched,workshop},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(l,kind,job[1],r),company:workshop?'凭早年的作品和推荐应聘':['本地企业','区域公司','社区门店'][i]}));s.offersAge=l.age;s.applied=[];return s.offers;
+    if(!referral&&l.stats.social>=60&&r()<.35+(l.stats.social-60)*.012&&pool.length){
+      const already=new Set(rows.map(row=>row.job[0]));
+      const job=pool.find(candidate=>!already.has(candidate[0]));
+      if(job)rows.push({job,kind,network:true});
+    }
+    const jobMarket=l.flags.campusJobCity?{...l,city:l.flags.campusJobCity,rural:false,countySeat:null}:l;
+    s.offers=rows.map(({job,kind,matched,workshop,network},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(jobMarket,kind,job[1],r),company:workshop?'凭早年的作品和推荐应聘':network?'熟人推荐的本地岗位':['本地企业','区域公司','社区门店'][i]}));s.offersAge=l.age;s.applied=[];return s.offers;
   }
   function prepareExam(l){const hadJob=!!l.job,e=normalize(l);l.savings-=3000;l.job=null;l.income=0;l.edu.stage='work';l.edu.label='全职备考';l.flags.flexible=false;e.search=null;e.gov={startAge:l.age,resultAge:l.age+1};return `${hadJob?'你办好离职手续，':''}你花了 3,000 元准备资料与课程，开始全职备考。这一年没有工作收入，考试结果明年公布。`;}
-  function decisions(l,{dec,opt}){
+  function decisions(l,{dec,opt,log}){
     const e=normalize(l),p=e.pending;
     const settle=amount=>{l.savings+=amount;if(l.finances?.year===l.year){l.finances.severance=(l.finances.severance||0)+amount;l.finances.balance+=amount;}if(e.history.at(-1))e.history.at(-1).received=amount;e.pending=null;};
     if(p)return [dec(l,'severance_'+p.age,'裁员通知',`公司决定裁撤你所在的岗位，劳动关系将解除。${p.high?`经济补偿按当地职工月均工资三倍封顶，计付年限最多十二年：${money(p.basis)} × ${p.paidYears}；`:`经济补偿：${money(p.monthly)} × 工龄 ${p.years} 年；`}另有一个月协商补助 ${money(p.extra??p.monthly)}，合计 ${money(p.due)}。${p.withheld?'公司却试图拖欠这笔款项。':'请核对通知与结算金额。'}`,p.withheld?[
@@ -68,23 +80,59 @@
       opt('先离开','暂时没有补偿到账',l=>{settle(0);return '你先离开了这个环境。这笔款没有到账，之后的生活需要重新安排。';})
     ]:[opt('确认通知，领取补偿','',l=>{settle(p.due);return `补偿 ${money(p.due)} 已到账。你留下一笔缓冲资金，准备明年重新找工作。`;})])];
     if(e.gov){if(l.age<e.gov.resultAge)return null;return [dec(l,'civilResult_'+e.gov.startAge,'考试结果公布了','笔试与面试都已结束，你打开了最终结果。',[
-      opt('查看结果','',l=>{const pass=l.r.chance(cap(.06+l.stats.know*.004,.06,.32));e.gov=null;if(pass){hire(l,{title:'基层公共服务岗位',kind:'college',sector:'civil',income:G.CNEconomy.startingPay(l,'college',1.22)});return `你通过了笔试、面试和后续考察，收到录用通知，年收入约 ${money(l.income)}。`;}startSearch(l);return '这次没有进入录用名单。你收好复习资料，重新开始留意招聘信息。';})])];}
+      opt('查看结果','',l=>{const pass=l.r.chance(cap(.06+l.stats.know*.0035+l.stats.social*.001,.06,.38));e.gov=null;if(pass){hire(l,{title:'基层公共服务岗位',kind:'college',sector:'civil',income:G.CNEconomy.startingPay(l,'college',1.22)});return `你通过了笔试、面试和后续考察，收到录用通知，年收入约 ${money(l.income)}。`;}startSearch(l);return '这次没有进入录用名单。你收好复习资料，重新开始留意招聘信息。';})])];}
+    if(e.parentCheck){
+      const call=e.parentCheck;
+      if(!G.CNSociety.parentsAlive(l)||l.job||l.retired)delete e.parentCheck;
+      else{
+        const opts=[
+          opt('先在本地继续找工作','继续查看本地岗位',()=>{delete e.parentCheck;return '你说想先看看本地招聘，家里人答应等你确定以后再聊。';},3),
+          opt('先休整一下，想清楚再说','保留现有求职安排',()=>{delete e.parentCheck;l.stats.happy+=3;return '你说明最近需要一点时间。电话那头说，有了想法随时打来。';})];
+        if(educated(l))opts.push(opt('留一年全职准备考公','备考花费 3,000 元',()=>{delete e.parentCheck;return prepareExam(l);}));
+        const d=dec(l,'jobParent_'+call.age+'_'+call.id,'工作变动以后，家里打来了电话',
+          call.reason==='layoff'?'听说单位裁员了。最近手头还够吗？要不要考虑考公？':'听说你离开了原来的工作。接下来怎么打算，要不要看看考公的岗位？',opts);
+        d.presentation={kind:'call',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[d.text,'继续工作也行，先听听你自己怎么想。']};
+        return [d];
+      }
+    }
     const studying=['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||99),admission=l.edu.admission&&l.edu.admission.phase!=='done';
     if(!l.job&&!l.retired&&l.age>=18&&!studying&&!admission&&!e.search&&l.age>=(l.flags.gradAge||99)){
-      if(l.age>=(l.flags.gradAge||22)&&l.edu.stage==='univ'&&!l.done.postgrad)return null;l.eduDone=l.flags.degree||l.eduDone||'高中';l.done.jobEntry=true;startSearch(l);
+      if(l.edu.stage==='univ'&&!l.done.postgrad)return null;
+      const graduate=['univ','college','grad'].includes(l.edu.stage)&&l.edu.funding?.outcome!=='unfinished';
+      l.eduDone=l.flags.degree||l.eduDone||'高中';
+      if(graduate&&l.edu.campus?.lodging==='commute'&&l.rural){
+        // 仍住在村里，第一轮投递覆盖通学城市。入职不用强制搬家。
+        l.flags.campusJobCity=l.edu.campus.city;
+      }
+      l.done.jobEntry=true;startSearch(l);
+      if(graduate&&G.CNSociety.parentsAlive(l)&&G.CNQueer.draw(l.seed,0x43495649+l.age)<.3)e.search.graduationPrompt=l.age;
+
     }
     const s=e.search;if(!s||l.job&&!s.onJob||l.retired||l.age<(s.availableAge??s.since)||e.gov)return null;
+    const prompt=s.graduationPrompt;
+    if(prompt!=null&&!l.done['graduationParent_'+prompt]&&G.CNSociety.parentsAlive(l)){
+      const d=dec(l,'graduationParent_'+prompt,'爸妈问起毕业后的打算','毕业了，你想先找工作，还是留一年准备考公？',[
+        opt('先投当地企业的岗位','查看学校所在地的岗位',()=> '你说想先看看这里的招聘，家里把选择交给你。',3),
+        opt('留一年全职准备考公','备考花费 3,000 元',()=>prepareExam(l))]);
+      d.presentation={kind:'line',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[d.text]};
+      return [d];
+    }
     const jobs=offers(l).filter(o=>!s.applied.includes(o.id)),id=`jobSearch_${l.age}_${s.uid||0}_${s.round||0}_${s.applied.length}`;if(l.done[id])return null;
-    const options=jobs.map(o=>opt(`入职 ${o.title}`,`${o.company} · ${G.CNEconomy.locationName(l)} · 月薪 ${money(o.income/12)}${o.matched?' · 专业相关':''}`,l=>{hire(l,o);return `你接受了${o.title}这份工作，约定月薪 ${money(o.income/12)}，年收入 ${money(l.income)}。办好入职手续后，你开始熟悉新的同事和工作。`;},3));
+    const workCity=l.flags.campusJobCity?G.CNEngine.place(l.pref,l.flags.campusJobCity)+'（可通勤）':G.CNEconomy.locationName(l);
+    const options=jobs.map(o=>opt(`入职 ${o.title}`,`${o.company} · ${workCity} · 月薪 ${money(o.income/12)}${o.matched?' · 专业相关':''}`,l=>{hire(l,o);return `你接受了${o.title}这份工作，约定月薪 ${money(o.income/12)}，年收入 ${money(l.income)}。办好入职手续后，你开始熟悉新的同事和工作。`;},3));
     if(l.age<=35&&educated(l))options.push(opt('全职准备考公','花费 3,000 元；停止工作，明年公布结果',l=>prepareExam(l)));
     if(!l.done['jobMove_'+l.age])options.push(opt('换去大城市，重新找工作','搬迁安置费 3,000 元；到当地后继续应聘',l=>{l.done['jobMove_'+l.age]=true;const choices=[['北京市','北京'],['上海市','上海'],['广东省','深圳']].filter(p=>p[1]!==l.city),p=l.r.pick(choices);l.savings-=3000;relocate(l,...p);return `你拖着行李来到${p[1]}，先找到住处。工作还没有着落，需要在这里重新应聘。`;}));
     options.push(opt('先休整，明年再找',l.job?'保留目前的工作':'保留简历，暂不入职',l=>{s.availableAge=l.age+1;return '你先停下这一轮投递，给自己一点休整时间。明年再继续找合适的岗位。';},2));
-    return [dec(l,id,'看看正在招聘的岗位','你逐一比较工作内容、城市和工资。这几家单位已经确认了录用意向，选好后就可以办理入职。',options)];
+    return [dec(l,id,'看看正在招聘的岗位','你从'+workCity+'的岗位开始找。几家单位已经确认了录用意向，选好后就可以办理入职。',options)];
   }
   function requestSearch(l){
     const e=normalize(l);if(!l.alive||l.age<18||l.retired||e.gov||l.edu.admission&&l.edu.admission.phase!=='done'||['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||99))return {ok:false,message:'现在暂不适合开始求职。'};
     if(e.pending||e.search&&l.age<(e.search.availableAge??l.age))return {ok:false,message:'这一轮工作安排已结束，明年继续。'};
     if(l.flags.jobRequestAge===l.age)return {ok:false,message:'今年已经整理过求职安排，明年再试。'};l.flags.jobRequestAge=l.age;if(l.job){startSearch(l);e.search.onJob=true;}else startSearch(l);return {ok:true,message:'已开始整理招聘信息，继续人生时可以应聘。'};
   }
-  G.CNCareer={normalize,civil,educated,year,layoff,decisions,severance,offers,startSearch,leave,hire,relocate,prepareExam,requestSearch,floor};
+  function requestResign(l){
+    if(!l.alive||!l.job||l.retired||l.employment?.pending)return {ok:false,message:'目前没有可辞去的岗位。'};
+    leave(l);return {ok:true,message:'已办理离职。继续人生时可以找下一份工作。'};
+  }
+  G.CNCareer={normalize,civil,educated,year,layoff,decisions,severance,offers,startSearch,leave,hire,relocate,prepareExam,requestSearch,requestResign,floor};
 })(typeof window!=='undefined'?window:globalThis);

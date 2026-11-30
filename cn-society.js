@@ -50,7 +50,7 @@
   function companion(l){if(hasFamily(l))return '家人';return l.friends.some(p=>p.alive)?'朋友':'邻居';}
   function book(l,amount){l.savings+=amount;if(l.finances?.year===l.year){l.finances.inheritance=(l.finances.inheritance||0)+amount;l.finances.balance+=amount;}}
   function estate(l,log){
-    if(parentsAlive(l))return;const e=l.fam.estate,heirs=1+l.fam.siblings.filter(p=>p.alive).length;
+    if(parentsAlive(l)||l.fam.funeral?.length)return;const e=l.fam.estate,heirs=1+l.fam.siblings.filter(p=>p.alive).length;
     if(!e.cashSettled){const share=Math.round(e.cash/heirs);e.cashSettled=true;book(l,share);log(l,'family',`父母留下的存款按家人商定的份额分配，你继承了 ${G.CNEngine.money(share)}。`);}
     if (l.origin.settlement !== '城区' && /自建房|村里与家人合住的老屋/.test(l.fam.home) && e.homeValue > 0 && !e.homeSettled) {
       if (!e.keptVillageHome) log(l,'family','家人把村里老屋的钥匙收好，商量由谁看顾。老屋保留作家里人回乡的住处。');
@@ -61,7 +61,53 @@
     if(!e.homeSettled&&e.homeValue>0&&!occupied){const share=Math.round(e.homeValue*.98/heirs);e.homeSettled=true;book(l,share);log(l,'family',`老家的房子已经无人居住。家人商量后卖掉房子，扣除费用，你分得 ${G.CNEngine.money(share)}。`);}
     else if(!e.homeSettled&&e.homeValue>0&&!e.occupiedNotified){e.occupiedNotified=true;log(l,'family',`老家的房子还有${l.flags.livesWithParents?'你':'家人'}居住，暂时保留，没有出售。`);}
   }
-  function onParentDeath(l,key,log){l.flags.familyCrisisAge=l.age;const p=l.fam[key];l.fam.funeral.push({key,age:l.age,name:p.name});log(l,'family',`${key==='father'?'父亲':'母亲'}${p.name}去世了，享年 ${p.deathAge} 岁。亲人联系你商量后事。`,'bad');}
+  const parentTitle=key=>key==='father'?'爸爸':'妈妈';
+  function onParentDeath(l,key,log){
+    l.flags.familyCrisisAge=l.age;
+    const p=l.fam[key],who=parentTitle(key);
+    const mode=l.age<18||l.flags.livesWithParents?'home':draw(l,0x454e4400+l.age+(key==='father'?600:0))<.55?'call':'line';
+    l.fam.funeral.push({key,age:l.age,name:p.name,mode});
+    const text=mode==='home'?'屋里比平时安静了许多。'+who+'去世了，':mode==='call'?'家里打来电话。'+who+'去世了，':'家里的聊天框里传来了噩耗。'+who+'去世了，';
+    log(l,'family',text+'享年 '+p.deathAge+' 岁。','bad');
+  }
+  function funeralDecision(l,f,{dec,opt,log}){
+    const who=parentTitle(f.key),other=f.key==='father'?'mother':'father';
+    const sibling=l.fam.siblings.find(p=>p.alive!==false);
+    const sender=l.fam[other].alive?parentTitle(other):sibling?(sibling.sei||l.name.sei)+sibling.name:'家里的亲友';
+    const mode=f.mode||(l.age<18||l.flags.livesWithParents?'home':'call');
+    const variant=Math.floor(draw(l,0x4300b34+f.age+(f.key==='father'?1000:0))*3);
+    const memories=f.key==='father'?['衣袋里反复折过的公交时刻表','那个被修过几回的搪瓷杯','一张一直压在玻璃下面的合影']:['电话里留过的一段叮嘱','夹着旧价签的菜谱','针线盒旁那把总放在原位的剪刀'];
+    const memory=memories[variant];
+    const text=mode==='home'?'有人在你身边坐下来，过了好一会儿才说：“'+who+'走了。”你眼前还是家里熟悉的样子。':
+      mode==='call'?['电话响了一遍又一遍。接起来时，'+sender+'先问你身边有没有人。',sender+'打来电话，平时打招呼的话一句也没说。','电话那头传来开门的声音，'+sender+'找了个安静角落才把话说完。'][variant]+who+'今天去世了。':
+      ['聊天框里只有一句短短的话。','家里发来的语音停了几次才录完。','你看见未读消息，先把手里的事情放下。'][variant]+sender+'告诉你，'+who+'走了。';
+    const finish=(choice,fee)=>{
+      l.fam.funeral.shift();
+      if(l.age<18)l.fam.estate.cash=Math.max(0,l.fam.estate.cash-fee);
+      else l.savings-=fee;
+      l.fam.remembrance=l.fam.remembrance||[];
+      l.fam.remembrance.push({key:f.key,age:l.age,choice,memory});
+      estate(l,log||(()=>{}));
+    };
+    const options=l.age<18?[
+      opt('带一件小东西去送别','费用由家里长辈安排',()=>{finish('kept',10000);return '你请家人陪着自己，把想说的话慢慢说出来。';}),
+      opt('请信任的大人陪一会儿','保留自己的告别方式',()=>{finish('quiet',10000);return '大人留下来陪你。你们坐了一会儿，有些话今天还说不出口。';})]:[
+      opt(mode==='home'?'和家人留在一起，帮忙安排':'回家一趟，陪亲人送别',mode==='home'?'后事支出 10,000 元':'交通及后事支出 12,000 元',()=>{finish('kept',mode==='home'?10000:12000);l.stats.social+=3;return '忙完以后，你把'+memory+'收好。等屋子安静下来，你才有空想一想这几天发生的事。';},3),
+      opt(mode==='home'?'请亲友帮忙，给自己留一会儿':'请亲友帮忙，远程处理手续','后事支出 10,000 元',()=>{finish('quiet',10000);return '你把需要办的事逐项写下，请亲友分别帮忙。等合上本子时，你才发觉自己已经坐了很久。';})
+    ];
+    const d=dec(l,'funeral_'+f.key+'_'+f.age,'送别'+who,text,options);
+    d.presentation=mode==='home'?{kind:'notice',doc:'家里的告别',from:sender,msgs:[text]}:{kind:mode,from:sender,msgs:[text,'你按自己的情况来。需要有人接的话，告诉我们。']};
+    return d;
+  }
+  function rememberParent(l,{dec,opt}){
+    const record=l.fam.remembrance?.find(row=>l.age>=row.age+1&&!l.done['rememberParent_'+row.key]);
+    if(!record)return null;
+    const who=parentTitle(record.key);
+    const text=record.choice==='kept'?'收拾东西时，你又翻到了'+record.memory+'。距离送别'+who+'，已经过了一阵。':'路过一个熟悉的地方，你忽然想起'+who+'。有一阵没有提起过这个称呼，念出来还是熟悉的。';
+    return dec(l,'rememberParent_'+record.key,'想起'+who+'的一天',text,[
+      opt('记下来，留给自己慢慢回看','心情 +3',()=>{l.stats.happy+=3;return '你记住了一个很具体的细节。写完以后，你把本子留在平时够得着的地方。';}),
+      opt('按平时的节奏过完这一天','心情 +2',()=>{l.stats.happy+=2;return '你把原来要做的事一件一件做完。走路时慢了一些，就让那段记忆陪你走了一程。';},2)]);
+  }
   function meet(l,source='朋友聚会'){
     normalize(l);if(l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age||l.partner||l.spouse||l.romance?.candidate)return false;
     const old=l.friends.find(p=>p.alive&&p.sex===l.sex);
@@ -73,21 +119,19 @@
     normalize(l);const r=l.r;
     l.fam.estate.cash+=Math.round(G.CNHousehold.currentIncome(l)*.07);
     for(const s of l.fam.siblings){if(s.alive&&r.chance(G.CNEngine.qx(s.sex,l.age+s.age))){s.alive=false;s.deathAge=l.age+s.age;log(l,'family',`${s.sei||l.name.sei}${s.name}去世的消息传来，你想起了小时候一起生活的日子。`,'bad');}if(s.alive&&s.atHome&&l.age+s.age>=22&&r.chance(.08)){s.atHome=false;log(l,'family',`${s.sei||l.name.sei}${s.name}搬出了老家的房子，开始独立生活。`);}}
-    for(const f of l.friends){if(l.age<(f.id==='desk'?6:f.id==='school'?12:f.id==='friend'?17:0))continue;const age=l.age+f.ageDiff;if(f.alive&&r.chance(G.CNEngine.qx(f.sex,age))){f.alive=false;f.deathAge=age;log(l,'story',`你收到消息，${f.role}${f.name}去世了，享年 ${age} 岁。你翻出旧照片，想起你们相识的日子。`,'bad');}else if(f.alive&&l.age>=20&&r.chance(.025)){f.lastContactAge=l.age;log(l,'story',`${f.role}${f.name}发来消息，问你最近过得怎样。你们聊起近况，也聊起从前。`);}}
+    for(const f of l.friends){if(l.age<(f.id==='desk'?6:f.id==='school'?12:f.id==='friend'?17:0))continue;const age=l.age+f.ageDiff;if(f.alive&&r.chance(G.CNEngine.qx(f.sex,age))){f.alive=false;f.deathAge=age;log(l,'story',`你收到消息，${f.role}${f.name}去世了，享年 ${age} 岁。你翻出旧照片，想起你们相识的日子。`,'bad');}else if(f.alive&&l.age>=20&&r.chance(.012+l.stats.social*.00038)){f.lastContactAge=l.age;log(l,'story',`${f.role}${f.name}发来消息，问你最近过得怎样。你们聊起近况，也聊起从前。`);}}
     for(const p of [l.partner,l.spouse])if(p&&p.alive!==false&&r.chance(G.CNEngine.qx(p.sex,l.age+(p.ageDiff||0)))){l.flags.familyCrisisAge=l.age;p.alive=false;p.deathAge=l.age+(p.ageDiff||0);log(l,'family',`${p.name}离开了人世。那些一起过的日子，成了你舍不得翻完的回忆。`,'bad');if(p===l.partner)l.partner=null;else l.spouse=null;}
     for(const k of l.kids)if(k.alive!==false&&r.chance(G.CNEngine.qx(k.sex,l.age-k.birthAge))){l.flags.familyCrisisAge=l.age;k.alive=false;log(l,'family',`孩子${k.name}去世的消息传来，你久久没有说话。`,'bad');}
     if(l.spouse&&l.age-l.spouse.marriedAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&r.chance(.008)){const name=l.spouse.name;l.spouse=null;l.flags.familyCrisisAge=l.age;delete l.done.marriage;delete l.done.commitment;l.stats.happy-=7;log(l,'family',`你和${name}经历了很长一段争执与沉默，最终决定分开生活。手续办完后，你开始重新整理日常。`,'bad');}
-    if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=1&&r.chance(.035)){const name=l.partner.name;l.partner=null;l.flags.familyCrisisAge=l.age;l.stats.happy-=5;log(l,'family',`${name}约你认真谈了一次，提出结束交往。你们向彼此道别，生活还要慢慢继续。`,'bad');}
+    if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=1&&r.chance(.046-l.stats.social*.00023)){const name=l.partner.name;l.partner=null;l.flags.familyCrisisAge=l.age;l.stats.happy-=5;log(l,'family',`${name}约你认真谈了一次，提出结束交往。你们向彼此道别，生活还要慢慢继续。`,'bad');}
     else if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=2&&r.chance(.12)){l.romance=l.romance||{};l.romance.proposal=true;}
-    if(l.age>=18&&l.flags.familyCrisisAge!==l.age&&!l.partner&&!l.spouse&&!l.romance?.candidate&&r.chance(.02)){if(meet(l,'日常相识'))log(l,'story',`${l.romance.candidate.name}说，想找个时间和你单独见面。`);}
+    if(l.age>=18&&l.flags.familyCrisisAge!==l.age&&!l.partner&&!l.spouse&&!l.romance?.candidate&&r.chance(.006+l.stats.social*.00055)){if(meet(l,l.stats.social>=65?'朋友介绍':'日常相识'))log(l,'story',`${l.romance.candidate.name}说，想找个时间和你单独见面。`);}
     estate(l,log);
   }
   function decisions(l,{dec,opt,log}){
     normalize(l);const f=l.fam.funeral[0];
-    if(f&&l.age<18)return [dec(l,'funeral_'+f.key+'_'+f.age,'家人陪你告别',`亲人陪在你身边，告诉你${f.key==='father'?'爸爸':'妈妈'}不会再回来了。家里的大人已经在安排后事。`,[opt('和亲人一起送别','费用由家庭承担',l=>{l.fam.funeral.shift();l.fam.estate.cash=Math.max(0,l.fam.estate.cash-10000);return '亲人牵着你的手，陪你走完了这段难懂的告别。你把熟悉的声音和样子，慢慢留在了记忆里。';})])];
-    if(f)return [dec(l,'funeral_'+f.key+'_'+f.age,'家里的告别',`电话那头停了很久，才低声说：“${f.key==='father'?'你爸':'你妈'}今天走了。家里人都在……你要回来吗？路上别着急。”`,[
-      opt('赶回家，陪家人一起处理后事','往返与后事支出 12,000 元',l=>{l.savings-=12000;l.fam.funeral.shift();l.stats.social+=2;return '你赶回家，和亲人一起送完了这最后一程。那些没来得及说的话，你在心里又说了一遍。';},3),
-      opt('委托亲人协助，远程安排后事','后事支出 10,000 元',l=>{l.savings-=10000;l.fam.funeral.shift();return '你和亲人一遍遍通电话，安排好后事。夜深时，你独自翻了很久的旧相册。';})])];
+    if(f)return [funeralDecision(l,f,{dec,opt,log})];
+    const remembrance=rememberParent(l,{dec,opt});if(remembrance)return [remembrance];
     const c=l.romance?.candidate;
     if(c){const can=c.sex===G.CNQueer.partnerSex(l);return [dec(l,'relationship_'+l.age+'_'+l.romance.count,c.confession?'旧相识说出了心事':'愿意和这个人更进一步吗？',c.confession?`${c.name}告诉你自己喜欢同性，也坦诚了对你的感情。`:`你和${c.name}慢慢熟悉起来。聊起在${hometownLabel(c.hometown)}长大的日子，对方问起你的童年，也说出了对你的好感。`,[
       ...(can?[opt('试着认真交往','彼此了解，慢慢相处',l=>{l.partner={...c,sinceAge:l.age};delete l.done.marriage;delete l.done.commitment;l.flags.familyMilestoneAge=l.age;l.romance.candidate=null;l.stats.happy+=4;return `你答应和${c.name}交往。你们约好，有不舒服的事要坦诚地说。`;},2)]:[]),

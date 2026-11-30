@@ -2,18 +2,20 @@ const assert=require('node:assert/strict');
 for(const f of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-education','cn-society','cn-family','cn-city-stories','cn-assets','cn-queer','cn-career','cn-local','cn-engine','cn-interactions'])require('../'+f+'.js');
 const E=CNEngine,make=seed=>E.createLife({seed,date:'2026-10-27T12:00:00+08:00'});
 for(const [age,id] of [[12,'schoolLetter'],[19,'homeLetter']]){
-  const l=make(13);l.age=age;l.year=l.born.y+age;
+  const seed=id==='homeLetter'?Array.from({length:100},(_,i)=>i).find(i=>CNQueer.draw(i,0x484f4d45)<.1):1;
+  const l=make(seed);l.age=age;l.year=l.born.y+age;
   // 排除其它节点，单独检查来信的执行与存档恢复。
   l.done={schoolLife:true,interest:true,further:true,major:true,jobEntry:true};
   l.queer={enabled:false,type:'admirer',orientation:'straight',out:{},pending:null};
+  if(id==='homeLetter'){l.edu.stage='univ';l.flags.gradAge=22;l.done.campusPlan=true;}
   const d=E.pendingDecisions(l)[0];assert.equal(d.id,id);
   const before=E.serialize(l),p=CNInteractions.describe(l,d);
-  assert.equal(p.kind,'letter');assert.ok(p.msgs.length>=4);
+  assert.equal(p.kind,id==='homeLetter'?'line':'letter');assert.ok(p.msgs.length>=2);
   if(id==='homeLetter'){
-    assert.ok(p.msgs.some(t=>t.includes('同住一个屋檐')));
+    assert.ok(p.msgs.some(t=>t.includes('回家吃饭')));
     const away=E.hydrate(E.serialize(l));away.flags.livesWithParents=false;
     const awayDecision=E.pendingDecisions(away)[0];
-    assert.ok(CNInteractions.describe(away,awayDecision).msgs.some(t=>t.includes('行李')));
+    assert.ok(CNInteractions.describe(away,awayDecision).msgs.some(t=>t.includes('宿舍')));
   }
   assert.deepEqual(E.serialize(l),before,'阅读展示不消耗随机数、不修改人生');
   E.resolve(l,d,0);const after=E.serialize(l);

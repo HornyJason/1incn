@@ -77,12 +77,12 @@
       const city=f.destination.city, worker=away.map(k=>parentName[k]).join('和');
       return [dec(l,'villageBeforeSchool','开学以后，在哪儿叫你起床？',
         worker+'从'+city+'打来电话。大人们把当地入学和老家的照护都打听清楚，问你想跟谁过日子。',[
-        opt('想去一起生活，请大人安排搬家','随迁到'+city+'，入读当地学校，关系 +3',moveWithFamily),
+        opt('想去一起生活，请大人安排搬家','随迁到'+city+'，入读当地学校，社交 +3',moveWithFamily),
         opt('先留在老家，放假去探亲','留在原学校片区，记下假期往返的约定，心情 +3',l=>{
           f.route='visits';l.stats.happy+=3;
           return '家里把下次放假的日子圈起来。你画了张床放在哪里的小图，请'+city+'那头的人照着收拾。';
         },2),
-        opt('在熟悉的地方读书，固定时间通话','在老家上学，约好每周聊一件小事，关系 +3',l=>{
+        opt('在熟悉的地方读书，固定时间通话','在老家上学，约好每周聊一件小事，社交 +3',l=>{
           f.route='calls';l.stats.social+=3;
           return '你挑了一个不用赶集的晚上。以后电话接通，先讲你最近的一件事，再听大人说说他们那边的生活。';
         })])];
@@ -91,13 +91,13 @@
       const key=away[0],who=parentName[key];
       const reunion=f.route==='visits'?'这个暑假你去看望务工的家人，住了几周。临走前':'每周的电话打了几年，这次家里人坐到了一张桌子边。吃过饭';
       return [dec(l,'villageReunion','这回团聚以后',reunion+'，你们重新商量开学后的生活。',[
-        opt('搬到务工地，跟那边的家人一起住','迁居'+f.destination.city+'，转入当地小学，关系 +3',moveWithFamily),
+        opt('搬到务工地，跟那边的家人一起住','迁居'+f.destination.city+'，转入当地小学，社交 +3',moveWithFamily),
         opt('希望在家乡一起生活',who+'接下本地工作，留在原校，心情 +4',l=>{
           f.away=f.away.filter(k=>k!==key);f.returnedParent=key;f.route='returned';
           l.fam[key].job.title='镇上商店店员';l.flags.livesWithParents=true;l.stats.happy+=4;
           return who+'原本就在等镇上商店的回信。这回接下工作，留在老家。放学路过柜台，你可以探头打声招呼。';
         }),
-        opt('继续两头来往','维持现有照护和学校，关系 +3',l=>{
+        opt('继续两头来往','维持现有照护和学校，社交 +3',l=>{
           l.stats.social+=3;
           return '你说出了最舍不得的人，也听到了大人留下工作的理由。大家留了份彼此的时间表，下次有人换班就及时说。';
         },2)])];
@@ -116,7 +116,7 @@
         if (!l.hobbies.includes('速写')) l.hobbies.push('速写');l.stats.happy+=3;
         return '第一张把手画大了，你反倒很喜欢。慢慢地，家里人也愿意停一会儿，等你画完。';
       }),
-      opt('约朋友出去玩，回来再听','关系 +3',l=>{l.stats.social+=3;return '你和院门外等你的朋友跑远了。大人收起本子，也没催你非得学会什么。';})])];
+      opt('约朋友出去玩，回来再听','社交 +3',l=>{l.stats.social+=3;return '你和院门外等你的朋友跑远了。大人收起本子，也没催你非得学会什么。';})])];
   }
 
   function valid(l) {

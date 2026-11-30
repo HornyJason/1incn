@@ -34,7 +34,7 @@ for(let seed=1;seed<=200;seed++){
     l.finances={year:l.year,balance:0,expense:0};
     l.pref=henan.pref;l.city=henan.city;l.rural=true;
     const f=sheet(l).options.find(o=>o.label.includes('各减半'));
-    assert.ok(f);f.run(l);
+    assert.ok(f);l.r.chance=()=>true;f.run(l);
     assert.ok(l.spouse);assert.deepEqual(l.spouse.hometown,jiangxi);
     assert.equal(l.finances.bridePriceOut,price(d)/2);
     checkedDiscount=true;
