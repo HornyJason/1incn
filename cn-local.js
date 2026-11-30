@@ -286,7 +286,7 @@
     const studying=a>=18&&['univ','college','grad'].includes(l.edu.stage)&&a<=(l.flags.gradAge||22)&&!l.job;
     const dependent=isDependent(l)||a===18&&!l.done.further;
     const independent=!dependent&&!l.flags.livesWithParents&&!l.flags.livingWithChild;
-    const rent=studying?(l.edu.campus?.lodging==='commute'&&G.CNEngine.sameHome(l)?0:6000):l.house||G.CNFamily.spouseHome(l)||!independent?0:p.rent*12;
+    const rent=studying?G.CNEducation.annualDormFee(l):l.house||G.CNFamily.spouseHome(l)||!independent?0:p.rent*12;
     const daily=dependent?0:Math.round(p.food*12*(l.spouse?1.6:1)*(l.flags.livesWithParents?.65:l.flags.livingWithChild?.7:l.retired?.8:1));
     const children=G.CNFamily.childExpenses(l);
     const care=(l.fam.father.alive||l.fam.mother.alive)?(l.flags.care==='service'?4800:l.flags.care==='time'?1800:0):0;
@@ -317,7 +317,7 @@
     }
     if(a>=6&&a%7===0)return `放假的早晨，你和${G.CNSociety.companion(l)}去了${c[0]}。${c[1]}端上来时，你觉得这就是熟悉的生活。`;
     if(a>=22&&l.job&&a%6===0)return l.flags.flexible?'你接到一位老客户的新订单。忙完以后，你给自己留了半天休息。':'下班后的路上，你顺手买了点菜。到家开灯的那一刻，忙碌的一天慢慢落下来了。';
-    if(a>=18&&!l.job&&!l.retired&&['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22)&&a%2===0)return '期末周，图书馆很早就坐满了人。你和室友约好，交完最后一份作业后一起吃顿好的。';
+    if(a>=18&&!l.job&&!l.retired&&['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22)&&a%2===0)return '期末周，图书馆很早就坐满了人。你和'+(l.edu.campus?.lodging==='commute'?'同学':'室友')+'约好，交完最后一份作业后一起吃顿好的。';
     if(a<18&&!['hs','univ','college'].includes(l.edu.stage)&&group==='teen')pool=pool.filter(t=>!t.includes('晚自习')&&!t.includes('毕业'));
     const text=l.r.pick(pool),who=G.CNSociety.companion(l);return text.replaceAll('家人',who).replaceAll('家里人',who).replaceAll('家庭群',G.CNSociety.hasFamily(l)?'家庭群':'朋友群').replaceAll('老朋友',l.friends.some(f=>f.alive)?'老朋友':'邻居');
   }

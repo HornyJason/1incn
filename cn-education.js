@@ -31,6 +31,14 @@
     return !!c&&['commute','dorm'].includes(c.lodging)&&
       G.CN_DATA.provinces.some(p=>p.name===c.pref&&p.cities.includes(c.city));
   }
+  function annualDormFee(l,campus=l.edu.campus){
+    if(campus?.lodging==='commute'&&G.CNEngine.sameHome(l))return 0;
+    const city=campus?.city||l.city;
+    // 匿名院校住宿档位参考公开收费样本，同一人生在同一校址的报价固定。
+    const rates=city==='兰州'?[1200]:city==='赣州'?[800,1000]:[800,1000,1200];
+    const cityKey=Array.from(city).reduce((key,c)=>Math.imul(key,31)+c.codePointAt(0),0);
+    return G.LifeEngine.R(l.seed^cityKey^0x444f524d).pick(rates);
+  }
   function campusOptions(l,tier){
     const places=G.CN_DATA.provinces.flatMap(p=>p.cities.map(city=>({pref:p.name,city})));
     const available=places.filter(c=>tier==='985'?highCities.has(c.city):
@@ -125,11 +133,11 @@
         const area=local?'本地':c.pref===l.pref?'省内':'外省';
         const commute=c.lodging==='commute';
         return opt(area+' · '+c.city+' · '+(commute?'通学':'住宿'),
-          commute?'校区在通学范围内，继续住家里':'在'+c.city+'的校区住宿，学年账本计入住宿费',l=>admit(l,c));
+          commute?'继续住家里，校内住宿费 0 元':'在'+c.city+'住校，住宿费每学年 '+annualDormFee(l,c).toLocaleString('zh-CN')+' 元',l=>admit(l,c));
       });
       return [dec(l,'admission','核对院校所在地，提交志愿',a.wish+'层次、'+l.edu.major+'方向已选好。选择一组同城院校志愿，确认后投档并查询结果。',options)];
     }
     return null;
   }
-  G.CNEducation={decisions,arrival,enterHighSchool,admissionChance,validCampus};
+  G.CNEducation={decisions,arrival,enterHighSchool,admissionChance,validCampus,annualDormFee};
 })(typeof window!=='undefined'?window:globalThis);

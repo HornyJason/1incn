@@ -25,7 +25,8 @@ for(const [stage,entry,duration] of [['univ',18,4],['college',18,3],['univ',19,4
   for(let n=1;n<=duration;n++) {
     const f=year(l,entry+n,logs);
     assert.equal(f.tuition,tuition);
-    assert.equal(f.rent,6000);
+    assert.ok([800,1000,1200].includes(f.rent));
+    assert.equal(f.rent,CNEducation.annualDormFee(l));
     assert.equal(f.support,0);
     assert.equal(f.loanFunding,tuition+f.daily+f.rent);
     borrowed+=f.loanFunding;
@@ -38,6 +39,16 @@ for(const [stage,entry,duration] of [['univ',18,4],['college',18,3],['univ',19,4
   assert.equal(next.loanFunding,0);
   assert.equal(l.studentDebt,borrowed);
 }
+const boarder=admitted('univ',18,4);
+for(const [city,pref,rates] of [['兰州','甘肃省',[1200]],['赣州','江西省',[800,1000]],['天津','天津市',[800,1000,1200]]]){
+  boarder.edu.campus={city,pref,lodging:'dorm'};
+  const fee=CNEducation.annualDormFee(boarder);
+  assert.ok(rates.includes(fee));assert.equal(CNEducation.annualDormFee(E.hydrate(E.serialize(boarder))),fee);
+  assert.equal(year(boarder,20,[]).rent,fee);
+}
+const commute=admitted('univ',18,4);
+commute.edu.campus={city:commute.city,pref:commute.pref,lodging:'commute'};
+assert.equal(year(commute,19,[]).rent,0);
 const supported=admitted('college',18,3),notes=[];
 supported.fam.parentHH=1000000;
 const paid=year(supported,21,notes);
