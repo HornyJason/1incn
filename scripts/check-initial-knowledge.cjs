@@ -1,23 +1,86 @@
 const assert = require('node:assert/strict');
-for (const file of ['data','engine','cn-data','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-education','cn-society','cn-family','cn-city-stories','cn-assets','cn-queer','cn-career','cn-local','cn-engine']) {
+for (const file of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-education','cn-society','cn-family','cn-city-stories','cn-assets','cn-queer','cn-career','cn-local','cn-engine']) {
   require('../' + file + '.js');
 }
+const E = CNEngine;
 const date = '2026-10-23T08:00:00+08:00';
-const initialValues = new Set();
-for (let seed = 0; seed < 200; seed++) {
-  const life = CNEngine.createLife({seed,date});
-  const knowledge = life.stats.know;
-  initialValues.add(knowledge);
-  assert.equal(life.snaps[0].know,knowledge);
-  assert.equal(CNEngine.createLife({seed,date}).stats.know,knowledge);
-  assert.equal(CNEngine.hydrate(CNEngine.serialize(life)).stats.know,knowledge);
+const starts = [], scores = [], atExam = [], places = new Set();
+const tiers = new Set();
+const make = (seed,opts = {}) => E.createLife({seed,date,...opts});
+function quantile(values, fraction) {
+  const sorted = [...values].sort((a,b)=>a-b);
+  return sorted[Math.floor((sorted.length-1)*fraction)];
 }
-assert.deepEqual(initialValues,new Set([1,2,3,4,5]));
+for (let seed = 0; seed < 1000; seed++) {
+  const life = make(seed), starting = life.stats.know;
+  starts.push(starting);
+  assert.equal(life.learningStart,starting);
+  assert.equal(life.snaps[0].know,starting);
+  assert.ok(Number.isInteger(starting) && starting>=24 && starting<=68);
+  const other = make(seed,{sex:life.sex==='F'?'M':'F',pref:life.pref==='北京市'?'四川省':'北京市'});
+  assert.equal(other.stats.know,starting);
+  if(other.rural!==life.rural)places.add('跨城乡');
+  if(other.wealth!==life.wealth)places.add('跨家庭收入');
+  const stored = E.hydrate(E.serialize(life));
+  assert.equal(stored.stats.know,starting);
+  assert.equal(stored.learningStart,starting);
+  E.runAuto(life,18);
+  if(!life.alive)continue;
+  let decision=E.pendingDecisions(life)[0];
+  while(decision&&decision.id!=='further'){
+    E.resolve(life,decision,E.autoChoice(life,decision));
+    decision=E.pendingDecisions(life)[0];
+  }
+  assert.equal(decision?.id,'further');
+  atExam.push(life.stats.know);
+  E.resolve(life,decision,0);
+  scores.push(life.edu.admission.score);
+  const savedScore=life.edu.admission.score;
+  assert.equal(E.hydrate(E.serialize(life)).edu.admission.score,savedScore);
+  for(let n=0;n<6 && life.edu.admission.phase!=='done';n++){
+    const next=E.pendingDecisions(life)[0];
+    if(!next)break;
+    E.resolve(life,next,next.id==='examRetry'?1:0);
+  }
+  if(life.edu.tier)tiers.add(life.edu.tier);
+}
+assert.equal(places.size,2);
+assert.ok(new Set(starts).size>=40);
+assert.ok(quantile(starts,.1)<=36 && quantile(starts,.9)>=55);
+assert.ok(quantile(starts,.5)>=44 && quantile(starts,.5)<=48);
+assert.ok(starts.filter(x=>x>=36&&x<=56).length>starts.length*.6);
+assert.ok(quantile(atExam,.95)<92);
+assert.ok(scores.length>=900 && scores.filter(n=>n===740).length<scores.length*.12);
+assert.ok(quantile(scores,.9)-quantile(scores,.1)>170);
+assert.ok(tiers.size>=5);
 
-const legacy = require('./fixtures/v01-save.json');
-for (const knowledge of [0,1,19.5]) {
-  const save = structuredClone(legacy);
-  save.stats.know = knowledge;
-  assert.equal(CNEngine.hydrate(save).stats.know,knowledge);
+const legacy=require('./fixtures/v01-save.json');
+for(const knowledge of [0,1,19.5]){
+  const save=structuredClone(legacy);
+  save.stats.know=knowledge;
+  assert.equal(E.hydrate(save).stats.know,knowledge);
+  assert.equal(save.learningStart,undefined);
 }
-console.log('通过：200 个种子的出生知识覆盖 1–5，初始快照、同种子复现及新旧存档恢复一致。');
+// 固定同一份试卷、考场发挥与学校，单独比较后天的知识增长及旧存档的加分。
+function exam(start,know,repeat=false){
+  const l=make(42);
+  if(start==null)delete l.learningStart;else l.learningStart=start;
+  l.stats.know=know;
+  l.age=repeat?19:18;l.year=l.born.y+l.age;
+  l.edu={stage:'hs',admission:{phase:repeat?'repeat':'exam',...(repeat?{retryAge:l.age}:{})}};
+  const restored=E.hydrate(E.serialize(l));
+  restored.r.norm=mean=>mean;
+  const d=E.pendingDecisions(restored)[0];
+  E.resolve(restored,d,0);
+  return restored.edu.admission.score;
+}
+for(const repeat of [false,true]){
+  const base=exam(46,46,repeat);
+  assert.equal(exam(46,56,repeat)-base,50);
+  const birthAdvantage=exam(56,56,repeat)-base;
+  assert.ok(birthAdvantage>0 && birthAdvantage<50);
+  assert.equal(exam(null,12,repeat)-exam(null,2,repeat),50);
+}
+console.log('出生知识 1,000 个种子：P10 / P50 / P90 为 '+[.1,.5,.9].map(p=>quantile(starts,p)).join(' / ')+
+  '。'+scores.length+' 名考生的成绩 P10 / P50 / P90 为 '+[.1,.5,.9].map(p=>quantile(scores,p)).join(' / ')+
+  '，'+scores.filter(s=>s===740).length+' 人触及 740，覆盖 '+tiers.size+' 个录取层次。');

@@ -150,7 +150,7 @@
   }
   const weddingDraw=(l,n)=>draw(l,0x287cb31+(l.partner.sinceAge||0)*59+n);
   const simpleWedding={bridePrice:0,dowry:0,home:false,car:false,flexible:true};
-  function weddingTerms(l){
+  function legacyWeddingTerms(l){
     if(!['M','F'].includes(l.partner.sex))return simpleWedding;
     const custom=weddingDraw(l,0),pressure=weddingDraw(l,1);
     if(custom<(l.origin.settlement==='城区'?.44:.37))return simpleWedding;
@@ -159,6 +159,55 @@
       dowry:[0,18000,38000,58000][Math.floor(weddingDraw(l,3)*4)],
       home:pressure>=.35,car:pressure>=.75||pressure<.15,
       flexible:weddingDraw(l,4)<.65
+    };
+  }
+  // 2024 家乡问卷只用于金额档位和相对方向，权重是叙事参数。两家各自的意愿始终有更大影响。
+  const customHigher=new Set(['江西省','福建省','浙江省']);
+  const customLower=new Set(['四川省','云南省','贵州省','广东省','广西壮族自治区','西藏自治区','新疆维吾尔自治区']);
+  function regionalTendency(home){
+    if(customHigher.has(home.pref))return .18;
+    if(home.pref==='山西省')return .08;
+    return customLower.has(home.pref)?-.18:0;
+  }
+  // 2018 年发表的县域田野材料（数据页列有表 1）。借某位亲戚的旧婚事展开剧情。
+  const countyWeddings={
+    赣州:{county:'宁都县',amount:170000,detail:'有人把金饰和酒席另算，长辈拿出旧礼单，才发现当年说的数目各有口径。'},
+    阜阳:{county:'临泉县',amount:110000,detail:'亲戚问起金饰和婚房，两个人却先把首付和月供写在了纸上。'},
+    商丘:{county:'民权县',amount:100000,detail:'长辈还记得，那次两家光是商量先买车还是先安置住处，就跑了好几趟。'},
+    庆阳:{county:'宁县',amount:150000,detail:'当年亲戚凑过钱才办成喜事。家里人翻起这笔旧账，也想知道你们能存下多少。'},
+    固原:{county:'西吉县',amount:150000,detail:'那回礼金攒了好些年。说到你们这一回，桌上的人各自报出了能承担的数。'},
+    中卫:{county:'海原县',amount:200000,detail:'亲戚记得当年也有人家办得很重。两家各自盘算，最后还是要看自己的日子怎么过。'}
+  };
+  function giftAmount(l,bride,groom,example){
+    const variation=weddingDraw(l,2);
+    if(variation<.09)return 0;
+    if(example)return Math.round(example.amount*(.55+.9*(variation-.09)/.91)/1000)*1000;
+    // 广东千村调查记录的是给付地的支出，只在两家同属相应广东农村片区时使用。
+    if(bride.pref==='广东省'&&groom.pref===bride.pref&&bride.rural&&groom.rural){
+      const west=groom.city==='湛江';
+      if(west===(bride.city==='湛江')){
+        const median=west?10000:30000;
+        return Math.round(median*(.4+1.2*(variation-.09)/.91)/1000)*1000;
+      }
+    }
+    const rank=(variation-.09)/.91+.75*regionalTendency(bride)+.25*regionalTendency(groom);
+    const amounts=[10000,28000,50000,68000,88000,108000,128000,158000,188000,218000];
+    const index=Math.max(0,Math.min(amounts.length-1,Math.floor(rank*amounts.length)));
+    return amounts[index];
+  }
+  function weddingTerms(l,bride,groom){
+    if(!l.partner.weddingRules)l.partner.weddingRules=l.partner.marriageReview!=null?1:2;
+    if(l.partner.weddingRules===1)return legacyWeddingTerms(l);
+    if(!['M','F'].includes(l.partner.sex)||weddingDraw(l,0)<(bride.rural?.26:.3))return simpleWedding;
+    const localStory=Object.hasOwn(countyWeddings,bride.city)?countyWeddings[bride.city]:null;
+    const matchesCounty=!bride.county||bride.county===localStory?.county;
+    const example=bride.rural&&matchesCounty&&weddingDraw(l,9)<.4?localStory:null;
+    const pressure=weddingDraw(l,1),price=giftAmount(l,bride,groom,example);
+    // 陪嫁也可以为零，金额是本局女方家庭另行商量的预算。
+    const dowryFactor=[0,0,.2,.4,.65,1][Math.floor(weddingDraw(l,3)*6)];
+    return {
+      bridePrice:price,dowry:Math.round(Math.max(18000,price)*dowryFactor/1000)*1000,
+      home:pressure>=.35,car:pressure>=.75||pressure<.15,flexible:weddingDraw(l,4)<.65,example
     };
   }
   const here=(l,p)=>p&&p.pref===l.pref&&p.city===l.city&&!!p.rural===!!l.rural;
@@ -238,7 +287,9 @@
     const review=p.marriageReview;
     if(review>l.age||review==null&&!proposal&&(l.age<28||l.done.marriage))return null;
     const id=l.done.marriage?`marriage_${p.sinceAge}_${l.age}`:'marriage';
-    const terms=weddingTerms(l),plan=weddingPlan(l,terms),budget=weddingBudget(l,plan);
+    const home=G.CNSociety.hometown(l,p),own={pref:l.birthPref,city:l.birthCity,rural:l.origin.settlement!=='城区',county:l.birthVillage?.county};
+    const terms=l.sex==='M'?weddingTerms(l,home,own):weddingTerms(l,own,home);
+    const plan=weddingPlan(l,terms),budget=weddingBudget(l,plan);
     const customary=!!(terms.bridePrice||terms.dowry||terms.home||terms.car);
     const options=[];
     if(plan.ready)options.push(opt(customary?'同意原方案，办理结婚':'决定结婚',customary?budget:'按现有积蓄量力安排婚礼',l=>marry(l,terms,log),2));
@@ -254,6 +305,13 @@
     if(terms.flexible&&(terms.home||terms.car)&&(terms.bridePrice||terms.dowry)&&weddingPlan(l,giftOnly).ready){
       options.push(opt('商量暂缓买房买车，礼金照约定','先安排住处，房车等有需要再添置',l=>marry(l,giftOnly,log),2));
     }
+    if(terms.flexible&&terms.bridePrice>0){
+      const compromise={...terms,bridePrice:Math.round(terms.bridePrice/2),dowry:Math.round(terms.dowry/2)};
+      const revised=weddingPlan(l,compromise);
+      if(revised.ready)options.push(opt('约定礼金各减半，留下周转的钱',
+        `彩礼 ${weddingMoney(compromise.bridePrice)}，现金陪嫁 ${weddingMoney(compromise.dowry)}，其余条件照旧`,
+        l=>marry(l,compromise,log)));
+    }
     if(customary)options.push(opt('商量简办，房车和礼金先放下',terms.flexible?'可商量先租住或沿用现有住处':'对方坚持婚前条件，可能分手',l=>{
       if(terms.flexible)return `你们同意简办，房车按需要安排，双方不交换礼金。${marry(l,simpleWedding,log)}`;
       return breakUp(l,p.name,'你提出按眼下的条件先过日子。对方认真想过，还是放不下原先的安排。');
@@ -265,7 +323,9 @@
       delete l.partner.marriageReview;if(l.romance)l.romance.proposal=false;return '你们把结婚的计划暂时收起来，继续过自己的日子。';
     }));
     options.push(opt('分开，各自生活','结束这段交往',l=>breakUp(l,p.name,'你们承认彼此对婚后的生活有不同的期待。')));
-    const text=customary?`${p.name}和你把两边商量过的条件摊开来谈。`:`${p.name}想和你认真商量今后的生活。`;
+    const place=G.CNSociety.hometownLabel(home);
+    const memory=terms.example?`女方家说起${terms.example.county}亲戚早年办的喜事。${terms.example.detail}`:'你也讲了自己家的想法。聊过礼金、住处和存款，两家提出了下面这份方案。';
+    const text=customary?`${p.name}的家乡在${place}。${memory}`:`${p.name}的老家在${place}。谈到婚事，你们都想把钱留给眼下的生活。`;
     const d=dec(l,id,review!=null?'两年后，再谈结婚':'谈婚论嫁',text,options);
     d.terms=customary?[
       terms.bridePrice?`男方准备彩礼 ${weddingMoney(terms.bridePrice)}。`:'两边都同意不收彩礼。',

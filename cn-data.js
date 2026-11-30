@@ -39,9 +39,14 @@
     },
     focus: {'平衡':{},'学习':{know:.3,happy:-.25},'健康':{health:1.4,happy:.3},'事业':{know:0,health:-.6,happy:-.3},'家人':{social:1.4,happy:.8},'兴趣':{happy:1.3,know:.1}},
     sources: [
+      {title:'《因婚致贫：理解农村贫困的一个视角》（2018）',url:'https://html.rhhz.net/njnydxxbskb/20180305.htm',use:'论文表 1 记录团队在特定县访问到的彩礼要价。赣州、商丘、庆阳等地的部分婚事会提起亲戚当年的礼单。县域个案仅作回忆和协商的参照，不能代表全市或全省。'},
+      {title:'2024 微博回乡见闻报告（二）',url:'https://k.sina.com.cn/article_5633596000_14fc9da6000102uks6.html',use:'115867 份春节网络问卷记录受访者对家乡的印象。游戏参考 1 万至 10 万、10 万至 20 万等档位，每家的具体报价、零彩礼、陪嫁及协商结果均为剧情设定。'},
+      {title:'龚为纲《再论彩礼价格的区域差异》（2024）',url:'https://www.aisixiang.com/data/150679.html',use:'依据作者对 2024 年问卷的分析调整部分地区出现较高或较低报价的机会。其余地区使用共同区间。游戏中的金额不能用来估算某个省或某户人家的实际礼金。'},
+      {title:'暨南大学经济与社会研究院《2019 年广东千村调查》，表 11',url:'https://iesr.jnu.edu.cn/_upload/article/files/28/eb/9a3ffa364acfa8408ff8ad774105/42575da6-2207-4876-8440-c4d249ebb485.pdf',use:'农村样本共记录 85 笔彩礼支出。珠三角 11 笔的中位数为 3 万元，粤西 34 笔为 1 万元。同片区乡镇家庭的剧情据此设定金额浮动，按固定价格模拟，不推算未来行情。'},
       {title:'2025 年城镇单位就业人员平均工资',url:'https://www.stats.gov.cn/sj/zxfb/202605/t20260515_1963707.html',use:'以区域工资统计作为薪资锚点，城市、岗位、学校系数与录用概率仍为游戏参数。'},
       {title:'截至 2026 年 10 月 1 日各地区最低工资表（政府转载）',url:'https://www.huaishang.gov.cn/zfxxgk/public/29611/53380912.html',use:'省内第一档作为保守下限，深圳单列。完整口径与金额限制见源码 ECONOMY.md。'},
       {title:'中华人民共和国劳动合同法',url:'https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_0abfdd261c03417b949df19d869add8d.html',use:'经济补偿按工龄与离职前工资计算，高薪按三倍基数及十二年限制；本场景为单位提出协商解除并另付一个月补助。地区平均工资代理值仍有简化。'},
+      {title:'农业农村部《农村宅基地管理法律政策问答》',url:'https://xxgk.sxgp.gov.cn/gzbm/gpnyncj/fdzdgknr/fgwj/202111/t20211130_1504573.shtml',use:'游戏中，村里的自建老屋作为家庭住处保留，现金遗产另算。'},
       {title:'第七次全国人口普查公报：地区人口',url:'https://www.stats.gov.cn/sj/tjgb/rkpcgb/',use:'2020 年各省常住人口，用作出生地区抽样的近似权重；不是各省年度出生人数。'},
       {title:'2025 年国民经济和社会发展统计公报',url:'https://www.stats.gov.cn/xxgk/sjfb/tjgb2020/202602/t20260228_1962662.html',use:'全国人口、年度出生和死亡总数、人均可支配收入。首页计数器是按年总量推算的估计值。'},
       {title:'阿里云 DataV 地理数据',url:'https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json',use:'本地保存的省级地图轮廓。出生抽样范围为内地 31 个省、自治区和直辖市。'}

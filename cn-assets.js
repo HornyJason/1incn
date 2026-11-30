@@ -53,7 +53,7 @@
       if(args.use==='self'){
         delete l.flags.livingWithChild;
         l.properties.filter(x=>x.use==='self').forEach(x=>x.use='vacant');
-        if(l.pref!==p.pref||l.city!==p.city){l.pref=p.pref;l.city=p.city;l.rural=p.rural;l.trail.push({age:l.age,pref:p.pref,city:p.city});}
+        if(l.pref!==p.pref||l.city!==p.city||!!l.rural!==!!p.rural){l.pref=p.pref;l.city=p.city;l.rural=p.rural;l.trail.push({age:l.age,pref:p.pref,city:p.city,rural:!!p.rural});}
         l.flags.livesWithParents=false;
       }else if(p.use==='self')l.flags.livesWithParents=false;
       p.use=args.use;record(l,'useHome',`你将${p.city}的${p.name}改为${{self:'自住',rent:'出租',vacant:'空置'}[args.use]}${args.use==='rent'?'，租金将从下一年开始结算':''}。`,0,log);

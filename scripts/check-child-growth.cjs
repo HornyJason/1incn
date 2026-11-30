@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data','engine','cn-data','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine']) {
+for (const file of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine']) {
   require('../' + file + '.js');
 }
 const E = CNEngine;

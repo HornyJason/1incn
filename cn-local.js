@@ -34,7 +34,7 @@
     return G.CNEconomy.profile(l);
   }
   const isDependent=l=>l.age<18||!l.job&&!l.retired&&['baby','elem','jhs','hs','voc','training'].includes(l.edu.stage);
-  function familyLabel(l){return l.wealth>.65?'条件宽裕的家庭':l.wealth<-.6?'需要精打细算的家庭':'普通的工薪家庭';}
+  function familyLabel(l){return l.wealth>.65?'条件宽裕的家庭':l.wealth<-.6?'需要精打细算的家庭':(l.rural?'普通的农村家庭':'普通的工薪家庭');}
   function parentName(r,sex,born){
     const old=D.parentNames[sex],recent=sex==='M'?['宇','浩','俊杰','晨','子航','佳明','嘉诚','文博','志远','泽','阳','凯']:['欣怡','佳宁','晓雨','悦','婷','文静','思敏','嘉怡','晓彤','颖','璐','慧'];
     return r.pick(born>=1985?recent:old);
@@ -212,7 +212,7 @@
       opt('全职准备一次考公','准备支出 3,000 元；今年辞职备考，明年公布结果',l=>G.CNCareer.prepareExam(l)),
       opt('继续现在的工作','保持现有岗位',l=>{l.flags.workStyle='企业';return '你决定继续在企业积累经验，开始独立负责一个小项目。';},3),
       opt('尝试接单或做小生意','收入波动更大，时间安排更自由',l=>{l.flags.workStyle='灵活就业';l.flags.flexible=true;l.job.title=l.flags.major==='design'?'自由设计师':l.job.kind==='skilled'?'技术服务接单者':r.pick(['个体经营者','电商小店经营者']);l.job.sector='private';l.jobHist.push({age:l.age,title:l.job.title,income:Math.round(l.income)});return '你开始自己接单或经营一门小生意。有人催进度，也有人记得给你介绍新的机会。';})])];
-    if(a===35&&G.CNSociety.parentsAlive(l)&&(l.pref!==l.birthPref||l.city!==l.birthCity)&&!done.festival)return [dec(l,'festival','春节快到了，今年怎么过？',l.pref===l.birthPref?'家人开始张罗年夜饭。':'家里问你，回程车票买好了没有。',[
+    if(a===35&&G.CNSociety.parentsAlive(l)&&!G.CNEngine.sameHome(l)&&!done.festival)return [dec(l,'festival','春节快到了，今年怎么过？',l.pref===l.birthPref?'家人开始张罗年夜饭。':'家里问你，回程车票买好了没有。',[
       opt('回家吃一顿团圆饭','花费 1,200 元，关系 +8',l=>{l.savings-=1200;s.social+=8;s.happy+=4;return '你把行李放在门口，熟悉的饭菜已经摆上桌。饭后，家人又往你的包里塞了很多东西。';},3),
       opt('留在现在的城市，和朋友一起过','花费 600 元，心情 +6',l=>{l.savings-=600;s.happy+=6;return '你和朋友一起包饺子、做年夜饭，也给家人打了一个长长的视频电话。';}),
       opt('安排工作，把团聚放在错峰假期','关系 +2',l=>{s.social+=2;return '你选择错峰回家。人少一点，陪家人说话的时间反而多了一点。';})])];
@@ -246,7 +246,7 @@
         l.done.youthEcho=true;
       }
     }
-    if(a===35&&G.CNSociety.parentsAlive(l)&&l.pref===l.birthPref&&l.city===l.birthCity&&!l.done.festival){l.done.festival=true;log(l,'family',l.rural?'村里陆续响起招呼声。你和父母约好年夜饭的时间，回家前顺路给他们捎上镇上买的年货。':'春节前，你和父母约好了年夜饭的时间。就在同一座城里，不用赶车，带上他们爱吃的东西就能回家。');}
+    if(a===35&&G.CNSociety.parentsAlive(l)&&G.CNEngine.sameHome(l)&&!l.done.festival){l.done.festival=true;log(l,'family',l.rural?'村里陆续响起招呼声。你和父母约好年夜饭的时间，回家前顺路给他们捎上镇上买的年货。':'春节前，你和父母约好了年夜饭的时间。就在同一座城里，不用赶车，带上他们爱吃的东西就能回家。');}
     G.CNStudy.year(l,log);
     if(l.job&&!l.retired){l.income=Math.max(G.CNCareer.floor(l),l.income);G.CNPension.record(l);l.careerYears++;l.careerIncome+=l.income;}
     if(l.retired&&!l.pension.calculated)G.CNPension.retire(l);
@@ -258,7 +258,7 @@
     const independent=!dependent&&!l.flags.livesWithParents&&!l.flags.livingWithChild;
     const rent=studying?6000:l.house||G.CNFamily.spouseHome(l)||!independent?0:p.rent*12;
     const daily=dependent?0:Math.round(p.food*12*(l.spouse?1.6:1)*(l.flags.livesWithParents?.65:l.flags.livingWithChild?.7:l.retired?.8:1));
-    const children=l.kids.filter(k=>a-k.birthAge<22).reduce((sum,k)=>sum+(a-k.birthAge<6?12000:a-k.birthAge<18?9000:16000),0);
+    const children=l.kids.filter(k=>k.alive!==false&&a-k.birthAge<22).reduce((sum,k)=>sum+(a-k.birthAge<6?12000:a-k.birthAge<18?9000:16000),0);
     const care=(l.fam.father.alive||l.fam.mother.alive)?(l.flags.care==='service'?4800:l.flags.care==='time'?1800:0):0;
     if(studying){tuition=l.edu.stage==='grad'?10000:8000;support=G.CNSociety.parentsAlive(l)?Math.min(tuition+daily+rent,Math.round(l.fam.parentHH*.2)):0;const shortage=Math.max(0,tuition+daily+rent-support);l.studentDebt+=shortage;}
     const investmentChange=G.CNFinance.year(l,log),assets=G.CNAssets.year(l,log),{principal,interest,mortgagePay,rentalIncome,propertyCost,carCost,valueChange}=assets;
@@ -339,11 +339,11 @@
       record(`你花费 ${G.CNEngine.money(service.cost)} 安排了${service.name}。${args.id==='parents'?'你陪家人取回报告，提醒他们按时复查。':args.id==='match'?`你和${l.romance.candidate.name}见了面，接下来是否交往，由你决定。`:'你给自己的身体和心情留出了一点照顾。'}`,service.cost);
     }else if(action==='moveCity'){
       if(l.age<18)return fail('成年以后，可以自己决定迁居。');const province=D.provinces.find(p=>p.name===args.pref);if(!province||!province.cities.includes(args.city))return fail('请选择有效的城市。');
-      if(l.pref===args.pref&&l.city===args.city)return fail('你已经住在这里。');if(l.flags.moveYear===l.age)return fail('先在新的城市安顿下来，明年再考虑搬家。');
+      if(!l.rural&&l.pref===args.pref&&l.city===args.city)return fail('你已经住在这里。');if(l.flags.moveYear===l.age)return fail('先在新的城市安顿下来，明年再考虑搬家。');
       const destination={...l,pref:args.pref,city:args.city,rural:false},cost=Math.round(1800+cityProfile(destination).rent*2);
       if(l.savings<cost)return fail('结余不足以支付搬迁和安置费用。');
       if(!l.retired)G.CNCareer.leave(l);
-      l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');l.pref=args.pref;l.city=args.city;l.rural=false;l.flags.livesWithParents=false;delete l.flags.livingWithChild;l.flags.moveYear=l.age;l.trail.push({age:l.age,pref:l.pref,city:l.city});G.CNAssets.sync(l);
+      l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');l.pref=args.pref;l.city=args.city;l.rural=false;l.flags.livesWithParents=false;delete l.flags.livingWithChild;l.flags.moveYear=l.age;l.trail.push({age:l.age,pref:l.pref,city:l.city,rural:false});G.CNAssets.sync(l);
       record(`你花费 ${G.CNEngine.money(cost)} 搬到${l.city}并安顿下来。原有自住房暂时空置，工作需要在新城市重新寻找。`,cost);
     }else return fail('未知的生活安排。');
     return {ok:true,message:'已经记进生活与账本。'};

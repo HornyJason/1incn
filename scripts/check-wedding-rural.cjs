@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const file of ['data','engine','cn-data','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine','cn-views','cn-interactions']) {
+for (const file of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine','cn-views','cn-interactions']) {
   require('../' + file + '.js');
 }
 const E = CNEngine;
@@ -26,10 +26,21 @@ function couple(seed, sex, savings) {
   return l;
 }
 
+// 直接跳到测试年龄后，当年也可能遇到独立的地方活动，照常路过再继续。
+function scenario(l) {
+  const pending = E.pendingDecisions(l);
+  if (pending[0]?.id.startsWith('placeProject_')) {
+    const visit = pending[0];
+    E.resolve(l, visit, visit.options.find(o=>o.label==='这次只看看').i);
+    return E.pendingDecisions(l);
+  }
+  return pending;
+}
+
 function findWedding(sex, savings, check) {
   for (let seed=1; seed<=500; seed++) {
     const l = couple(seed, sex, savings);
-    const d = E.pendingDecisions(l)[0];
+    const d = scenario(l)[0];
     if (check(d)) return [l,d];
   }
   assert.fail('找不到所需的婚前条件');
@@ -44,12 +55,12 @@ const pick = (l,d,label) => {
 
 const [groom,proposal] = findWedding('M',480000,d=>hasHomeAndCar(d)&&hasGifts(d));
 groom.age = 27; groom.year = groom.born.y + 27; groom.partner.sinceAge = 25;
-assert.equal(E.pendingDecisions(groom).some(d=>d.id==='marriage'),false);
+assert.equal(scenario(groom).some(d=>d.id==='marriage'),false);
 groom.romance = {proposal:true};
-assert.ok(E.pendingDecisions(groom)[0].terms, '收到求婚同样需要经过协商');
+assert.ok(scenario(groom)[0].terms, '收到求婚同样需要经过协商');
 groom.age = 30; groom.year = groom.born.y + 30; groom.partner.sinceAge = 26;
 const before = groom.savings;
-const first = E.pendingDecisions(groom)[0];
+const first = scenario(groom)[0];
 assert.deepEqual(first.terms,proposal.terms);
 assert.equal(CNInteractions.describe(groom,first).doc,'婚前商议单');
 pick(groom,first,'同意原方案');
@@ -86,9 +97,9 @@ const [delayed,original] = findWedding('M',0,d=>hasHomeAndCar(d)&&hasGifts(d));
 pick(delayed,original,'两年后再谈');
 const resumed = E.hydrate(E.serialize(delayed));
 resumed.age++; resumed.year++; resumed.romance = {proposal:true};
-assert.equal(E.pendingDecisions(resumed).some(d=>d.id.startsWith('marriage')),false);
+assert.equal(scenario(resumed).some(d=>d.id.startsWith('marriage')),false);
 resumed.age++; resumed.year++; resumed.savings=480000;
-const retry = E.pendingDecisions(resumed)[0];
+const retry = scenario(resumed)[0];
 assert.match(retry.id,/^marriage_/);
 assert.deepEqual(retry.terms.slice(0,4),original.terms.slice(0,4));
 pick(resumed,retry,'同意原方案');
@@ -104,17 +115,17 @@ assert.equal(flexible.finances.bridePriceOut,undefined);
 for (const [age,id] of [[9,'ruralMarket'],[17,'ruralSummer'],[26,'ruralCoop']]) {
   const l = make(1,'M',age);
   delete l.done.ruralCoop;
-  const d = E.pendingDecisions(l).find(d=>d.id===id);
+  const d = scenario(l).find(d=>d.id===id);
   assert.ok(d);
   E.resolve(l,d,0);
   assert.ok(l.done[id]);
-  assert.equal(E.pendingDecisions(l).some(d=>d.id===id),false);
+  assert.equal(scenario(l).some(d=>d.id===id),false);
   const town = make(1,'M',age); town.rural = false; delete town.done.ruralCoop;
-  assert.equal(E.pendingDecisions(town).some(d=>d.id===id),false);
+  assert.equal(scenario(town).some(d=>d.id===id),false);
 }
 const returning = make(1,'F',42);
 returning.rural = false;
-const housing = E.pendingDecisions(returning).find(d=>d.id==='housing');
+const housing = scenario(returning).find(d=>d.id==='housing');
 pick(returning,housing,'回到家乡');
 assert.equal(returning.rural,true,'同一地级市也可以从城区回到老家的村镇');
 assert.equal(returning.flags.livesWithParents,true);

@@ -1,0 +1,71 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+for (const [,file] of html.matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)) {
+  if (['data.js','engine.js'].includes(file) || (file.startsWith('cn-') && !['cn-app.js','cn-animation.js','cn-visuals.js'].includes(file))) require(path.join(root,file));
+}
+const E = CNEngine;
+const create = (seed, options={}) => E.createLife({date:'2026-11-30T12:00:00+08:00',seed,...options});
+const samples = new Set(), mayMigrate = [];
+for (const p of CN_DATA.provinces) {
+  for (let seed=0;seed<25;seed++) {
+    const l=create(seed,{pref:p.name,settlement:'rural'});
+    assert.ok(l.rural && l.birthVillage && l.villageFamily);
+    assert.equal(l.origin.settlement,'乡村');
+    assert.equal(l.birthPref,p.name);
+    assert.equal(l.birthCity,l.city);
+    assert.ok(CNVillages.byCity[l.city].some(v=>v.code===l.birthVillage.code));
+    const title=E.birthplace(l);
+    assert.ok(title.endsWith(l.birthVillage.village) && l.log[0].t.includes(title));
+    assert.equal(E.trailPlace(l,l.trail[0]),title);
+    assert.equal(E.birthplace(E.hydrate(E.serialize(l))),title);
+    samples.add(l.birthVillage.code);
+    if(seed===3) mayMigrate.push(l);
+    const urban=create(seed,{pref:p.name,settlement:'urban'});
+    assert.ok(!urban.rural && !urban.birthVillage && !urban.villageFamily && E.birthplace(urban).endsWith('城区'));
+    assert.equal(urban.learningStart,l.learningStart);
+    const localCity=E.cityProfile({...l,rural:false}), rural=E.cityProfile(l);
+    assert.ok(rural.homePrice<localCity.homePrice && rural.rent<localCity.rent);
+  }
+}
+for(const l of mayMigrate) {
+  const home=E.birthplace(l);
+  l.age=28;l.year=l.born.y+l.age;l.savings=1e6;
+  assert.ok(E.transact(l,'moveCity',{pref:l.pref,city:l.city}).ok);
+  assert.ok(!l.rural && !E.sameHome(l) && E.trailPlace(l,l.trail.at(-1)).endsWith('城区'));
+  assert.equal(E.birthplace(l),home);
+  assert.ok(CNCareer.relocate(l,l.birthPref,l.birthCity,true));
+  assert.equal(E.trailPlace(l,l.trail.at(-1)),home);
+}
+const old=create(19,{settlement:'rural'});
+delete old.birthVillage;delete old.villageFamily;
+const restored=E.hydrate(E.serialize(old));
+assert.ok(E.birthplace(restored).endsWith('乡村'));
+assert.equal(restored.villageFamily,undefined);
+const farm=create(7,{settlement:'rural'});
+farm.fam.home='村里的自建房';farm.fam.estate.homeValue=400000;
+farm.fam.father.alive=false;farm.fam.mother.alive=false;farm.flags.livesWithParents=false;farm.fam.siblings=[];
+const expected=farm.fam.estate.cash;
+CNSociety.estate(farm,()=>{});CNSociety.estate(farm,()=>{});
+assert.equal(farm.savings,expected);assert.ok(farm.fam.estate.keptVillageHome);
+for(const route of [0,1,2,3]) {
+  const l=create(18,{opening:'workshop',settlement:'urban'});
+  for(let i=0;i<1000 && l.alive&&l.age<49;i++) {
+    const d=E.pendingDecisions(l)[0];
+    if(!d) E.step(l);
+    else {
+      const i=d.id==='workshopDoor'?route:0;
+      E.resolve(l,d,i);
+      if(d.id.startsWith('workshop')) assert.ok(l.log.at(-1).effect);
+    }
+  }
+  assert.ok(l.done.workshopDoor);
+  if(route===3){assert.ok(!l.workshop && !l.done.workshopReturn);continue;}
+  assert.ok(l.workshop.practised && l.done.workshopPass);
+  E.hydrate(E.serialize(l));
+  CNCareer.startSearch(l);
+  assert.ok(CNCareer.offers(l).some(o=>o.title===CNWorkshop.referral(l)[0]));
+}
+console.log('31 省 775 个农村与 775 个城区定向开局，覆盖 '+samples.size+' 个村庄；迁居返乡、旧档、老屋和修车铺四条选择均通过。');

@@ -11,7 +11,7 @@
   function startSearch(l,delay=0){const e=normalize(l);e.searchCount=(e.searchCount||0)+1;e.search={uid:e.searchCount,since:l.age,availableAge:l.age+delay,kind:l.job?.kind||(/本科|硕士/.test(l.eduDone||l.flags.degree||'')?'college':'skilled'),previousIncome:l.income,round:0};return e.search;}
   function leave(l,delay=0){startSearch(l,delay);l.job=null;l.income=0;l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.flexible=false;}
   function hire(l,offer){l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[offer.income]};l.income=Math.max(floor(l),offer.income);l.edu.stage='work';l.edu.label='工作';l.flags.flexible=false;l.flags.livesWithParents=false;l.employment.search=null;l.jobHist.push({age:l.age,title:offer.title,income:l.income});}
-  function relocate(l,pref,city,rural=false){if(l.pref===pref&&l.city===city&&!!l.rural===rural)return false;if(!l.retired)leave(l);delete l.flags.livingWithChild;l.pref=pref;l.city=city;l.rural=rural;l.flags.livesWithParents=pref===l.birthPref&&city===l.birthCity&&rural===(l.origin.settlement!=='城区')&&G.CNSociety.parentsAlive(l);l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');l.trail.push({age:l.age,pref,city});G.CNAssets.sync(l);return true;}
+  function relocate(l,pref,city,rural=false){if(l.pref===pref&&l.city===city&&!!l.rural===rural)return false;if(!l.retired)leave(l);delete l.flags.livingWithChild;l.pref=pref;l.city=city;l.rural=rural;l.flags.livesWithParents=pref===l.birthPref&&city===l.birthCity&&rural===(l.origin.settlement!=='城区')&&G.CNSociety.parentsAlive(l);l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');l.trail.push({age:l.age,pref,city,rural});G.CNAssets.sync(l);return true;}
   function severance(l){
     const p=G.CNEconomy.profile(l),monthly=Math.max(p.minMonthly,(l.job?.salaryHistory.at(-1)||l.income)/12),lastMonthly=l.income/12;
     const years=Math.max(1,l.age-l.job.sinceAge),high=monthly>3*p.averageMonthly,basis=high?3*p.averageMonthly:monthly,paidYears=high?Math.min(12,years):years;
@@ -39,7 +39,9 @@
     const major=D.majors.find(m=>m.id===l.flags.major),matched=!!major&&educated(l)&&r()<.4,degree=/本科|硕士|博士/.test(l.eduDone||l.flags.degree||''),kind=degree?'college':educated(l)?'skilled':'basic';
     const excluded=new Set(['中小学教师','医务人员',...(major?[major.job[0]]:[])]),pool=[...new Map([...D.jobs[kind],...D.jobs.basic].filter(j=>!excluded.has(j[0])).map(j=>[j[0],j])).values()];const rows=matched?[{job:major.job,kind,matched:true}]:[];
     while(rows.length<3){const job=pool.splice(Math.floor(Math.pow(r(),1+G.CNStudy.rank(l)*.12)*pool.length),1)[0];rows.push({job,kind:D.jobs.basic.some(j=>j[0]===job[0])?'basic':kind,matched:false});}
-    s.offers=rows.map(({job,kind,matched},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(l,kind,job[1],r),company:['本地企业','区域公司','社区门店'][i]}));s.offersAge=l.age;s.applied=[];return s.offers;
+    const referral=G.CNWorkshop?.referral(l);
+    if(referral && !rows.some(row=>row.job[0]===referral[0])) rows.push({job:referral,kind:'skilled',matched:false,workshop:true});
+    s.offers=rows.map(({job,kind,matched,workshop},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(l,kind,job[1],r),company:workshop?'凭早年的作品和推荐应聘':['本地企业','区域公司','社区门店'][i]}));s.offersAge=l.age;s.applied=[];return s.offers;
   }
   function prepareExam(l){const hadJob=!!l.job,e=normalize(l);l.savings-=3000;l.job=null;l.income=0;l.edu.stage='work';l.edu.label='全职备考';l.flags.flexible=false;e.search=null;e.gov={startAge:l.age,resultAge:l.age+1};return `${hadJob?'你办好离职手续，':''}你花了 3,000 元准备资料与课程，开始全职备考。这一年没有工作收入，考试结果明年公布。`;}
   function decisions(l,{dec,opt}){

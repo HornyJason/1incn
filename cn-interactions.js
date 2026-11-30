@@ -152,7 +152,7 @@
       if(words?.reply)list.insertAdjacentHTML('beforeend',`<div class="bub them"><span>${esc(words.reply)}</span>${p.kind==='line'?`<time>${hhmm()}</time>`:''}</div>`);
       const status=root.querySelector('.phst');if(status)status.textContent='通话结束';
     }else root?.querySelector('.popts, .exopts')?.setAttribute('hidden','');
-    const res=`<div class="phres"><span class="lbl">你选择了「${esc(label)}」</span>${logs.map(e=>`<p>${esc(e.t)}</p>`).join('') || '<p>这个决定已经记下。</p>'}</div>`;
+    const res=`<div class="phres"><span class="lbl">你选择了「${esc(label)}」</span>${logs.map(e=>`<p>${esc(e.t)}${e.effect?`<small class="cn-choice-effect">${esc(e.effect)}</small>`:''}</p>`).join('') || '<p>这个决定已经记下。</p>'}</div>`;
     if(root){const list=root.querySelector('.phlist');(list || root).insertAdjacentHTML('beforeend',res);root.insertAdjacentHTML('beforeend','<button type="button" class="phend">继续 ▸</button>');if(list){const scroll=root.querySelector('.mlscroll')||list;scroll.scrollTop=scroll.scrollHeight;}}
     else $('#mOpts').innerHTML=`${res}<button type="button" class="mnext">继续 ▸</button>`;
     const proceed=()=>{close();next?.();};

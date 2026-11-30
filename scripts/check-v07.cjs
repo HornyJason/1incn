@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-for(const f of ['data','engine','cn-data','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine','cn-views','cn-interactions'])require('../'+f+'.js');
+for(const f of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine','cn-views','cn-interactions'])require('../'+f+'.js');
 const E=CNEngine,make=(seed=1,age=35)=>{const l=E.createLife({seed,date:'2026-10-28T12:00:00+08:00',pref:'江苏省'});l.age=age;l.year=l.born.y+age;l.started=true;l.pref='江苏省';l.city='苏州';l.rural=false;l.edu={stage:'work',label:'工作'};l.eduDone='本科';l.savings=100000;l.income=80000;l.done={schoolLife:true,interest:true,schoolLetter:true,further:true,major:true,postgrad:true,jobEntry:true,workStyle:true,social:true,career:true,housing:true,retirement:true,later:true};l.queer.enabled=false;l.flags.friendWeddingGift=true;l.fam.siblings=[];l.finances={year:l.year,expense:0,balance:0};return l;};
 // 高中自动分档，私立仅宽裕家庭；任何录取加成都不超过五个百分点。
 const types=new Set();let privateSchools=0;
@@ -28,11 +28,11 @@ const invalid=E.serialize(careLife);invalid.kinship.care={childId:'missing',name
 console.log(`通过 0.7：三类高中与 ≤5 个百分点加成、高中阶段家庭供养、自动清债与账本、次年领养、城市红包与朋友一次提示、退休搬迁照护、存档恢复与校验。`);
 console.log(`退休照护 6000 个种子：${requests} 次请求（${(requests/60).toFixed(2)}%），重复检查不重抽。`);
 // 校准后的知识曲线：上学可自然积累，学习重心有效，事件奖励是正整数。
-let balancedKnow=0,learningKnow=0;
+let balancedKnow=0,learningKnow=0,initialKnow=0;
 for(let seed=1;seed<=100;seed++){
-  const a=E.createLife({seed,date:'2026-10-28'}),b=E.createLife({seed,date:'2026-10-28'});b.focus='学习';E.runAuto(a,12);E.runAuto(b,12);balancedKnow+=a.stats.know;learningKnow+=b.stats.know;
+  const a=E.createLife({seed,date:'2026-10-28'}),b=E.createLife({seed,date:'2026-10-28'});b.focus='学习';initialKnow+=a.stats.know;E.runAuto(a,12);E.runAuto(b,12);balancedKnow+=a.stats.know;learningKnow+=b.stats.know;
 }
-assert.ok(balancedKnow/100>6&&balancedKnow/100<20);assert.ok(learningKnow>balancedKnow);
+const schoolGain=(balancedKnow-initialKnow)/100;assert.ok(schoolGain>2&&schoolGain<16);assert.ok(learningKnow>balancedKnow);
 const student=make(45,10);student.done.interest=false;const interest=E.pendingDecisions(student)[0];assert.equal(interest.id,'interest');
 for(const o of interest.options)assert.ok(!/知识 \\+\\d+\\.\\d/.test(o.hint));
 const oldKnow=student.stats.know;E.resolve(student,interest,2);assert.equal(student.stats.know-oldKnow,1);
@@ -52,7 +52,46 @@ console.log(`100 局 12 岁平均知识：平衡 ${(balancedKnow/100).toFixed(1)
 const graduate=make(71,30);graduate.job={title:'企业职员',kind:'college',sector:'private',sinceAge:25,salaryHistory:[120000]};graduate.income=120000;graduate.eduDone='本科';assert.ok(E.transact(graduate,'study',{id:'degree'}).ok);assert.equal(CNEconomy.earned(graduate),84000);assert.equal(graduate.eduDone,'本科');graduate.age++;graduate.year++;CNLocal.year(graduate,{log(){}});assert.equal(graduate.finances.gross,84000);graduate.r.chance=()=>true;const entrance=E.pendingDecisions(graduate)[0];assert.ok(entrance.id.startsWith('studyExam_'));E.resolve(graduate,entrance,0);assert.equal(graduate.eduDone,'本科');assert.equal(graduate.flags.furtherStudy.phase,'enrolled');for(let i=0;i<3;i++){graduate.age++;graduate.year++;CNLocal.year(graduate,{log(){}});}assert.equal(graduate.eduDone,'硕士');graduate.age++;graduate.year++;assert.equal(CNEconomy.earned(graduate),120000);
 const failed=make(72,30);failed.job={title:'企业职员',kind:'college',sector:'private',sinceAge:25,salaryHistory:[120000]};failed.income=120000;assert.ok(E.transact(failed,'study',{id:'degree'}).ok);failed.age++;failed.year++;failed.r.chance=()=>false;const unsuccessful=E.pendingDecisions(failed)[0];E.resolve(failed,unsuccessful,0);assert.equal(failed.eduDone,'本科');assert.equal(failed.flags.furtherStudy,undefined);
 // 同一恋爱不能连跳交往、婚姻、生育；小概率失败互相避开。
-const relationship=make(73,33);relationship.done.festival=true;relationship.done.marriage=false;relationship.done.children=false;relationship.romance={count:1,candidate:{name:'周知夏',sex:relationship.sex==='M'?'F':'M',alive:true}};const confession=E.pendingDecisions(relationship)[0];const spoken=CNInteractions.describe(relationship,confession);assert.ok(spoken.msgs.every(t=>!t.includes('对方向你')));E.resolve(relationship,confession,0);assert.ok(!E.pendingDecisions(relationship).some(d=>d.id==='marriage'));relationship.age++;relationship.year++;assert.ok(!E.pendingDecisions(relationship).some(d=>d.id==='marriage'));relationship.age++;relationship.year++;const marriage=E.pendingDecisions(relationship)[0];assert.equal(marriage.id,'marriage');E.resolve(relationship,marriage,0);assert.ok(!E.pendingDecisions(relationship).some(d=>d.id==='children'));relationship.age++;relationship.year++;assert.ok(!E.pendingDecisions(relationship).some(d=>d.id==='children'));relationship.age++;relationship.year++;const baby=E.pendingDecisions(relationship)[0];assert.equal(baby.id,'children');relationship.r.chance=p=>p===.03;E.resolve(relationship,baby,0);assert.equal(relationship.flags.fertilityDifficulty,true);assert.equal(relationship.kids.length,0);
+const relationship=make(73,33);
+relationship.sex='M';
+relationship.savings=3000000; // 已备齐婚房首付与礼金，单独检验婚育间隔。
+relationship.done.festival=true;
+relationship.done.marriage=false;
+relationship.done.children=false;
+relationship.romance={count:1,candidate:{name:'周知夏',sex:'F',alive:true}};
+function relationshipDecision() {
+  let next=E.pendingDecisions(relationship)[0];
+  if(next?.id.startsWith('placeProject_')){
+    const observe=next.options.find(o=>o.label==='这次只看看');
+    E.resolve(relationship,next,observe.i);
+    next=E.pendingDecisions(relationship)[0];
+  }
+  return next;
+}
+const confession=relationshipDecision();
+const spoken=CNInteractions.describe(relationship,confession);
+assert.ok(spoken.msgs.every(t=>!t.includes('对方向你')));
+E.resolve(relationship,confession,0);
+assert.notEqual(relationshipDecision()?.id,'marriage');
+relationship.age++;relationship.year++;
+assert.notEqual(relationshipDecision()?.id,'marriage');
+relationship.age++;relationship.year++;
+const marriage=relationshipDecision();
+assert.equal(marriage.id,'marriage');
+const agree=marriage.options.find(o=>['决定结婚','同意原方案，办理结婚'].includes(o.label));
+assert.ok(agree,'测试家庭有足够预算按原方案结婚');
+E.resolve(relationship,marriage,agree.i);
+assert.equal(relationship.spouse.marriedAge,35);
+assert.notEqual(relationshipDecision()?.id,'children');
+relationship.age++;relationship.year++;
+assert.notEqual(relationshipDecision()?.id,'children');
+relationship.age++;relationship.year++;
+const baby=relationshipDecision();
+assert.equal(baby.id,'children');
+relationship.r.chance=p=>p===.03;
+E.resolve(relationship,baby,0);
+assert.equal(relationship.flags.fertilityDifficulty,true);
+assert.equal(relationship.kids.length,0);
 const divorce=make(75,38);divorce.spouse={name:'周知夏',sex:divorce.sex==='M'?'F':'M',alive:true,marriedAge:34};divorce.r.chance=p=>p===.008;CNSociety.year(divorce,()=>{});assert.equal(divorce.spouse,null);assert.equal(divorce.flags.familyCrisisAge,38);assert.equal(divorce.romance?.candidate,undefined);
 // 新房型仍走同一买卖、估值和借款账本。
 const luxury=make(76,40);luxury.savings=100000000;const homes=E.assetOptions(luxury).houses;assert.equal(homes.length,4);assert.deepEqual(homes.map(h=>h.name),['普通两居','改善型三居','大平层','别墅']);assert.ok(homes[3].cash.price>homes[2].cash.price&&homes[2].cash.price>homes[1].cash.price);assert.ok(E.transact(luxury,'buyHome',{size:'villa',mode:'cash',use:'self'}).ok);assert.equal(luxury.house.name,'别墅');

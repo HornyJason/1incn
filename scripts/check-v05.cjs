@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-for(const f of ['data','engine','cn-data','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-education','cn-society','cn-family','cn-city-stories','cn-assets','cn-queer','cn-career','cn-local','cn-engine','cn-playback','cn-views','cn-interactions'])require('../'+f+'.js');
+for(const f of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-education','cn-society','cn-family','cn-city-stories','cn-assets','cn-queer','cn-career','cn-local','cn-engine','cn-playback','cn-views','cn-interactions'])require('../'+f+'.js');
 const E=CNEngine;
 function life(seed=25,age=30){const l=E.createLife({seed,date:'2026-10-27T12:00:00+08:00',pref:'北京市'});l.age=age;l.year=l.born.y+age;l.started=true;l.savings=200000;l.income=120000;l.edu={stage:'work',label:'工作'};l.eduDone='本科';l.job={title:'企业职员',kind:'college',sector:'private',sinceAge:25,salaryHistory:[120000]};l.finances={year:l.year,gross:120000,pay:100800,spousePay:0,balance:0,expense:0};return l;}
 const child=life(1,5),before=E.serialize(child);assert.equal(E.transact(child,'study',{id:'reading'}).ok,false);assert.deepEqual(E.serialize(child),before);

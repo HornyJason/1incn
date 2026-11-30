@@ -6,11 +6,11 @@
   function budget(l){
     const f=l.finances,p=E.cityProfile(l);
     if(!f)return '<h3>把日子算清楚</h3><p class="small muted">推进一年后，这里会生成新的年度账本。旧版存档的历史收支仍保留在原记录中。</p>';
-    if(G.CNLocal.isDependent(l))return `<h3>家人撑起的日常</h3><p>你还在成长，日常开支由家庭承担。</p><dl class="famlist"><dt>家庭年收入</dt><dd>${m(l.fam.parentHH)}</dd><dt>出生环境</dt><dd>${esc(l.origin.settlement)}</dd><dt>家庭底色</dt><dd>${esc(l.origin.family)}</dd></dl>`;
+    if(G.CNLocal.isDependent(l))return `<h3>家人撑起的日常</h3><p>你还在成长，日常开支由家庭承担。</p><dl class="famlist"><dt>家庭年可支配收入</dt><dd>${m(l.fam.parentHH)}</dd><dt>出生环境</dt><dd>${esc(l.origin.settlement)}</dd><dt>家庭底色</dt><dd>${esc(l.origin.family)}</dd></dl>`;
     const row=(title,value)=>`<div><span>${title}</span><b>${m(value)}</b></div>${title==='你的到账'&&f.severance?`<div><span>离职赔偿到账</span><b>${m(f.severance)}</b></div>`:''}`;
     const item=(title,key)=>f[key]?row(title,f[key]):'';
-    const received=item('收到彩礼','bridePriceIn')+item('收到陪嫁','dowryIn');
-    const wedding=item('支付彩礼','bridePriceOut')+item('支付陪嫁','dowryOut')+item('婚礼开支','weddingCost');
+    const received=item('旧书摊回款','marketIn')+item('零工收入','sideJobs')+item('收到彩礼','bridePriceIn')+item('收到陪嫁','dowryIn');
+    const wedding=item('旧书摊进货与摊费','marketOut')+item('支付彩礼','bridePriceOut')+item('支付陪嫁','dowryOut')+item('婚礼开支','weddingCost');
     return `<h3>${f.year} 年，家里的小账本</h3><p class="small muted">${esc(l.city)} · ${esc(p.tier)} · 推进年份后更新</p><div class="cn-budget income">${row('你的到账',f.pay)}${received}${f.inheritance?row('继承遗产',f.inheritance):''}${f.spousePay?row('伴侣共同生活投入',f.spousePay):''}${f.support?row('家庭求学支持',f.support):''}${f.loanFunding?row('教育借款到账',f.loanFunding):''}${f.rentalIncome?row('出租房租金到账',f.rentalIncome):''}${f.assetIn?row('出售资产净到账',f.assetIn):''}${f.investmentIn?row('资金账户取回',f.investmentIn):''}</div><div class="cn-budget">${row((l.spouse?'两人':'个人')+'吃饭、交通和日常',f.daily)}${f.rent?row('住宿 / 租金',f.rent):''}${f.children?row('孩子的生活与学习',f.children):''}${f.care?row('父母照护',f.care):''}${f.tuition?row('学费',f.tuition):''}${f.mortgagePay?row('住房还款',f.mortgagePay):''}${f.studentPay?row('偿还教育借款',f.studentPay):''}${f.propertyCost?row('房产维护',f.propertyCost):''}${f.carCost?row('车辆使用与维护',f.carCost):''}${f.assetOut?row('购置资产及手续费',f.assetOut):''}${f.investmentOut?row('转入资金账户',f.investmentOut):''}${wedding}${f.other?row('其他支出及选择',f.other):''}</div><p class="small muted">日常开支约每人每月 ${m(f.daily/(l.spouse?2:1)/12)}，住宿、孩子和还款另列。</p><div class="cn-budget total">${row(f.balance>=0?'本年结余':'本年超支',Math.abs(f.balance))}${row('当前未还借款',l.debt)}${row('资产净值（含房车）',E.assetTotals(l).netWorth)}</div>${f.valueChange?`<p class="small muted">本年房产估值变动：${f.valueChange>0?'+':''}${m(f.valueChange)}（未出售，不计入现金）</p>`:''}`;
   }
 
@@ -26,14 +26,15 @@
       return '<h4>我的课余计划</h4>'+freeTime+courses+(l.age>=16?services(l,button):'');
     }
     const destinations=D.provinces.map(p=>({pref:p.name,city:p.cities[0]}));
-    const cities=destinations.map(p=>{const profile=E.cityProfile({...l,...p,rural:false}),cost=Math.round(1800+profile.rent*2);return button(`${p.city} · ${E.money(cost)}`,'moveCity',p,`搬到${p.pref}${p.city}，支付 ${E.money(cost)} 搬迁与安置费。原自住房将空置；原工作结束，需要在当地重新求职。`,!l.alive||l.savings<cost||l.flags.moveYear===l.age||l.pref===p.pref&&l.city===p.city);});
+    if(l.rural && !destinations.some(p=>p.pref===l.pref&&p.city===l.city)) destinations.unshift({pref:l.pref,city:l.city});
+    const cities=destinations.map(p=>{const profile=E.cityProfile({...l,...p,rural:false}),cost=Math.round(1800+profile.rent*2);return button(`${p.city}${l.rural&&p.city===l.city?'城区':''} · ${E.money(cost)}`,'moveCity',p,`搬到${p.pref}${p.city}，支付 ${E.money(cost)} 搬迁与安置费。原自住房将空置；原工作结束，需要在当地重新求职。`,!l.alive||l.savings<cost||l.flags.moveYear===l.age||!l.rural&&l.pref===p.pref&&l.city===p.city);});
     return courses+services(l,button)+`<details class="cn-move"><summary>换一座城市生活</summary><p class="small muted">搬迁费包含安置支出；新城市的工资机会与生活成本也会变化。已有工作需重新寻找。</p><div class="cn-asset-actions">${cities.join('')}</div></details>`;
   }
   function services(l,button){
     const rows=[['gym','健身房月卡',180,16,'健康 +0.8，心情 +0.5'],['checkup','年度体检',600,18,'健康 +0.6，心情 +0.3'],['parents','给父母安排体检',600*[l.fam.father,l.fam.mother].filter(p=>p.alive).length,18,'提醒复查，改善父母的健康'],['match','安排一次相亲',300,20,'见面后再决定是否交往']];
     return `<h4>照顾自己，也照顾身边的人</h4><div class="mopts">${rows.filter(x=>l.age>=x[3]&&(x[0]!=='parents'||G.CNSociety.parentsAlive(l))).map(([id,title,cost,age,hint])=>button(`${title} · ${E.money(cost)}`,'wellbeing',{id},`花费 ${E.money(cost)}，${hint}。`,!l.alive||l.savings<cost||l.flags['service_'+id]===l.age||id==='match'&&!!(l.partner||l.spouse||l.romance?.candidate))).join('')}</div>${!l.retired&&l.age>=18?`<h4>工作与新的机会</h4><div class="mopts">${button('重新找工作','jobSearch',{},l.job?'先保留目前的工作，比较岗位后选择入职。':'整理简历，比较岗位内容和薪资，选择一份工作。',!l.alive||!!l.employment?.gov||!!l.employment?.pending||l.flags.jobRequestAge===l.age)}</div>`:''}`;
   }
-  function assets(l){return spending(l)+familySpending(l)+investmentSpending(l)+(l.age>=18?assetInventory(l):'');}
+  function assets(l){return spending(l)+(G.CNMarket?.view(l)||'')+familySpending(l)+investmentSpending(l)+(l.age>=18?assetInventory(l):'');}
   function investmentSpending(l){
     if(l.age<18)return '';const F=G.CNFinance,button=(label,action,args,hint,disabled)=>`<button class="ghost small" data-asset="${action}" data-args="${esc(JSON.stringify(args))}" data-confirm="${esc(hint)}" ${disabled?'disabled':''}>${esc(label)}</button>`;
     return `<details class="cn-move"><summary>存款与理财</summary><p class="small muted">可用结余 ${m(l.savings)} · 资金账户 ${m(F.value(l))}。转入后不计入手头现金，取回才能用于花销。</p>${F.products.map(p=>`<article class="cn-asset-card"><b>${esc(p.name)}</b><p class="small muted">${esc(p.detail)}</p><div class="cn-asset-actions">${[.25,.5].map(fraction=>{const amount=Math.floor(Math.max(0,l.savings)*fraction/100)*100;return button(`转入 ${Math.round(fraction*100)}% · ${E.money(amount)}`,'invest',{product:p.id,fraction},`将 ${E.money(amount)} 转入${p.name}。${p.detail}。`,!l.alive||amount<1000||l.investments.length>=30);}).join('')}</div></article>`).join('')}${l.investments.map(p=>`<article class="cn-asset-card"><b>${esc(F.products.find(x=>x.id===p.product).name)}</b><p>当前 ${m(p.value)} · 本金 ${m(p.principal)}</p>${button('取回这笔资金','redeem',{id:p.id},`取回当前的 ${E.money(p.value)}，金额回到可用结余。`,!l.alive)}</article>`).join('')}</details>`;
@@ -58,9 +59,9 @@
   }
   function badges(l){const a=E.achievements(l);return `<h3>这一生，记住的小事</h3><p class="small muted">已点亮 ${a.filter(a=>a.unlocked).length} / ${a.length}。每种生活都有自己的分量。</p><div class="cn-badges">${a.map(b=>`<div class="cn-badge${b.unlocked?' unlocked':''}"><span aria-hidden="true">${b.unlocked?'✦':'·'}</span><b>${esc(b.title)}</b><small>${esc(b.text)}</small></div>`).join('')}</div>`;}
   function biography(l){
-    const birthplace=E.place(l.birthPref,l.birthCity);
+    const birthplace=E.birthplace(l);
     const last=l.jobHist.at(-1)?.title;
-    return `${E.nameOf(l)}出生在${birthplace}的${l.origin.settlement}。${l.eduDone==='高中及以下'?'后来较早开始了自己的工作。':l.eduDone?'后来完成了'+l.eduDone+'阶段的学习。':''}${last?'做过'+last+'，也在工作与生活之间寻找自己的节奏。':''}${l.trail.some(t=>t.pref!==l.birthPref||t.city!==l.birthCity)?'曾经离开家乡，去别的地方生活。':'许多重要的日子，留在了熟悉的地方。'}${l.kids.length?'这一生迎来了'+l.kids.length+'个孩子。':''}${l.notes.length?'留下了'+l.notes.length+'段自己的心情。':''}`;
+    return `${E.nameOf(l)}出生在${birthplace}。${l.eduDone==='高中及以下'?'后来较早开始了自己的工作。':l.eduDone?'后来完成了'+l.eduDone+'阶段的学习。':''}${last?'做过'+last+'，也在工作与生活之间寻找自己的节奏。':''}${l.trail.some(t=>t.pref!==l.birthPref||t.city!==l.birthCity)?'曾经离开家乡，去别的地方生活。':'许多重要的日子，留在了熟悉的地方。'}${l.kids.length?'这一生迎来了'+l.kids.length+'个孩子。':''}${l.notes.length?'留下了'+l.notes.length+'段自己的心情。':''}`;
   }
   function album(l){
     const groups=[...new Set(l.log.map(e=>e.age))].sort((a,b)=>a-b);
