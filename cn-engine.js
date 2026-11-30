@@ -78,7 +78,7 @@
   function getJob(l,type,preferred) {
     const major=D.majors.find(m=>m.id===l.flags.major);
     const [title,k]=preferred||(type==='college'&&major&&l.r.chance(.4)?major.job:l.r.pick(D.jobs[type]));
-    l.flags.livesWithParents=false;l.flags.flexible=false;
+    l.flags.flexible=false;
     l.job={title,kind:type,sector:'private',sinceAge:l.age,salaryHistory:[]};l.edu.stage='work';
     l.income=G.CNEconomy.startingPay(l,type,k);
     l.job.salaryHistory=[l.income];

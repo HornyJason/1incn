@@ -10,7 +10,12 @@
   const floor=l=>G.CNEconomy.profile(l).minMonthly*12;
   function startSearch(l,delay=0){const e=normalize(l);e.searchCount=(e.searchCount||0)+1;e.search={uid:e.searchCount,since:l.age,availableAge:l.age+delay,kind:l.job?.kind||(/本科|硕士/.test(l.eduDone||l.flags.degree||'')?'college':'skilled'),previousIncome:l.income,round:0};return e.search;}
   function leave(l,delay=0){startSearch(l,delay);l.job=null;l.income=0;l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.flexible=false;}
-  function hire(l,offer){l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[offer.income]};l.income=Math.max(floor(l),offer.income);l.edu.stage='work';l.edu.label='工作';l.flags.flexible=false;l.flags.livesWithParents=false;l.employment.search=null;l.jobHist.push({age:l.age,title:offer.title,income:l.income});}
+  function hire(l,offer){
+    l.income=Math.max(floor(l),offer.income);
+    l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[l.income]};
+    l.edu.stage='work';l.edu.label='工作';l.flags.flexible=false;
+    l.employment.search=null;l.jobHist.push({age:l.age,title:offer.title,income:l.income});
+  }
   function relocate(l,pref,city,rural=false,countySeat=null){
     const target={pref,city,rural,...(countySeat?{countySeat}:{})};
     if(G.CNEconomy.sameLocation(l,target))return false;

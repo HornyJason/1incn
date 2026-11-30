@@ -20,10 +20,20 @@
       }
       city=region.cities[Math.floor(draw(l,salt+2)*region.cities.length)];
     }
-    p.hometown={pref:region.name,city:region.cities.includes(city)?city:region.cities[0],rural:draw(l,salt+3)<.37};
+    if(!region.cities.includes(city))city=region.cities[0];
+    const villages=G.CNVillages?.byCity[city];
+    const rural=draw(l,salt+3)<region.ruralShare&&(!G.CNVillages||!!villages?.length);
+    const village=rural&&villages?.[Math.floor(draw(l,salt+4)*villages.length)];
+    p.hometown={pref:region.name,city,rural};
+    if(village){p.hometown.villageCode=village.code;p.hometown.county=village.county;}
     return p.hometown;
   }
-  const hometownLabel=h=>G.CNEngine.place(h.pref,h.city)+(h.rural?'附近乡镇':'城区');
+  function hometownLabel(h){
+    const place=G.CNEngine.place(h.pref,h.city);
+    if(!h.rural)return place+'城区';
+    const village=h.villageCode&&G.CNVillages?.byCity[h.city]?.find(v=>v.code===h.villageCode);
+    return village?[place,village.county===h.city+'市'?'':village.county,village.town,village.village].filter(Boolean).join(' · '):place+'附近乡镇';
+  }
   function normalize(l){
     if(!l.friends?.length)l.friends=[['desk','小学同桌',0],['school','老同学',1],['friend','朋友',2]].map(([id,role,i])=>{const sex=draw(l,731+i)<.5?'M':'F';return {id,role,sex,name:full(l,sex,741+i*3),ageDiff:i===2?1:0,alive:true,lastContactAge:-1};});
     for(const p of [l.fam.father,l.fam.mother])if(p.health==null)p.health=75;

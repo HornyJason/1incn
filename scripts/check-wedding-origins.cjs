@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-for (const name of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine','cn-views','cn-interactions']) require('../'+name+'.js');
+for (const name of ['data','engine','cn-data','cn-villages','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-assets','cn-queer','cn-career','cn-society','cn-family','cn-city-stories','cn-education','cn-local','cn-engine','cn-views','cn-interactions']) require('../'+name+'.js');
 const E = CNEngine;
 const home = (pref,city,rural=true) => ({pref,city,rural});
 const henan = home('河南省','洛阳');
@@ -53,6 +53,22 @@ for(let seed=1;seed<=50;seed++){
   assert.ok(!sheet(l).text.includes('宁都县亲戚'),'同市不同县不用邻县个案');
 }
 assert.ok(countyMemories>0);
+for(const [pref,city] of [['北京市','北京'],['贵州省','贵阳'],['西藏自治区','拉萨'],['广东省','深圳']]){
+  let villageCount=0;
+  for(let seed=0;seed<3000;seed++){
+    const l={seed,age:22,birthPref:pref,birthCity:city,pref,city},p={name:'林舟',confession:true};
+    const h=CNSociety.hometown(l,p);
+    if(h.rural){
+      villageCount++;
+      const v=CNVillages.byCity[city].find(v=>v.code===h.villageCode);
+      assert.equal(h.county,v.county);
+      assert.ok(CNSociety.hometownLabel(h).endsWith(v.village));
+    }
+    assert.equal(CNSociety.hometown({...l,age:35,city:'广州'},p),h);
+  }
+  if(city==='深圳')assert.equal(villageCount,0);
+  else assert.ok(Math.abs(villageCount/3000-E.province(pref).ruralShare)<.04);
+}
 const old=couple(31,'F',henan,jiangxi);
 delete old.partner.hometown;
 old.partner.marriageReview=30;

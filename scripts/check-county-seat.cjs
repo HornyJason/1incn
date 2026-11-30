@@ -11,6 +11,15 @@ function rural(pref,match){
   throw Error('未找到对应出生县');
 }
 const next=l=>{l.age++;l.year++;};
+const localWorker=rural('河北省',c=>c.endsWith('县'));
+assert.equal(localWorker.flags.livesWithParents,true,'在村里入职后仍可和父母同住');
+const independentWorker=E.hydrate(E.serialize(localWorker));
+independentWorker.flags.livesWithParents=false;
+CNCareer.hire(independentWorker,{income:1,title:'门店店员',kind:'basic'});
+assert.equal(independentWorker.flags.livesWithParents,false);
+assert.ok(independentWorker.income>1);
+assert.equal(independentWorker.job.salaryHistory[0],independentWorker.income);
+assert.equal(independentWorker.jobHist.at(-1).income,independentWorker.income);
 for(const suffix of ['县','市']){
   const l=rural('河北省',c=>c.endsWith(suffix));
   const county=econ.homeCounty(l),ruralAddress={pref:l.pref,city:l.city,rural:true,returnVillage:true};
