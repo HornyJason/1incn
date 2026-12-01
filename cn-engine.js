@@ -135,38 +135,38 @@
     return G.CNHousehold.currentIncome(l)<=median*.6&&G.CNQueer.draw(l.seed,0x44524f50)<.45;
   }
   function schoolExitDecision(l){
-    return dec(l,'zhongkao','中考结束，家里摊开了几本账','今年家里可支配的钱比往常紧。家人希望你先别读高中，等满 16 岁就在本地找份工作。你也可以找老师问问还有哪些升学办法。',[
+    return dec(l,'zhongkao','家里问你能不能先不读高中','中考结束，家里在算下学期的费用。钱一时凑不齐，大人问你愿不愿意等满 16 岁在镇上找活。班主任的电话你还留着。',[
       opt('问老师有没有助学名额，争取继续读高中','继续争取高中录取，知识 +3',()=>{
-        const result=G.CNEducation.enterHighSchool(l);l.stats.know+=3;return '老师陪你核对助学情况，你决定争取继续读。'+result;
+        const result=G.CNEducation.enterHighSchool(l);l.stats.know+=3;return '你请班主任帮你问了助学金怎么申请，继续填了高中志愿。'+result;
       }),
       opt('先读家附近的中职，学一门技能','继续在校，保留升学和就业两条路',()=>{
         l.edu.stage='voc';l.edu.label='中等职业学校';l.edu.school=l.city+'某职业学校';l.stats.know+=5;
-        return '你把家里的难处告诉了老师，最后选择了离家近的中职。每天还能回家，实训时也开始接触想学的技能。';
+        return '你选了家附近的中职，放学还能回家。第一次进实训室，老师让你先挑一个想学的工位。';
       },2),
       opt('先不读高中，满 16 岁以后找工作','初中学历，下一年开始求职',()=>{
         l.flags.earlyWork=true;l.eduDone='初中';l.flags.degree='初中';l.edu.stage='training';l.edu.label='初中毕业，等待就业';
-        return '你先离开了学校，等满 16 岁才准备正式入职。你把班主任的号码留下，以后想念书还可以再问。';
+        return '你等满 16 岁再找工作。临走前，班主任把号码抄给你，说以后想回来读书还能问他。';
       },6)]);
   }
   function earlyJob(l){
     if(!l.flags.earlyWork||l.age<16||l.age>17||l.done.earlyJob)return null;
-    const work=(title,coefficient)=>()=>{getJob(l,'basic',[title,coefficient]);return '你核对了工时和薪资，签下第一份入职手续。以后会有自己能支配的收入。';};
-    return [dec(l,'earlyJob','第一次正式找工作','过了十六岁生日，你拿着初中毕业证去问镇上的日间岗位。两家小店愿意让你先从基本的事情学起。',[
+    const work=(title,coefficient)=>()=>{getJob(l,'basic',[title,coefficient]);return '你问清几点上班、哪天发薪，签了合同。这是你的第一份正式工作。';};
+    return [dec(l,'earlyJob','第一次正式找工作','满 16 岁以后，你在镇上问到两份白班。文印店愿意教你用机器，另一家门店缺人理货和看柜台。',[
       opt('去文印店做日间助理','办好入职手续，开始领取工资',work('文印店助理',.82),2),
       opt('去家附近的门店做日间店员','办好入职手续，可继续住家里',work('门店日间店员',.8),2),
       opt('改变主意，报名读中职','暂缓就业，恢复在校学习',()=>{
         delete l.flags.earlyWork;l.edu.stage='voc';l.edu.label='中等职业学校';l.edu.school=l.city+'某职业学校';
-        return '你回去问了班主任。商量了一阵，你决定先回学校，试着学一项以后用得上的技能。';
+        return '班主任帮你问到中职还有名额。你看过学什么以后，决定先去报到。';
       })])];
   }
   function socialDecision(l){
-    const [title,text,accept,activity,role,format]=[
-      ['吃饭时，隔壁一桌也在拼桌','周末小馆只剩一张大桌子，同事问你愿不愿意和几位没见过的人拼桌。','过去拼个桌，聊聊近况','你和同桌的人换着推荐各自最爱的一道菜，吃完还站在店外聊了一阵。','同事介绍的朋友','line'],
-      ['一场业余球赛临时缺人','朋友原本凑齐的球赛少了一个人，问你能不能来凑个数，顺便认识常来打球的人。','去打球，和新队友磨合','你起初忘了对方习惯站哪边，打了两回合才配合起来。散场时有人问你下次还来不来。','球友','call'],
-      ['旧物交换摊留出一个空位','周末有人组织旧物交换，朋友邀你搭把手。有人拿着老唱片，有人只带来几本看完的书。','去换样东西，帮忙看一会儿摊','你把一本旧书换成了别人做的书签，还约了摊友下回一起看新来的书。','旧物摊的朋友','notice'],
-      ['朋友发来一张多出来的电影票','有人临时有事，朋友问你想不想一起看片，散场以后还能去附近走一走。','去看电影，散场后再聊聊','你们走了两条街才把电影聊完。有人和你最喜欢的是同一段，顺手交换了联系方式。','影友','line'],
+    const [title,text,accept,activity,role,format,spoken]=[
+      ['吃饭时，隔壁一桌也在拼桌','周末小馆只剩一张大桌子，同事问你愿不愿意和几位没见过的人拼桌。','过去拼个桌，聊聊近况','你和同桌的人换着推荐各自最爱的一道菜，吃完还站在店外聊了一阵。','同事介绍的朋友','line','我们订的店没小桌了，能跟隔壁那几个人拼一桌。你要是来，我给你留把椅子。'],
+      ['一场业余球赛临时缺人','朋友原本凑齐的球赛少了一个人，问你能不能来凑个数，顺便认识常来打球的人。','去打球，和新队友磨合','你起初忘了对方习惯站哪边，打了两回合才配合起来。散场时有人问你下次还来不来。','球友','call','喂，下午那场球少一个人。你能来吗？鞋和水自己带就行。'],
+      ['旧物交换摊留出一个空位','周末有人组织旧物交换，朋友邀你搭把手。有人拿着老唱片，有人只带来几本看完的书。','去换样东西，帮忙看一会儿摊','你把一本旧书换成了别人做的书签，还约了摊友下回一起看新来的书。','旧物摊的朋友','notice','周六旧物交换。欢迎带上闲置书、唱片或小物件。愿意帮忙看摊的，请在入口登记。'],
+      ['朋友发来一张多出来的电影票','有人临时有事，朋友问你想不想一起看片，散场以后还能去附近走一走。','去看电影，散场后再聊聊','你们走了两条街才把电影聊完。有人和你最喜欢的是同一段，顺手交换了联系方式。','影友','line','有人临时来不了，我这儿剩张电影票。你想来吗？看完附近还有店开着。'],
       ['邻居在楼下招呼你去搭把手','大家正在搬活动桌，楼道里有几张椅子还没摆好。一位邻居说，忙完会留点茶点给帮忙的人。','帮忙摆桌，和邻居认识一下','你们放好最后一把椅子，一边喝茶一边聊起各自是什么时候搬来的。','邻居','sheet'],
-      ['一个周末的小队在找同行的人','朋友打算沿着附近的一条步道走走，问你要不要加入。路不远，走半程也可以。','一起出门，到半路再决定走多远','有人认路，有人带水。你们停下拍照时才慢慢聊起各自平常的生活。','徒步伙伴','call']
+      ['一个周末的小队在找同行的人','朋友打算沿着附近的一条步道走走，问你要不要加入。路不远，走半程也可以。','一起出门，到半路再决定走多远','有人认路，有人带水。你们停下拍照时才慢慢聊起各自平常的生活。','徒步伙伴','call','周日我们走河边那条步道。你来不来？走半程就有站，想先回去也行。']
     ][Math.floor(G.CNQueer.draw(l.seed,0x534f4331)*6)];
     const d=dec(l,'social',title,text,[
       opt(accept,'社交 +8，有机会认识新朋友或对象',()=>{
@@ -179,8 +179,8 @@
       opt('这次先婉拒，下次再约','保留自己的时间',()=> '你回了消息，把手头的事处理完。下回有空，再认真约一次。')]);
     const friend=l.friends.filter(p=>p.alive&&l.age>=G.CNSociety.firstSeen(p)&&!G.CNSociety.isPartnerContact(l,p)).at(-1);
     const from=friend?G.CNSociety.personLabel(friend,l):'活动发起人';
-    if(format==='notice')d.presentation={kind:'notice',doc:'周末旧物交换',from:'公告栏',msgs:[text]};
-    else if(format!=='sheet')d.presentation={kind:format,from,msgs:[text]};
+    if(format==='notice')d.presentation={kind:'notice',doc:'周末旧物交换',from:'公告栏',msgs:[spoken]};
+    else if(format!=='sheet')d.presentation={kind:format,from,msgs:[spoken]};
     else d.presentation={kind:'sheet'};
     return [d];
   }
@@ -208,26 +208,26 @@
     const leaving=earlyJob(l);if(leaving)return leaving;
     const queer=G.CNQueer.decisions(l,kit);if(queer)return queer;
     if(a===15&&!l.done.zhongkao&&earlySchoolExit(l))return [schoolExitDecision(l)];
-    if(a===15&&!l.done.zhongkao)return [dec(l,'zhongkao','中考后，去哪里？','九年义务教育结束。你的兴趣、成绩和家庭条件，都会影响接下来的路。',[
+    if(a===15&&!l.done.zhongkao)return [dec(l,'zhongkao','中考成绩出来了','班主任把高中和中职的招生页发给大家。你可以接着上学，也可以先学一门手艺。',[
       opt('继续读高中','继续高中课程，准备高考',l=>{const text=G.CNEducation.enterHighSchool(l);s.know+=3;return text;},2),
-      opt('选择职业学校','学习技能，毕业后可就业或继续升学',l=>{l.edu.stage='voc';l.edu.label='中等职业学校';l.edu.school=l.city+'某职业学校';s.know+=5;return '你进入职业学校，第一次在实训课上亲手操作设备。';}),
-      opt('暂缓升学，先学技能','在家庭支持下学习；成年后再正式就业',l=>{l.edu.stage='training';l.edu.label='技能学习';l.edu.school='技能培训';l.flags.earlySkill=true;s.happy+=3;return '你开始学习一门手艺。未来还很长，你准备先找到自己的立足点。';})])];
+      opt('选择职业学校','学习技能，毕业后可就业或继续升学',l=>{l.edu.stage='voc';l.edu.label='中等职业学校';l.edu.school=l.city+'某职业学校';s.know+=5;return '你去中职报到。实训第一天，老师教你认设备，一轮下来你也上手试了。';}),
+      opt('暂缓升学，先学技能','在家庭支持下学习；成年后再正式就业',l=>{l.edu.stage='training';l.edu.label='技能学习';l.edu.school='技能培训';l.flags.earlySkill=true;s.happy+=3;return '你没再填学校，先报名学门手艺。学到能独立上手，再看能去哪儿工作。';})])];
     const marriage=G.CNFamily.marriage(l,{dec,opt,log});if(marriage)return marriage;
-    if(a>=28&&l.partner&&!l.partner.distance&&a-l.partner.sinceAge>=2&&l.flags.familyMilestoneAge!==a&&l.flags.familyCrisisAge!==a&&l.partner.sex===l.sex&&!l.done.commitment)return [dec(l,'commitment','怎样继续两个人的生活？',`你和${l.partner.name}开始谈论共同的未来。你们可以选择承诺、继续相处或告别。`,[
-      opt('成为长期伴侣，一起生活','共同生活与开支；记录为伴侣承诺',l=>{l.spouse={...l.partner,union:'partnership',marriedAge:l.age};l.flags.familyMilestoneAge=l.age;l.partner=null;s.happy+=10;s.social+=6;return `你和${l.spouse.name}决定长期相伴，认真商量住处、共同开支和彼此的照料。`;},2),
-      opt('保持交往，慢慢来','尊重彼此节奏',l=>'你们决定继续相处，让承诺在日常里慢慢生长。'),
-      opt('结束这段关系','诚实告别，各自出发',l=>{G.CNSociety.rememberEx(l,l.partner);l.partner=null;l.flags.familyCrisisAge=l.age;s.happy-=3;return '你们诚实地谈过，然后选择了不同的生活。';})])];
-    if(a>=31&&l.spouse&&a-l.spouse.marriedAge>=2&&l.flags.familyMilestoneAge!==a&&l.flags.familyCrisisAge!==a&&l.spouse.sex!==l.sex&&!l.done.children)return [dec(l,'children','关于孩子，你们的决定','你们认真讨论了时间、照料分工和家庭开支。每一种选择，都有自己的生活。',[
-      opt('尝试迎接一个孩子','增加家庭开支，建立新的关系',l=>{l.flags.familyMilestoneAge=l.age;if(l.r.chance(.03)){l.flags.fertilityDifficulty=true;l.flags.familyCrisisAge=l.age;return '迟迟没有等到消息，检查后医生解释，你们遇到了生育困难。你们花了很久消化这件事，决定先照顾彼此，再商量今后的选择。';}if(l.r.chance(.85)){const sex=l.r.chance(.5)?'M':'F';const child={name:l.name.sei+l.r.pick(D.given[sex]),sex,birthAge:l.age};l.kids.push(child);s.happy+=9;return `孩子${child.name}来到你们身边。家里多了奶瓶、玩具，也多了一种牵挂。`;}return '你们暂时没有迎来孩子，决定先照顾好彼此，按照自己的节奏生活。';},2),
-      opt('暂时不要孩子','更多时间与财务空间',l=>{s.happy+=4;return '你们决定先过好两个人的生活，把时间留给工作、旅行和彼此。';})])];
-    if(a>=38&&l.job&&!l.done.career)return [dec(l,'career','到了职业的岔路口','几年工作之后，你更了解自己的能力，也开始重新衡量想过的生活。',[
-      opt('争取晋升','晋升成功，工资至少增加 30%',l=>{if(G.CNQueer.blocked(l))return '在这个单位里，公开身份后的歧视让这次晋升没有进入评审。你开始考虑争取支持或更换工作环境。';if(l.r.chance(Math.min(.8,.5+G.CNStudy.rank(l)*.035+s.know*.001+s.social*.0014+(l.flags.major&&[l.flags.projectExperience,l.flags.internship].some(p=>p?.field===l.flags.major)?.06:0)))){G.CNCareer.promote(l);s.happy+=4;return '你争取到了一个更有责任的岗位，工资上涨了 30%。新的岗位也要负责更多工作。';}s.health-=3;return '这次没有成功晋升。你给自己放了几天假，重新整理下一步的打算。';}),
-      opt('学习一项新技能','积蓄 -8,000 元，知识 +4',l=>{l.savings-=8000;s.know+=4;return '你下班后去上课。重新做学生很累，但你找回了一点久违的好奇心。';},2),
-      opt('保持现在的节奏','健康 +5，社交 +5',l=>{s.health+=5;s.social+=5;return '你没有换工作，而是开始认真保护下班后的时间。';})])];
+    if(a>=28&&l.partner&&!l.partner.distance&&a-l.partner.sinceAge>=2&&l.flags.familyMilestoneAge!==a&&l.flags.familyCrisisAge!==a&&l.partner.sex===l.sex&&!l.done.commitment)return [dec(l,'commitment','要不要认真谈谈一起住？',`${l.partner.name}问起下一份房租，接着问你们要不要长久住在一起。你想先把自己的打算说清楚。`,[
+      opt('成为长期伴侣，一起生活','共同生活与开支；记录为伴侣承诺',l=>{l.spouse={...l.partner,union:'partnership',marriedAge:l.age};l.flags.familyMilestoneAge=l.age;l.partner=null;s.happy+=10;s.social+=6;return `你和${l.spouse.name}决定长期一起过。你们把房租怎么算、有一方生病谁能请假，都提前谈了。`;},2),
+      opt('保持交往，慢慢来','尊重彼此节奏',l=>'你们先照常约会，各住各的。等两个人都愿意再谈同住。'),
+      opt('结束这段关系','诚实告别，各自出发',l=>{G.CNSociety.rememberEx(l,l.partner);l.partner=null;l.flags.familyCrisisAge=l.age;s.happy-=3;return '两个人对同住的打算差得太远。你们把想说的话讲完，这次决定分开。';})])];
+    if(a>=31&&l.spouse&&a-l.spouse.marriedAge>=2&&l.flags.familyMilestoneAge!==a&&l.flags.familyCrisisAge!==a&&l.spouse.sex!==l.sex&&!l.done.children)return [dec(l,'children','现在要不要考虑生孩子？','你们在算家用。一提到要孩子，就得考虑谁能请假、白天请谁帮忙，还有每个月多出来的开支。',[
+      opt('尝试迎接一个孩子','增加家庭开支，建立新的关系',l=>{l.flags.familyMilestoneAge=l.age;if(l.r.chance(.03)){l.flags.fertilityDifficulty=true;l.flags.familyCrisisAge=l.age;return '一段时间过去，还没有怀孕。你们去做了检查，医生说可能还需要进一步看生育方面的问题。回家后，你们先把这次检查的事说开，再决定何时复诊。';}if(l.r.chance(.85)){const sex=l.r.chance(.5)?'M':'F';const child={name:l.name.sei+l.r.pick(D.given[sex]),sex,birthAge:l.age};l.kids.push(child);s.happy+=9;return `${child.name}出生了。出院回家前，你们开始问接下来上班时谁能帮忙带孩子。`;}return '这段时间还没有怀孕。你们先照常生活，约好过一阵再聊要不要继续准备。';},2),
+      opt('暂时不要孩子','更多时间与财务空间',l=>{s.happy+=4;return '这次先不要孩子。你们把原本空出来的时间给自己，也把那笔钱继续留在账户里。';})])];
+    if(a>=38&&l.job&&!l.done.career)return [dec(l,'career','想竞聘，还是把现在的工作做下去？','单位最近空出一个岗位，可以报名竞聘。你也看过附近的技能班，报班的话得拿出一笔钱和几个晚上。',[
+      opt('争取晋升','晋升成功，工资至少增加 30%',l=>{if(G.CNQueer.blocked(l))return '在这个单位里，公开身份后的歧视让这次晋升没有进入评审。你开始考虑争取支持或更换工作环境。';if(l.r.chance(Math.min(.8,.5+G.CNStudy.rank(l)*.035+s.know*.001+s.social*.0014+(l.flags.major&&[l.flags.projectExperience,l.flags.internship].some(p=>p?.field===l.flags.major)?.06:0)))){G.CNCareer.promote(l);s.happy+=4;return '竞聘通过了，工资上涨了 30%。下个月起，组里排班也由你负责。';}s.health-=3;return '名单贴出来，没有你的名字。你做完手上的事，先把攒下的几天假用掉了。';}),
+      opt('学习一项新技能','积蓄 -8,000 元，知识 +4',l=>{l.savings-=8000;s.know+=4;return '你下班去上课。回家后又照着课上的步骤练了一次，这回能自己做完了。';},2),
+      opt('保持现在的节奏','健康 +5，社交 +5',l=>{s.health+=5;s.social+=5;return '岗位照旧。下班以后你不再随时开着工作群提醒，也开始跟朋友约工作日的晚饭。';})])];
     if(a>=42&&!l.done.housing)return [G.CNLocal.housing(l,{dec,opt})];
-    if(a>=60&&!l.done.retirement)return [dec(l,'retirement','慢一点，也可以','你开始考虑未来几年的工作安排。',[
-      opt('逐步退休，留出生活',`每月养老金 ${money(G.CNPension.quote(l).monthly)}${G.CNPension.quote(l).annuity?'（含职业年金）':''}，健康 +7`,l=>{G.CNPension.retire(l);s.health+=7;s.happy+=6;return '你慢慢放下了工作，把早晨留给散步，把下午留给喜欢的事。';},2),
-      opt('再工作几年','65 岁结束全职工作',l=>{l.flags.retireAt=65;s.know+=3;return '你决定再工作几年，也开始培养能够接手的年轻同事。';})])];
+    if(a>=60&&!l.done.retirement)return [dec(l,'retirement','今年要不要办退休？','单位来问你什么时候交接。你可以从今年起领养老金，也可以再做几年，把手上的活一起交完。',[
+      opt('逐步退休，留出生活',`每月养老金 ${money(G.CNPension.quote(l).monthly)}${G.CNPension.quote(l).annuity?'（含职业年金）':''}，健康 +7`,l=>{G.CNPension.retire(l);s.health+=7;s.happy+=6;return '你定下交接日期。手续办完，早晨可以随时出去走走，下午也有空做自己的事。';},2),
+      opt('再工作几年','65 岁结束全职工作',l=>{l.flags.retireAt=65;s.know+=3;return '你准备做到 65 岁。手上几件常遇到的事，你开始一件件带年轻同事做。';})])];
     if(a>=72){
       const relative=[l.spouse,l.partner,...l.kids,...l.fam.siblings].find(p=>p&&p.alive!==false);
       const grandchild=l.kids.find(k=>k.grandchild)?.grandchild;
@@ -237,7 +237,7 @@
         const options=[];
         if(close)options.push(opt('和'+close+'留些相处的时间','社交 +6，心情 +4',()=>{
           l.flags.laterPlan='family';s.social+=6;s.happy+=4;
-          return '你和'+close+'约好，隔一段时间就聊聊近况，见得上面就一起做顿便饭。';
+          return '你跟'+close+'定了个方便说话的时间。在一个地方的时候，就约到饭桌边聊。';
         },2));
         if(l.friends.length<30)options.push(opt('去'+place+'参加散步小组','结识一位散步伙伴，社交 +5',()=>{
           const r=base.R(l.seed^0x4e454947),sex=r.pick(['F','M']),name=r.pick(D.surnames)+r.pick(D.given[sex]);
@@ -247,12 +247,12 @@
         },2));
         options.push(opt('把自己的兴趣继续下去','知识 +6，心情 +5',()=>{
           l.flags.laterPlan='interest';s.know+=6;s.happy+=5;
-          return '你挑了一件喜欢的事，为它空出每周一个下午。想和人交流时就出门，想专心时就在家慢慢做。';
+          return '你在日历上给自己的爱好留了半天。这个下午有人来约别的事，你也能直接告诉对方哪天再约。';
         }),opt('照自己的节奏，写几页人生记录','心情 +6，留下自己的故事',()=>{
           l.flags.laterPlan='solo';l.flags.memoir=true;s.happy+=6;
-          return '你决定把清静的上午留给自己。纸上头一行，是今天早饭吃了什么。写完抬头，阳光刚好照到桌角。';
+          return '你找了本空本子。第一行先写今天吃过的早饭，第二行才写自己还记得小时候谁做过同样的东西。';
         }));
-        return [dec(l,'later','下星期空出一个下午','你把下星期的日历翻了一遍。星期三下午没事，想先约点什么？',options)];
+        return [dec(l,'later','周三下午，要不要和人约一下？','周三下午原本有事，临时取消了。你翻到那一格，想看看这半天能怎么过。',options)];
       }
       const first=l.flags.laterPlan&&!l.done.laterReturn&&l.choices.find(c=>c.id==='later');
       if(first&&a>=first.age+4){
@@ -267,11 +267,11 @@
           s.social+=3;return '你和'+close+'留了点时间，听彼此把最近的小事讲完。';
         }));
         options.push(opt('按自己的步调，给今天留个记号','心情 +4，继续自己的安排',()=>{
-          s.happy+=4;return '你记下今天最舒服的一刻，又留了半页空白。下次想写，就接着写。';
+          s.happy+=4;return '你记了今天的一件事。写完没翻页，把剩下的位置留到下次。';
         }),opt('去看看附近最近有什么活动','社交 +3，心情 +2',()=>{
           s.social+=3;s.happy+=2;return '你路过'+place+'，停下来听大家商量下一次活动的时间，把日子记在了手边。';
         }));
-        return [dec(l,'laterReturn','几年以后，再翻开这页',text,options)];
+        return [dec(l,'laterReturn','还记得那年约过的下午吗？',text,options)];
       }
     }
     if(l.choices.some(choice=>choice.age===a))return [];
@@ -331,12 +331,57 @@
   const autoChoice=(l,d)=>l.r.wpick(d.options,o=>Math.max(0,o.w)).i;
   function clampStats(l){for(const k in l.stats)l.stats[k]=clamp(l.stats[k]);l.income=Math.round(Math.max(0,l.income));l.savings=Math.round(l.savings);l.debt=Math.round(Math.max(0,l.debt));}
   const stories={
-    baby:['洗完的小衣服晾在手够不到的地方。你看着袖子一晃一晃，过了半天也没舍得走开。','大人把掉在地上的发圈捡起来。你又把它扔了一回，等着看看还会不会发生同一件事。','你睡醒后没马上哭，先摸到刚才抓着的那件小衣服，才慢慢坐直。','有人从地上捡了片形状像鱼的叶子。你一路攥着它，回去以后还放在碗沿看。','那天风小，手里的纸带只动了一点点。你把胳膊举高一些，总算看见它直起来。','出门时你坚持自己拎空袋子。回来的时候，袋子里真的多了一样用得上的东西。','到门口前，熟悉的脚步声停了一下。你没等门响，就跑去指给旁边的人看。','大人给你唱了一首总忘词的歌。唱到忘掉的地方，你们就一起哼过去。'],
-    child:['你在课间和同学玩游戏，直到上课铃响才跑回教室。','你背着书包回家，路过的小店飘出烤红薯的香味。','你在班级活动里完成了自己的任务，有人认真地夸了你。','家人带你坐了一次高铁，你看了一路的田野和房子。','中秋节，大家把月饼切成小块，坐在一起聊家常。','一个下雨的放学日，你看见家人撑着伞站在校门口。','你和朋友约好，长大以后也要经常见面。'],
-    teen:['晚自习结束，你和同学一边走一边聊未来。','你第一次觉得，有些烦恼不一定能马上告诉家人。','运动会那天，你为朋友喊到嗓子都哑了。','你在旧书里发现一张很久以前写下的纸条。','一次考试没有发挥好，老师和你一起分析了错题。','毕业合照里，大家笑得有点拘谨，又有点舍不得。','你在夜里听完一张专辑，好像有人说出了你的心事。'],
-    young:['你第一次自己交水电费，忽然有了一点长大的实感。','你和朋友在路边吃了一顿夜宵，聊到店家准备收摊。','你在手机上抢到了回家的车票。','你学会了一道家常菜，拍照发进家庭群。','有一天你准时下班，发现傍晚的天空很好看。','你给家人打电话，问起一件小时候总觉得普通的小事。','你坐上去往另一座城市的高铁，开始一次短暂旅行。','你学会把一部分收入存下来，给自己多一点选择。'],
-    adult:['春节的团圆饭上，你发现自己已经坐到了照顾别人的位置。','你在忙碌中抽出半天，去见一位很久没见的朋友。','你清理手机相册，看到几年前的自己。','晚饭后，你和家人在楼下慢慢散步。','你开始认真看体检报告，也开始少熬一点夜。','你在超市挑了半天菜，回家做了一顿还不错的晚饭。','老同学聚会时，有人笑着讲起以前的糗事。','你修好了一件用了很多年的东西，不舍得就这样丢掉。'],
-    old:['早晨，你和邻居在公园里打了个招呼。','你翻开旧相册，有些细节比想象中还清楚。','天气好时，你坐在窗边晒太阳，读完几页书。','家里人发来一张近照，你放大了看了很久。','你把拿手菜的做法告诉了晚辈，叮嘱他们火别开太大。','你和老朋友喝茶，聊起年轻时去过的地方。','你记住了今天路边开着的花，想着明天再去看看。']
+    baby:[
+      '你伸手够刚洗完的衣服，先抓到一只湿袖子。大人把衣架往上挪了一点。',
+      '发圈掉到地上，大人弯腰捡给你。你攥了一会儿，又把它抛在原来的地方。',
+      '睡醒时，你先用脚碰了碰旁边那件衣服，才扶着床边坐起来。',
+      '有人给你捡了片窄叶子。吃饭的时候你还抓着它，连勺都不肯换手拿。',
+      '手里的纸带一开始垂着。你把胳膊伸出门，纸带突然往外抖了一下。',
+      '出门非要拿那个空袋子。到家时，袋子里有一包刚买的馒头，你一路没肯放。',
+      '门外的脚步在门前停住。你还没听见开锁，就抬手指向那里。',
+      '大人唱到同一句又忘了词。你跟着拉长音，下一句还是一起哼过去。'],
+    child:[
+      '课间打球正缺个人，你站过去替了一轮。上课铃一响，球就滚进了桌底。',
+      '放学路上，烤红薯的炉子刚搬出来。你经过两次，第二次才问多少钱。',
+      '班里轮到你分练习本。发错一本，同桌帮你找到了封面上那个写得很小的名字。',
+      '家人带你坐高铁。车进隧道时，窗玻璃里突然能看见隔壁座的人。',
+      '中秋的月饼切成了好几小块。你挑完最爱吃的，给还没来的人留了一份。',
+      '放学下雨，你在门口看了几眼才认出家人。平常在用的那把伞被借走了。',
+      '朋友说搬家以后还走原来的路来看你。你们先约好下次在校门口等。'],
+    teen:[
+      '晚自习下楼，你和同学聊起各自想报的学校。说到最后一站，才发现两人想去的地方不一样。',
+      '有件事你还没想好怎么跟家里说。同学问起来，你说等放学后再聊。',
+      '运动会上你替朋友喊了半程。等对方跑回来，你一开口才发现声音已经哑了。',
+      '旧书中夹着一张买书那年的小票。你顺着背面的字找到原主人，才知道还有一本下册。',
+      '错题前半段你都写对了。老师指着算式，让你从唯一跳过去的那一步重算。',
+      '毕业合照刚开始拍，后排有人没站稳。第二张按快门时，前后两排都在笑。',
+      '有首歌你反复听到最后一句。第二天同学问，你只记得其中一段，又把它找了出来。'],
+    young:[
+      '第一次自己交水电费，你把下次缴费的日期记进了手机。',
+      '夜宵店老板已经开始摞椅子。你和朋友把最后半碟菜吃完，约了下回谁去谁家。',
+      '回家的票终于买到了。你先把到站时间发给家里，再去找行李箱。',
+      '你照着以前见过的做法做菜，出锅后拍张照片发到家庭群。有人回消息问，是不是忘了放葱？',
+      '这天你比平时走得早，正好赶上路口卖饭的人还没收摊。',
+      '你打电话问起小时候学校门口那棵树。家人说早就换了一棵，自己也差点没认出来。',
+      '短途旅行只带了一个包。到站后，你先找准回来的检票口，才出站去吃饭。',
+      '你把手头的钱分出一点存起来，顺手在备忘录上记下每月还想存多少。'],
+    adult:[
+      '除夕饭刚吃完，你开始查回去的车。借钥匙、拿药的事，现在家里都先问你。',
+      '好久没见的朋友只有半天有空。你把别的行程挪开，约在两个人都不用转车的地方。',
+      '清手机照片时，连翻几页都是好几年前住的房子。你把能认出来的那几张留了下来。',
+      '晚饭后你和家人下楼走了一圈。路过早餐店时才想起来，明天没人能起早买早饭。',
+      '体检报告出来，你先记下复查日期。这几天到了之前总拖过的点，就把灯关了。',
+      '你在超市选了好一阵。回家炒完菜，发现味道最好的还是摊主顺手送的那把葱。',
+      '聚会上有人提起一件旧事。四个人抢着讲，只有最后来的那位还记得到底发生在哪一年。',
+      '用了多年的东西坏了。你把还能用的部分装回去，发现花一点钱就能接着用。'],
+    old:[
+      '早晨到公园，平常坐的长椅已经有人。那人认出你，往旁边留了一段位置。',
+      '翻到一张老照片，你刚想问拍照的是谁，才发现手指压着背面的签名。',
+      '天气难得好，你把书挪到窗边读。太阳出来时，已经读过原先夹书签的那一页。',
+      '家里人发来合照，你放大了看，最先认出的还是那个老爱站在最边上的人。',
+      '晚辈来问那道菜怎么做。你念到第三步，特地让他记一句，火别开得太大。',
+      '你和老朋友喝茶，提起年轻时走过的一条路。摊开地图找了半天，两个人才指到旧站的位置。',
+      '楼下花刚开。你回家的时候停下来认了一遍，打算明天出来再看一眼。']
   };
   function qx(sex,a){if(a===0)return .0028;if(a<15)return .00012;return Math.min(.96,1-Math.exp(-(sex==='M'?.000024:.000016)*Math.exp(a/10)));}
   function step(l){

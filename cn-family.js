@@ -102,7 +102,7 @@
       const second=activities[(activities.indexOf(first)+offset)%activities.length];
       const name=child.name;
       if(!project){
-        return [dec(l,id,`${name}的周末想法`,`${age} 岁的${name}拉着你念叨了两个主意：一个是${first.first}，另一个是${second.first}。这周末你们想怎么过？`,[
+        return [dec(l,id,`${name}约你过周末`,`${age} 岁的${name}问你周末有没有空。孩子想${first.first}，也想${second.first}，问这回先做哪个。`,[
           ...[first,second].map(activity=>opt('一起'+activity.first,'给这个主意留一个下午',()=>{
             child.interest=activity.interest;l.stats.happy+=2;
             return `${name}${activity.early}。`;
@@ -110,7 +110,7 @@
           opt('先空出这一天，让孩子自由安排','孩子可以暂时没有固定爱好',()=>{delete child.interest;return `你没有催${name}做决定。那天你们临时绕了条没走过的路，回家路上还在交换各自听见的声音。`;})
         ])];
       }
-      return [dec(l,id,`${name}想自己拿一次主意`,`${age} 岁的${name}${first.project}。聊着聊着，孩子又说最近也对${second.interest}有些好奇。你愿意怎样支持？`,[
+      return [dec(l,id,`${name}带了一个主意回家`,`${age} 岁的${name}${first.project}。孩子还提到最近也想学${second.interest}，问这周能不能先空一个下午试试。`,[
         opt(first.help,'让孩子决定怎么往下做',()=>{child.interest=first.interest;l.stats.social+=2;return `${name}${first.later}。`;}),
         opt('留时间给孩子换个方向','试试'+second.interest,()=>{child.interest=second.interest;return `你听${name}把换方向的理由说完。说到新打算，${name}${second.project}。`;}),
         opt('支持孩子歇一阵','由孩子决定什么时候重新开始',()=>{delete child.interest;return `${name}松了口气，把这学期的安排划掉了一项。空出来的时间，有时用来见朋友，有时什么也不安排。`;})
@@ -194,10 +194,10 @@
     const s=normalize(l),a=s.adoption;
     const childcare=G.CNRaising?.careDecision(l,{dec,opt});if(childcare)return childcare;
     const allowanceAsk=G.CNRaising?.allowanceRequest(l,{dec,opt});if(allowanceAsk)return allowanceAsk;
-    if(a&&l.age>=a.resultAge)return [dec(l,'adoption_'+a.age,'领养申请有了消息','审核与家庭探访已经结束，你打开了收到的通知。',[
+    if(a&&l.age>=a.resultAge)return [dec(l,'adoption_'+a.age,'领养申请有了消息','上次家访以后又等了一阵。负责申请的人发来通知，请你按申请编号查结果。',[
       opt('查看结果','',l=>{s.adoption=null;if(!l.r.chance(l.stats.health>=50?.8:.45))return '这次申请暂时没有通过。你收好材料，准备把照料安排和生活条件再梳理一遍。';const age=a.childAge+1;l.kids.push({id:'adopted-'+a.age,name:a.name,sex:a.sex,birthAge:l.age-age,alive:true,adopted:true,joinedAge:l.age});l.stats.happy+=5;return `你迎来了 ${age} 岁的${a.name}。这是你们第一次一起回家，今后的日子要慢慢相互熟悉。`;})])];
     const c=s.care;
-    if(c&&(c.dueAge==null||!l.choices.some(row=>row.age===l.age)))return [dec(l,'grandcare_'+c.childId+'_'+l.age,`${c.name}想请你帮忙带孩子`,`${c.name}来问，能不能搬到${c.city}家里，帮忙照顾${c.grandchild}。这需要认真商量你的身体、时间和两个人的生活。`,[
+    if(c&&(c.dueAge==null||!l.choices.some(row=>row.age===l.age)))return [dec(l,'grandcare_'+c.childId+'_'+l.age,`${c.name}想请你帮忙带孩子`,`${c.name}打来电话：“我得回去上班了。${c.grandchild}白天没人看。你愿不愿来${c.city}住？先商量住多久，别把你的事也耽误了。”`,[
       opt(l.spouse?'和伴侣商量好，一起搬过去':'答应，搬过去帮忙照顾','搬到儿女家同住',l=>{const together=!!l.spouse;G.CNCareer.relocate(l,c.pref,c.city);l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');G.CNAssets.sync(l);l.flags.livesWithParents=false;l.flags.livingWithChild={id:c.childId,name:c.name,pref:c.pref,city:c.city};if(l.spouse){l.spouse.pref=c.pref;l.spouse.city=c.city;}s.care=null;return `你${together?'和伴侣一起':''}搬到了${c.city}的${c.name}家，开始帮忙照顾${c.grandchild}。原来的住处先保留下来，新的日常慢慢展开。`;}),
       opt('暂时不搬，按自己的节奏探望','保留目前的住处',l=>{s.care=null;return '你说明了自己的身体和生活安排，决定暂时不搬家。你们约好，有空时再去探望。';},2)])];
     const p=s.pendingGifts[0];
@@ -227,7 +227,7 @@
       },2));
       return [dec(l,'gift_'+p.id,p.kind+' · 自己选的路',p.text,options)];
     }
-    if(p){const options=amounts(l).filter(n=>n<=l.savings).map((n,i)=>opt(`包 ${money(n)} 红包`,'量力而行，送上祝福',l=>{s.pendingGifts.shift();const ok=gift(l,{id:p.id,name:p.name},n,p.kind);return ok?`你给${p.name}包了 ${money(n)} 红包，认真送上这份祝福。`:'你重新看了看预算，决定先送上祝福。';},i===0?3:1));options.push(opt('先送上祝福，暂时不包红包','保留日常生活的预算',l=>{s.pendingGifts.shift();return `你向${p.name}送上祝福，说明这次先不包红包。心意也留在了认真说出口的话里。`;}));return [dec(l,'gift_'+p.id,p.kind+' · 包一份心意',p.text,options)];}
+    if(p){const options=amounts(l).filter(n=>n<=l.savings).map((n,i)=>opt(`包 ${money(n)} 红包`,'量力而行，送上祝福',l=>{s.pendingGifts.shift();const ok=gift(l,{id:p.id,name:p.name},n,p.kind);return ok?`你给${p.name}包了 ${money(n)} 红包，认真送上这份祝福。`:'你重新看了看预算，决定先送上祝福。';},i===0?3:1));options.push(opt('先送上祝福，暂时不包红包','保留日常生活的预算',l=>{s.pendingGifts.shift();return `你向${p.name}送上祝福，说明这次先不包红包。心意也留在了认真说出口的话里。`;}));return [dec(l,'gift_'+p.id,p.kind+' · 婚礼前要不要包红包',p.text,options)];}
     return childDecisions(l,{dec,opt});
   }
   const weddingDraw=(l,n)=>draw(l,0x287cb31+(l.partner.sinceAge||0)*59+n);
@@ -428,8 +428,8 @@
     }));
     options.push(opt('分开，各自生活','结束这段交往',l=>breakUp(l,p.name,'你们承认彼此对婚后的生活有不同的期待。')));
     const place=G.CNSociety.hometownLabel(home);
-    const memory=terms.example?`女方家说起${terms.example.county}亲戚早年办的喜事。${terms.example.detail}`:'你也讲了自己家的想法。聊过礼金、住处和存款，两家提出了下面这份方案。';
-    const text=customary?`${p.name}的家乡在${place}。${memory}`:`${p.name}的老家在${place}。谈到婚事，你们都想把钱留给眼下的生活。`;
+    const memory=terms.example?`女方家说起${terms.example.county}亲戚早年办的喜事。${terms.example.detail}`:'两家吃过一顿饭，回去又各自算了一遍。今天把礼金、房子和车的条件放到了同一张纸上。';
+    const text=customary?`${p.name}的家乡在${place}。${memory}`:`${p.name}在${place}长大。聊到结婚，对方提议把钱先留给日常开支，婚礼也可以办得简单些。`;
     const d=dec(l,id,review!=null?'两年后，再谈结婚':'谈婚论嫁',text,options);
     d.terms=customary?[
       terms.bridePrice?`男方准备彩礼 ${weddingMoney(terms.bridePrice)}。`:'两边都同意不收彩礼。',

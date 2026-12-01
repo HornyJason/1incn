@@ -14,7 +14,7 @@
       function begin(route) {
         l.workshop = {route, master, city:l.city, pref:l.pref};
       }
-      return [dec(l, 'workshopDoor', '车铃只响半声', `放学时，你推着掉链子的自行车进了镇上车站旁的修车铺。${master}把车倒过来，问你：“赶时间吗？不赶的话，自己试试？”`, [
+      return [dec(l, 'workshopDoor', '把车翻过来试试', `放学骑过村口时，脚蹬突然踩空。你推着车走到镇车站旁的铺子，链条已经卡进了车架。${master}把车倒过来，问你：“赶着回家吗？不赶我教你把它装回去。”`, [
         opt('卷起袖口，跟着调一次链条', '知识 +3，往后能独立接修车的小活', () => {
           begin('repair'); s.know += 3;
           return '你第一次装反了链扣。师傅指了指，再让你自己来。之后的几个周六，你学会了补胎、校正车轮，也知道了哪些活不能逞强。';
@@ -23,7 +23,7 @@
           begin('draw'); s.know += 3;
           return '你用六格连环画讲清链条怎么装。师傅把画贴在收银台旁，后来还有邻居照着图修好了孩子的车。';
         }),
-        opt('扶好车，聊聊这家铺子的来历', '社交 +4，留下街坊口述的缘分', () => {
+        opt('扶好车，聊聊这家铺子的来历', '社交 +4，跟师傅和常来的街坊熟起来', () => {
           begin('listen'); s.social += 4;
           return '原来第一张工作台是用旧课桌拼的。再路过时，师傅会叫住你，指给你看哪辆车跟着主人搬过三次家。';
         }),
@@ -35,8 +35,8 @@
     if (!w) return null;
     if (l.age >= 19 && l.age <= 23 && !l.done.workshopReturn) {
       const here = l.city === w.city && l.pref === w.pref;
-      const text = here ? `${w.master}从柜台下拿出你当年的小本子。五年过去，墙上那只旧车铃还在。` :
-        `${w.master}从${w.city}寄来你当年的小本子。包裹里还有张纸条：“走得再远，老本事也能带着。”`;
+      const text = here ? `${w.master}擦了擦手，从柜台底下抽出本旧册子。“上回收拾柜子找到的，你看看是不是你的？”` :
+        `${w.master}从${w.city}寄来你当年的小本子。包裹里还有张纸条：“这本你以前落下了。有空来店里坐坐。”`;
       function qualify() { w.practised = true; }
       let project;
       if (w.route === 'repair') {
@@ -56,13 +56,13 @@
           return '你先把录音放给街坊听。师傅听完，问能不能也留一份给家里的孩子。';
         });
       }
-      return [dec(l, 'workshopReturn', '那本沾着油印的小本子', text, [project,
+      return [dec(l, 'workshopReturn', '修车师傅找到了你的旧册子', text, [project,
         opt('把本子收好，先走眼下的路', '心情 +3，保留这段记忆', () => {
           s.happy += 3; return '你在扉页写下今天的日期。这段日子可以只属于你。';
         })])];
     }
     if (w.practised && l.age >= 48 && l.age <= 52 && !l.done.workshopPass) {
-      return [dec(l, 'workshopPass', '这回，轮到你坐在工作台另一头', `社区征集愿意教一堂课的街坊。翻到当年在${w.city}写的那本小册子，你已经知道自己能讲什么。`, [
+      return [dec(l, 'workshopPass', '周六有人想学点手艺', `社区周六有个给孩子们做东西的活动，缺人带一节课。管理员听说你还留着在${w.city}记的那本册子，问愿不愿意拿来给大家看。`, [
         opt('带一个好奇的年轻人做完第一件作品', '社交 +6，知识 +3', () => {
           s.social += 6; s.know += 3; return '对方第一次也弄错了。你把东西摆回原处，说了当年听过的那句话：“不赶的话，自己试试？”';
         }),

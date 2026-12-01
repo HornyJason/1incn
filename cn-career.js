@@ -216,12 +216,12 @@
   function decisions(l,{dec,opt,log}){
     const e=normalize(l),p=e.pending;
     const settle=amount=>{l.savings+=amount;if(l.finances?.year===l.year){l.finances.severance=(l.finances.severance||0)+amount;l.finances.balance+=amount;}if(e.history.at(-1))e.history.at(-1).received=amount;e.pending=null;};
-    if(p)return [dec(l,'severance_'+p.age,'裁员通知',`公司决定裁撤你所在的岗位，劳动关系将解除。${p.high?`经济补偿按当地职工月均工资三倍封顶，计付年限最多十二年：${money(p.basis)} × ${p.paidYears}；`:`经济补偿：${money(p.monthly)} × 工龄 ${p.years} 年；`}另有一个月协商补助 ${money(p.extra??p.monthly)}，合计 ${money(p.due)}。${p.withheld?'公司却试图拖欠这笔款项。':'请核对通知与结算金额。'}`,p.withheld?[
+    if(p)return [dec(l,'severance_'+p.age,'裁员通知',`公司将撤销你所在的岗位，交接时间由部门另行通知。${p.high?`经济补偿按当地职工月均工资三倍封顶，计付年限最多十二年：${money(p.basis)} × ${p.paidYears}；`:`经济补偿：${money(p.monthly)} × 工龄 ${p.years} 年；`}另有一个月协商补助 ${money(p.extra??p.monthly)}，合计 ${money(p.due)}。${p.withheld?'公司要求先确认解除事项，暂未提供付款日期。':'请核对通知与结算金额。'}`,p.withheld?[
       opt('整理证据，争取应得补偿','',l=>{const ok=l.r.chance(cap(.5+l.stats.know*.004,.5,.9)),n=ok?p.due:Math.round(p.due*.3);settle(n);return ok?`你保留材料并认真争取，最终拿到了 ${money(n)}。`:`这次争取并不顺利，只拿回 ${money(n)}。你保存好材料，准备重新找工作。`;},3),
       opt('协商一部分补偿，尽快离开','可拿到 50%',l=>{const n=Math.round(p.due*.5);settle(n);return `协商后，${money(n)} 到账。你收拾好工位，和熟悉的同事道了别。`;}),
       opt('先离开','暂时没有补偿到账',l=>{settle(0);return '你先离开了这个环境。这笔款没有到账，之后的生活需要重新安排。';})
     ]:[opt('确认通知，领取补偿','',l=>{settle(p.due);return `补偿 ${money(p.due)} 已到账。你留下一笔缓冲资金，准备明年重新找工作。`;})])];
-    if(e.gov){if(l.age<e.gov.resultAge)return null;return [dec(l,'civilResult_'+e.gov.startAge,'考试结果公布了','笔试与面试都已结束，你打开了最终结果。',[
+    if(e.gov){if(l.age<e.gov.resultAge)return null;return [dec(l,'civilResult_'+e.gov.startAge,'考试结果公布了','面试后等了几周，报名系统发来提醒，录用名单已经可以查了。',[
       opt('查看结果','',l=>{const pass=l.r.chance(cap(.06+l.stats.know*.0035+l.stats.social*.001,.06,.38));e.gov=null;if(pass){hire(l,{title:'基层公共服务岗位',kind:'college',sector:'civil',income:G.CNEconomy.startingPay(l,'college',1.22)});return `你通过了笔试、面试和后续考察，收到录用通知，年收入约 ${money(l.income)}。`;}startSearch(l);return '这次没有进入录用名单。你收好复习资料，重新开始留意招聘信息。';})])];}
     if(e.parentCheck){
       const call=e.parentCheck;
@@ -232,8 +232,8 @@
           opt('先休整一下，想清楚再说','保留现有求职安排',()=>{delete e.parentCheck;l.stats.happy+=3;return '你说明最近需要一点时间。电话那头说，有了想法随时打来。';})];
         if(educated(l))opts.push(opt('留一年全职准备考公','备考花费 3,000 元',()=>{delete e.parentCheck;return prepareExam(l);}));
         const d=dec(l,'jobParent_'+call.age+'_'+call.id,'工作变动以后，家里打来了电话',
-          call.reason==='layoff'?'听说单位裁员了。最近手头还够吗？要不要考虑考公？':'听说你离开了原来的工作。接下来怎么打算，要不要看看考公的岗位？',opts);
-        d.presentation={kind:'call',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[d.text,'继续工作也行，先听听你自己怎么想。']};
+          call.reason==='layoff'?'我听说你们公司在裁人，你那边还好吧？手头要是撑得住，要不要看看今年招考的岗位？':'你不是说辞职了吗？这回想接着找，还是留几个月试试考公？',opts);
+        d.presentation={kind:'call',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[d.text,'你先跟我说说你的打算。']};
         return [d];
       }
     }
@@ -253,7 +253,7 @@
     const s=e.search;if(!s||l.job&&!s.onJob||l.retired||l.age<(s.availableAge??s.since)||e.gov)return null;
     const prompt=s.graduationPrompt;
     if(prompt!=null&&!l.done['graduationParent_'+prompt]&&G.CNSociety.parentsAlive(l)){
-      const d=dec(l,'graduationParent_'+prompt,'爸妈问起毕业后的打算','毕业了，你想先找工作，还是留一年准备考公？',[
+      const d=dec(l,'graduationParent_'+prompt,'爸妈问起毕业后的打算','你那边快毕业了吧？我看招考岗位出了。你打算留在那儿找，还是想空一年准备考试？',[
         opt('先投当地企业的岗位','查看学校所在地的岗位',()=> '你说想先看看这里的招聘，家里把选择交给你。',3),
         opt('留一年全职准备考公','备考花费 3,000 元',()=>prepareExam(l))]);
       d.presentation={kind:'line',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[d.text]};
@@ -265,7 +265,7 @@
     if(l.age<=35&&educated(l))options.push(opt('全职准备考公','花费 3,000 元；停止工作，明年公布结果',l=>prepareExam(l)));
     if(!l.done['jobMove_'+l.age])options.push(opt('换去大城市，重新找工作','搬迁安置费 3,000 元；到当地后继续应聘',l=>{l.done['jobMove_'+l.age]=true;const choices=[['北京市','北京'],['上海市','上海'],['广东省','深圳']].filter(p=>p[1]!==l.city),p=l.r.pick(choices);l.savings-=3000;relocate(l,...p);return `你拖着行李来到${p[1]}，先找到住处。工作还没有着落，需要在这里重新应聘。`;}));
     options.push(opt('先休整，明年再找',l.job?'保留目前的工作':'保留简历，暂不入职',l=>{s.availableAge=l.age+1;return '你先停下这一轮投递，给自己一点休整时间。明年再继续找合适的岗位。';},2));
-    return [dec(l,id,'看看正在招聘的岗位','你从'+workCity+'的岗位开始找。几家单位已经确认了录用意向，选好后就可以办理入职。',options)];
+    return [dec(l,id,'看看正在招聘的岗位','你手上有几份'+workCity+'的录用意向。单位和工资都列在下面，答应了就可以约入职时间。',options)];
   }
   function requestSearch(l){
     const e=normalize(l);if(!l.alive||l.age<18||l.retired||e.gov||l.edu.admission&&l.edu.admission.phase!=='done'||['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||99))return {ok:false,message:'现在暂不适合开始求职。'};

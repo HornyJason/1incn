@@ -1,13 +1,13 @@
 /* 低频虚构社会背景，每年最多一项；不预测真实未来事件。 */
 (function(G){
   const international=[
-    {id:'ships',name:'海运改线，交期要重报',hear:'一条远洋航线临时改道。新一批进口用品得多等半个月。',factor:.95,prices:.09,work:'单位要重新报一批货的交期。'},
-    {id:'energy',name:'海外能源涨价',hear:'加油站改了牌价，跑同一趟路也要多花一点。',prices:.07,car:.14},
-    {id:'orders',name:'海外客户重新下单',hear:'海外订单回来了。零件厂和物流站都开始加班。',factor:1.06,work:'单位问谁能接这批新的订单。'},
-    {id:'student',name:'海外院校开放暑访',hear:'一批高校开放了暑期线上交流。你在群里看到一份可以旁听的课程单。',study:true},
-    {id:'crops',name:'进口粮油涨价',hear:'附近店里换了批油。老板把大瓶先收进去，说下一批还没到。',prices:.06},
-    {id:'markets',name:'海外市场急跌',hear:'开盘没多久，手机上接连弹出市场提醒。',market:true},
-    {id:'expo',name:'国际展会恢复办了',hear:'停办过的国际展会重新开门，附近展馆提前招人布置。',work:'有单位问你能不能帮着接待或布展。',factor:1.04}
+    {id:'ships',name:'海运改线，交期要重报',hear:'进货的店把到货时间往后改了两周，说货船换了航线，原来那一班赶不上。',factor:.95,prices:.09,work:'单位要重新报一批货的交期。'},
+    {id:'energy',name:'海外能源涨价',hear:'加油站的牌子换了价。昨天跑配送的人今天再加一箱，花得比昨天多。',prices:.07,car:.14},
+    {id:'orders',name:'海外客户重新下单',hear:'几家零件厂重新接到海外的单，门口的招聘纸下面又加了一行，招夜班。',factor:1.06,work:'单位问谁能接这批新的订单。'},
+    {id:'student',name:'海外院校开放暑访',hear:'群里有人转来一份海外大学的暑课名单。有几门可以线上旁听，报名下周截止。',study:true},
+    {id:'crops',name:'进口粮油涨价',hear:'小店把食用油的价格重新贴了一遍。老板说新到的每瓶都贵了些。',prices:.06},
+    {id:'markets',name:'海外市场急跌',hear:'市场开盘没一会儿，财经应用连着弹出跌幅提醒。下午的行情也没回到早上的位置。',market:true},
+    {id:'expo',name:'国际展会恢复办了',hear:'停了几年的国际展会重新定了日子。展馆附近贴出临时招工单，开门前要先把展位装好。',work:'有单位问你能不能帮着接待或布展。',factor:1.04}
   ];
   const windows=[[16,27,.62],[28,43,.65],[44,61,.6],[63,81,.5]];
   function internationalYear(l,log){
@@ -37,7 +37,7 @@
     if(l.done[id])return null;
     const e=international.find(row=>row.id===pending.id);
     if(!e)return null;
-    return [dec(l,id,e.name,e.study?'课程排在周末，要挪出两个下午。':'带班的人发来一份临时排班，接下来几个周末得多跑一趟。',[
+    return [dec(l,id,e.name,e.study?'报名页列了两节能旁听的课，都排在周末下午。报了名，就得把这两段时间空出来。':'带班的人问谁能多上几天。临时班都排在周末，工钱另付。',[
       opt(e.study?'报名去听课':'接下这次临时活',e.study?'知识 +7':'额外到账 3,600 元，健康 −2',()=>{
         if(e.study){l.stats.know+=7;return '你听完了两节课，还用邮件问清老师没讲完的那一题。';}
         l.savings+=3600;l.stats.health-=2;
@@ -54,11 +54,11 @@
     if(internationalYear(l,log))return null;
     if(l.age<6||!l.r.chance(.02))return null;
     const kind=l.r.int(0,4);let text;
-    if(kind===0){text='本地推出了产业扶持和就业培训计划。招聘栏里多了几种岗位，你也留意起新的机会。';if(l.job&&!G.CNCareer.civil(l))l.flags.workShock={age:l.age,factor:1.04};}
-    if(kind===1){text='一轮传染病流行打乱了日常。你减少外出，留意身体变化，也把工作和休息重新排了排。';l.stats.health-=l.r.int(1,3);l.stats.happy-=2;if(l.job&&!G.CNCareer.civil(l))l.flags.workShock={age:l.age,factor:.94};}
-    if(kind===2){text='附近公交改了线路。有人多走一站，有人终于能在家门口上车。';l.stats.happy-=1;}
-    if(kind===3){text='股市经历了一轮明显回调。有人谈起账户的涨跌，也有人照常去上班、买菜，把日子过下去。';l.flags.marketShockAge=l.age;l.stats.happy-=1;}
-    if(kind===4){text='行业监管与用工规则发生调整，单位安排了新的培训。你花了些时间熟悉流程，也重新想了想自己的职业打算。';if(l.job){l.stats.know+=1;l.stats.happy-=1;}}
+    if(kind===0){text='街道的招聘栏添了几张新招工单，底下贴着免费的技能培训时间。有几个人站在牌子前抄电话。';if(l.job&&!G.CNCareer.civil(l))l.flags.workShock={age:l.age,factor:1.04};}
+    if(kind===1){text='一轮传染病流行起来。常去的地方改了开放时间，原来排在这周的几件事不得不往后挪。';l.stats.health-=l.r.int(1,3);l.stats.happy-=2;if(l.job&&!G.CNCareer.civil(l))l.flags.workShock={age:l.age,factor:.94};}
+    if(kind===2){text='公交站牌上贴了新的线路图。平常等的那一路车不再走这边，附近的人正在问该换到哪一站。';l.stats.happy-=1;}
+    if(kind===3){text='股市连着跌了几天，平常很少说起炒股的人，也在问买的基金要不要先放着。';l.flags.marketShockAge=l.age;l.stats.happy-=1;}
+    if(kind===4){text='用工规则最近改了一次。有单位开始贴新的排班表，上面连交接该由谁签字也重新标了一遍。';if(l.job){l.stats.know+=1;l.stats.happy-=1;}}
     log(l,'society',text,kind===0?'good':kind===4?'neutral':'bad');return kind;
   }
   G.CNWorld={year,choices,costs};

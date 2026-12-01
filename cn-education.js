@@ -113,16 +113,16 @@
     const minimum=junior?13:16;
     if(l.done[id]||l.age<minimum+(G.CNQueer.draw(l.seed,junior?0x54555401:0x54555402)<.45?1:0))return null;
     const cost=junior?900:2400,options=[
-      opt('参加校内答疑和补习','免费，知识 +3',()=>{l.stats.know+=8;return '你每周留下来理清一道做错的题。下次再碰到相似的题，你知道第一步该怎么写了。';},2),
-      opt('和同学组学习小组','知识 +2，社交提升',()=>{l.stats.know+=5;l.stats.social+=4;return '你们轮流讲一道自己最有把握的题。讲到别人听懂时，你也才发现自己哪里还有疑问。';},2),
-      opt('这段时间留给休息和兴趣','心情 +4',()=>{l.stats.happy+=4;return '你给每周留了一段完全空着的时间。休息好了，回课堂也更容易集中。';})
+      opt('参加校内答疑和补习','免费，知识 +3',()=>{l.stats.know+=8;return '每周有一节免费答疑。你带去一道错题，拿着批过的草稿回家。下次做到同类的题，第一步不用再蒙。';},2),
+      opt('和同学组学习小组','知识 +2，社交提升',()=>{l.stats.know+=5;l.stats.social+=4;return '小组里每个人讲一道题。轮到你，有同学追问中间怎么跳过去的，你回去把那一步重新算了一遍。';},2),
+      opt('这段时间留给休息和兴趣','心情 +4',()=>{l.stats.happy+=4;return '你没在周末再排课。睡够了，再回学校听课时也没那么困。';})
     ];
     if(G.CNSociety.parentsAlive(l)&&l.fam.estate.cash>=cost)options.unshift(opt('参加周末补习小班','家庭支出 '+cost.toLocaleString('zh-CN')+' 元，知识 +'+(junior?12:17)+'，心情 −3',()=>{
       l.fam.estate.cash-=cost;l.stats.know+=junior?12:17;l.stats.happy-=3;
-      return '家里从存款里出钱报了小班。额外练习让你更熟悉题型，周末能自己安排的时间也少了。';
+      return '家里用存款报了班。你每周多做一套题，但原本空着的半天也要去上课。';
     }));
-    return dec(l,id,junior?'初中，要不要多补一点？':'高中，要不要加一门补习？',
-      '班里的进度快了起来。你可以参加校内答疑、互助小组，也可以和家里商量要不要报名。',options);
+    return dec(l,id,junior?'初中的题开始跟不上了':'除了上课，还想怎么准备？',
+      '最近几次作业，有几道题总做不对。老师课后留时间答疑，同学也在组小组。要是周末报班，得先看家里能不能出这笔钱。',options);
   }
   function validCampus(c){
     return !!c&&['commute','dorm'].includes(c.lodging)&&
@@ -174,13 +174,13 @@
   }
   function arrival(l){
     if(l.edu.campus?.lodging==='commute'){
-      if(l.stats.social<35||l.queer?.out.family==='strained'||!G.CNSociety.parentsAlive(l))return '开学那天，你独自试了一遍从家到学校的路线，办完手续又沿着原路回了家。';
+      if(l.stats.social<35||l.queer?.out.family==='strained'||!G.CNSociety.parentsAlive(l))return '报到当天，你先试了从家到校门要多久。手续办完，回程又走了一遍，记下了两头的车站。';
       const who=l.fam.father.alive?(l.fam.mother.alive?'父母':'父亲'):'母亲';
-      return '开学那天，'+who+'陪你走了一遍通学的路。晚上你照常回家，饭桌上多了几件新鲜事。';
+      return '开学那天，'+who+'陪你试了上学的路。到家吃晚饭时，还问校门口下车后要走多久。';
     }
-    if(l.stats.social<35||l.queer?.out.family==='strained')return '开学那天，你独自背着行李走进校门，把报到手续一项项办完。';
+    if(l.stats.social<35||l.queer?.out.family==='strained')return '你自己提着行李去报到。领完钥匙，先上楼把床铺出来。';
     const parents=[l.fam.father,l.fam.mother].filter(p=>p.alive);
-    return parents.length===2?'开学那天，父母陪你走到宿舍楼下。临走时，他们红了眼眶，反复叮嘱你照顾好自己。':parents.length===1?`开学那天，${l.fam.father.alive?'父亲':'母亲'}帮你提着行李，走到校门口时又忍不住回头，眼里含着泪。`:'开学那天，你自己提着行李走进校门，先找到宿舍，再去食堂吃了第一顿饭。';
+    return parents.length===2?'爸妈送你到宿舍楼下。临走前还回头问，屋里缺的那几样，是今天买还是以后再寄过来。':parents.length===1?`开学那天，${l.fam.father.alive?'父亲':'母亲'}陪你到宿舍放下行李。离开后又打电话，问刚才说好买的插线板有没有记上。`:'你拿着报到单找宿舍。铺完床去食堂，午饭窗口已经只剩两家还开着。';
   }
   function sitSchoolExam(l,log){
     if(l.age!==18||l.edu.stage!=='hs'||l.edu.admission||l.done.further)return;
@@ -193,23 +193,23 @@
     a.phase='done';
     l.eduDone=a.route==='voc'||l.edu.stage==='voc'?'中职':a.route==='training'?(l.eduDone||'初中'):'高中';
     l.edu.stage='work';l.edu.label='寻找新的工作';l.flags.gradAge=l.age;
-    return '你把志愿表收好，决定先去工作。你整理了自己的经历，开始留意正在招聘的岗位。';
+    return '这一轮先不读了。你把能写进简历的经历列出来，开始找工作。';
   }
   function decisions(l,{dec,opt}){
     const a=ensure(l);if(!a||a.phase==='done')return null;
     if(a.phase==='exam'&&['voc','training'].includes(a.route)){
       const vocational=a.route==='voc';
-      return [dec(l,'further',vocational?'中职毕业，手艺往哪里用？':'学了几年手艺，下一步怎么走？',
-        vocational?'实训课的工件已经交了，招聘会上也有人来招学徒。你可以带着作品去应聘，也可以选一条继续读高职的路。'
-          :'手头已经有了几样能拿得出手的活儿。成年后可以正式应聘，也可以留出一年准备升学考试。',[
+      return [dec(l,'further',vocational?'中职毕业，要考高职吗？':'现在找工作，还是再准备一次考试？',
+        vocational?'实训作业已经交完。招聘会上有人来招学徒，今年的高职考试也还来得及报名。'
+          :'前几年做过的活已经有几件能给人看。现在满 18 岁了，可以投简历，也可以用一年准备明年的升学考试。',[
           opt(vocational?'参加技能升学考核':'留一年准备升学考试',vocational?'考核成绩用于本局高职志愿':'明年参加考试，期间继续学习',l=>{
             if(!vocational){
               a.phase='repeat';a.retryAge=l.age+1;
-              return '你给接下来的一年排了复习计划，借来教材，准备明年参加升学考试。';
+              return '你借了考试用的教材，把要复习的科目列在同一张纸上，打算明年报名。';
             }
             Object.assign(a,examScore(l,false,true));
             a.compact=true;a.phase=a.score>=200?'major':'score';
-            return '你完成了实操考核和笔试，这一次拿到 '+a.score+' 分。接下来可以对照高职志愿的要求。';
+            return '笔试和实操都考完了，总分 '+a.score+'。现在能按这个分数看高职志愿了。';
           },2),
           opt(vocational?'带作品去找工作':'凭手艺正式找工作','立即进入求职，保留实际完成的学历',l=>{
             a.phase='done';l.eduDone=vocational?'中职':(l.eduDone||'初中');l.edu.stage='work';l.edu.label='寻找新的工作';
@@ -218,25 +218,25 @@
           },2)
         ])];
     }
-    if(a.phase==='exam')return [dec(l,'further','六月，走进高考考场','你把准考证和文具放进透明袋。铃声响起，三年的准备落在面前的试卷上。',[
+    if(a.phase==='exam')return [dec(l,'further','六月，走进高考考场','准考证还在透明袋里。你到考点等开门，老师问起，才想起来再检查一遍自己的考场号。',[
       opt('参加高考','考完后查询成绩',l=>{Object.assign(a,examScore(l));a.phase='score';l.income=0;return `成绩公布了，你考了 ${a.score} 分，${a.performance}。${a.score>=200?'接下来要认真看招生计划，选择院校和专业。':'你没有达到专科投档线，可以选择复读或先学一门技能。'}`;},4),
       opt('先学技能，准备就业','结束这一阶段的在校生活',l=>{a.phase='done';l.eduDone=l.edu.stage==='voc'?'中职':'高中';l.edu.stage='work';l.flags.gradAge=18;l.flags.jobType='skilled';return '你决定把一门手艺学扎实，再去寻找工作。';})])];
-    if(a.phase==='score'&&a.score<200)return [dec(l,'examRetry','成绩之后，下一步怎么走？','这次的分数没有达到投档线。你可以再准备一年，也可以换一条路。',[
-      opt('复读一年','明年重新参加高考',l=>{a.phase='repeat';a.retryAge=l.age+1;l.edu.stage='hs';return '你收起成绩单，重新买了一套复习资料。明年，再试一次。';}),
+    if(a.phase==='score'&&a.score<200)return [dec(l,'examRetry','分数没到专科线','今年的分数没到专科投档线。接下来可以花一年复读，也可以先学项技能，开始找工作。',[
+      opt('复读一年','明年重新参加高考',l=>{a.phase='repeat';a.retryAge=l.age+1;l.edu.stage='hs';return '你找了复读要用的资料，办完报名手续。明年这个时候再查一次分。';}),
       opt('学习技能，开始找工作','进入招聘市场',l=>{a.phase='done';l.eduDone=a.route==='voc'?'中职':a.route==='training'?(l.eduDone||'初中'):'高中';l.edu.stage='work';l.flags.gradAge=l.age;return '你开始学习技能，也留意起招聘信息。';},3)])];
-    if(a.phase==='repeat'){if(l.age<a.retryAge)return null;return [dec(l,'examAgain_'+l.age,a.route==='training'?'走进准备了一年的考场':a.route==='voc'?'再次参加技能升学考核':'又一次走进考场','你做完最后一张模拟卷，把考试用品逐一装进了包。',[
+    if(a.phase==='repeat'){if(l.age<a.retryAge)return null;return [dec(l,'examAgain_'+l.age,a.route==='training'?'走进准备了一年的考场':a.route==='voc'?'再次参加技能升学考核':'又一次走进考场','最后一套卷子已经做完。临出门前，你把证件和笔都检查了一遍。',[
       opt('认真答完每一道题','查询这一次的成绩',l=>{Object.assign(a,examScore(l,true,a.route==='voc'));a.phase=a.compact?'major':'score';return `这一次，你考了 ${a.score} 分，${a.performance}。招生计划已经公布，可以开始填志愿了。`;})])];}
-    if(a.phase==='score')return [dec(l,'collegeChoices','填报院校志愿',`${a.route==='voc'?'技能升学考核':'升学考试'} ${a.score} 分。你翻看招生计划，把分数、城市和学费放在一起比较。`,tiers.filter(t=>(a.route!=='voc'||t[0]==='专科')&&a.score>=t[1]-35).map(([tier,line])=>opt(`${tier}院校`,a.score>=line?'分数较有把握':'冲一冲，有落档的可能',l=>{a.wish=tier;a.line=line;a.chooseCampus=true;a.phase='major';return `你在志愿表上填下了${tier}层次的院校，接下来选择想学的专业。`;},a.score>=line?3:1)).concat(opt('不填志愿，先去打工','结束在校学习，开始找工作',()=>goToWork(l,a))))];
+    if(a.phase==='score')return [dec(l,'collegeChoices','填报院校志愿',`${a.route==='voc'?'技能升学考核':'升学考试'} ${a.score} 分。你把想去的地方圈出来，核对往年的分数和今年的学费。`,tiers.filter(t=>(a.route!=='voc'||t[0]==='专科')&&a.score>=t[1]-35).map(([tier,line])=>opt(`${tier}院校`,a.score>=line?'分数较有把握':'冲一冲，有落档的可能',l=>{a.wish=tier;a.line=line;a.chooseCampus=true;a.phase='major';return `你在志愿表上填下了${tier}层次的院校，接下来选择想学的专业。`;},a.score>=line?3:1)).concat(opt('不填志愿，先去打工','结束在校学习，开始找工作',()=>goToWork(l,a))))];
     if(a.phase==='major'){
       const lean=interests(l);
-      const interestText=lean?`想起「${lean.reason}」这段经历，你发现自己更想了解${lean.major.name}。志愿仍由你自己决定。`:'你看过专业的课程和实习方向，准备选一项自己想继续了解的领域。';
+      const interestText=lean?`想起「${lean.reason}」时，你发现自己还想接着学下去，可以看看${lean.major.name}的课程。`:'你对照了课程和常见的实习，看哪个方向想学得久一点。';
       const text=a.compact?'这次考了 '+a.score+' 分。'+interestText:interestText;
       const options=G.CN_DATA.majors.map(m=>opt(m.name,m.skill+(lean?.major===m?' · 你目前更感兴趣':''),l=>{
         l.flags.major=m.id;l.edu.major=m.name;a.phase='result';
         return '你填下了'+m.name+'方向。'+(a.chooseCampus||a.compact?'接下来核对学校和校区。':'接下来等候录取消息。');
       },lean?.major===m?4:1));
       if(a.compact)options.push(opt('今年不填志愿，先去工作','带着已完成的学历找工作',()=>goToWork(l,a)));
-      return [dec(l,'major','查过分数，想学什么？',text,options)];
+      return [dec(l,'major','选一个想读的专业',text,options)];
     }
     if(a.phase==='result'){
       const admit=(l,c,wish=a.wish,line=a.line)=>{
@@ -276,9 +276,9 @@
             (a.score>=line?'分数较有把握':'可以冲一冲')+'，'+(fee?'每学年住宿费 '+fee.toLocaleString('zh-CN')+' 元':'免校内住宿费'),()=>admit(l,c,tier,line),a.score>=line?3:1)];
         }));
         options.push(opt('先不提交志愿，去找工作','开始求职',()=>goToWork(l,a),.5));
-        return [dec(l,'admission','选学校，查录取','你考了 '+a.score+' 分，打算读'+l.edu.major+'方向。首选未投档时，按后续志愿查询录取结果。',options)];
+        return [dec(l,'admission','选学校，查录取','成绩单上是 '+a.score+' 分，专业填了'+l.edu.major+'。你可以先选一所学校。第一志愿没录上，系统会接着查后面的志愿。',options)];
       }
-      if(!a.chooseCampus)return [dec(l,'admission','录取结果公布','你打开录取查询页面，输入准考证号。',[
+      if(!a.chooseCampus)return [dec(l,'admission','录取结果公布','录取查询开始了。你从透明袋里抽出准考证，把号码照着输到查询页。',[
         opt('查看录取结果','',l=>admit(l,null))])];
       const options=campusOptions(l,a.wish).map(c=>{
         const local=c.pref===l.pref&&c.city===l.city;
@@ -287,7 +287,7 @@
         return opt(area+' · '+c.school+' · '+c.city+' · '+(commute?'通学':'住宿'),
           commute?'继续住家里，校内住宿费 0 元':'在'+c.city+'住校，住宿费每学年 '+annualDormFee(l,c).toLocaleString('zh-CN')+' 元',l=>admit(l,c));
       });
-      return [dec(l,'admission','核对院校所在地，提交志愿',a.wish+'层次、'+l.edu.major+'方向已选好。选择学校和住宿方式。首选未投档时，按后续志愿查询录取结果。',options)];
+      return [dec(l,'admission','核对院校所在地，提交志愿',a.wish+'是你刚选的批次，专业是'+l.edu.major+'。同一所学校如果既能通学也能住宿，会列成两个选项。第一志愿没录上，再查下面的志愿。',options)];
     }
     return null;
   }
@@ -298,12 +298,12 @@
       study.outcome='unfinished';
       l.eduDone=l.edu.stage==='grad'?'本科':l.edu.admission?.route==='voc'?'中职':l.edu.admission?.route==='training'?'初中':'高中';
       l.flags.degree=l.eduDone;l.edu.stage='work';l.edu.label='肄业，寻找工作';
-      log(l,'school','兼顾工作和课程的几年里，有必修课和实习一直没补上。你办了离校手续，'+l.edu.school+'的这段学业没能毕业。','bad');
+      log(l,'school','这几年上班占去不少时间，必修课和实习没补齐。你办了离校手续，'+l.edu.school+'的这段学业没能毕业。','bad');
       return;
     }
     if(!study.delayed&&!l.edu.graduate?.delayed&&roll<.20){
       study.delayed=true;l.flags.gradAge++;
-      log(l,'school','打工占去了一些上课和实习的时间。学校通知你还差几项毕业要求，下学年可以补修。','neutral');
+      log(l,'school','工作占了上课和实习的时间。学校说毕业条件还差几项，得再留一学年补上。','neutral');
       return;
     }
     study.outcome='completed';

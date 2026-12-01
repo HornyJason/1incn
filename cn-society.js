@@ -129,7 +129,7 @@
     const when=f.age===l.age?'今天':'前些天';
     const message=said.replace('今天',when);
     const recentCare=episode?.key===f.key&&episode.type==='late'&&episode.lastYear===f.age;
-    const setting=mode==='home'?sender+'坐下来，告诉你'+who+'已经去世了。':
+    const setting=mode==='home'?sender+'把你叫到跟前，说'+who+'已经去世了。其他家人还在商量什么时候来送别。':
       sender+(mode==='call'?'打来了电话。':'发来一条消息。');
     const text=(recentCare?'你手机里还存着'+who+'下周复诊的预约。':'')+setting;
     const opening=['你现在身边有人吗？','有件事得跟你说。','你找个地方坐下来，听我慢慢说。'][variant];
@@ -149,7 +149,7 @@
     ];
     const d=dec(l,'funeral_'+f.key+'_'+f.age,'送别'+who,text,options);
     d.presentation=mode==='home'?{kind:'notice',doc:'家里的告别',from:sender,msgs:[text]}:{
-      kind:mode,from:sender,msgs:[...(mode==='call'?[opening]:[]),message,...(recentCare?['下周的复诊已经取消了。']:[]),'你要是回来，告诉我几点到。我找人去接你。']
+      kind:mode,from:sender,msgs:[...(mode==='call'?[opening]:[]),message,...(recentCare?['医院那边我说过了，下周不用再来。']:[]),'你要是回来，告诉我几点到。我找人去接你。']
     };
     return d;
   }
@@ -158,9 +158,9 @@
     const record=l.fam.remembrance?.find(row=>l.age>=row.age+1&&!l.done['rememberParent_'+row.key]);
     if(!record)return null;
     const who=parentTitle(record.key);
-    const text=record.choice==='kept'?'收拾东西时，你又翻到了'+record.memory+'。距离送别'+who+'，已经过了一阵。':'路过一个熟悉的地方，你忽然想起'+who+'。有一阵没有提起过这个称呼，念出来还是熟悉的。';
+    const text=record.choice==='kept'?'你翻东西时又找到'+record.memory+'。送别'+who+'以后，你一直把它收在这里。':'你经过一个熟悉的路口。以前'+who+'从这里回家，有时会停下来跟你说一会儿话。';
     return dec(l,'rememberParent_'+record.key,'想起'+who+'的一天',text,[
-      opt('记下来，留给自己慢慢回看','心情 +3',()=>{l.stats.happy+=3;return '你记住了一个很具体的细节。写完以后，你把本子留在平时够得着的地方。';}),
+      opt('记下来，留给自己慢慢回看','心情 +3',()=>{l.stats.happy+=3;return '你找了页空纸，写下当时在哪儿、说了什么。写了几行，就把纸夹回本子里。';}),
       opt('按平时的节奏过完这一天','心情 +2',()=>{l.stats.happy+=2;return '你把原来要做的事一件一件做完。走路时慢了一些，就让那段记忆陪你走了一程。';},2)]);
   }
   function meet(l,source='朋友聚会'){
@@ -206,12 +206,12 @@
     if(f)return [funeralDecision(l,f,{dec,opt,log})];
     const remembrance=l.choices.some(c=>c.age===l.age)?null:rememberParent(l,{dec,opt});if(remembrance)return [remembrance];
     const c=l.romance?.candidate;
-    if(c){const can=c.confession||c.sex===G.CNQueer.partnerSex(l);return [dec(l,'relationship_'+l.age+'_'+l.romance.count,c.confession?'旧相识说出了心事':'愿意和这个人更进一步吗？',c.confession?`${c.name}告诉你自己喜欢同性，也坦诚了对你的感情。`:`你和${c.name}慢慢熟悉起来。聊起在${hometownLabel(c.hometown)}长大的日子，对方问起你的童年，也说出了对你的好感。`,[
+    if(c){const can=c.confession||c.sex===G.CNQueer.partnerSex(l);return [dec(l,'relationship_'+l.age+'_'+l.romance.count,c.confession?'旧相识说出了心事':'愿意和这个人更进一步吗？',c.confession?`${c.name}等两个人单独说话时才开口：“我喜欢你。想了好一阵，还是想亲口跟你说。”`:`${c.name}刚讲完在${hometownLabel(c.hometown)}上学时的事。走到要分开的路口，对方问：“下回咱们单独约一次，算约会，可以吗？”`,[
       ...(can?[opt('试着认真交往','彼此了解，慢慢相处',l=>{if(c.confession)l.queer.openToBoth=true;beginRelationship(l,c);return `你答应和${c.name}交往。你们约好，有不舒服的事要坦诚地说。`;},2)]:[]),
       opt(can?'先做朋友，不开始交往':'谢谢信任，坦诚说明没有同样的感情','尊重彼此的感受',l=>{l.romance.candidate=null;return `你认真回应了${c.name}，说明自己的感受，没有勉强开始一段关系。`;},2)])];}
     if(l.partner&&!l.partner.distance&&l.age-l.partner.sinceAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&l.romance?.proposal){
       if(l.partner.sex!==l.sex)return G.CNFamily.marriage(l,{dec,opt,log},true);
-      return [dec(l,'proposal_'+l.age,`${l.partner.name}想和你谈谈未来`,'对方认真地问，愿不愿意把今后的生活放在一起。',[
+      return [dec(l,'proposal_'+l.age,`${l.partner.name}想和你谈谈未来`,l.partner.name+'问：“咱们要不要找个地方一起住？房租怎么分，先坐下来算一算。”',[
       opt('作出长期相伴的承诺','商量住处与共同生活',l=>{l.spouse={...l.partner,marriedAge:l.age,union:'partnership'};l.flags.familyMilestoneAge=l.age;l.partner=null;l.romance.proposal=false;l.done.commitment=true;return `你和${l.spouse.name}决定一起走下去，开始商量两个人的日常。`;}),
       opt('还需要一点时间','继续交往',l=>{l.romance.proposal=false;return '你说出了自己的顾虑。对方听完以后，你们决定再相处一段时间。';},2)])];}
     return null;

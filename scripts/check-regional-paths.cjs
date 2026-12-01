@@ -55,7 +55,7 @@ assert.equal(jobs.size,22);
 const away=life('泉州');
 E.resolve(away,next(away),0);
 away.city='福州';away.age++;away.year++;
-assert.match(next(away).text,/泉州.*旧伙伴/);
+assert.match(next(away).text,/泉州.*老伙伴/);
 assert.equal(next(away).options.length,2);
 const retired=life('烟台');
 E.resolve(retired,next(retired),1);

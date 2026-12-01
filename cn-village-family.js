@@ -75,8 +75,8 @@
     const away=f.away.filter(k=>l.fam[k].alive);
     if (away.length && l.age===5 && !l.done.villageBeforeSchool) {
       const city=f.destination.city, worker=away.map(k=>parentName[k]).join('和');
-      return [dec(l,'villageBeforeSchool','上小学，要不要搬去和爸妈住？',
-        worker+'从'+city+'打来电话。再过一年就要上小学了。你可以搬过去读书，也可以留在老家，继续跟'+carers(l)+'住。家里问你更想去哪儿。',[
+      return [dec(l,'villageBeforeSchool','小学去哪里读',
+        worker+'打电话说，'+city+'的房东答应让家里多住一个人。明年上小学，可以去那边，也可以留在老家跟'+carers(l)+'住。家里想在报名前听听你的意思。',[
         opt('想去一起生活，请大人安排搬家','随迁到'+city+'，入读当地学校，社交 +3',moveWithFamily),
         opt('先留在老家，放假去探亲','留在原学校片区，记下假期往返的约定，心情 +3',l=>{
           f.route='visits';l.stats.happy+=3;
@@ -89,8 +89,8 @@
     }
     if (away.length && l.age===10 && !l.done.villageReunion && ['visits','calls'].includes(f.route)) {
       const key=away[0],who=parentName[key];
-      const reunion=f.route==='visits'?'这个暑假你去看望务工的家人，住了几周。临走前':'每周的电话打了几年，这次家里人坐到了一张桌子边。吃过饭';
-      return [dec(l,'villageReunion','这回团聚以后',reunion+'，你们重新商量开学后的生活。',[
+      const reunion=f.route==='visits'?'你在家人务工的地方过了几周暑假。回程的车票已经买好，临走前':'这几年你们大多在电话里说话。这次家人休假回来，吃过饭';
+      return [dec(l,'villageReunion','开学前再商量一次',reunion+'，你们重新商量开学后的生活。',[
         opt('搬到务工地，跟那边的家人一起住','迁居'+f.destination.city+'，转入当地小学，社交 +3',moveWithFamily),
         opt('希望在家乡一起生活',who+'接下本地工作，留在原校，心情 +4',l=>{
           f.away=f.away.filter(k=>k!==key);f.returnedParent=key;f.route='returned';
@@ -105,9 +105,9 @@
     if (!['farm','mixed','local'].includes(f.kind)||l.age!==8||l.done.villageSkills) return null;
     const farm=f.kind!=='local';
     const topic=farm?'种养观察':'生活记账';
-    return [dec(l,'villageSkills',farm?'给这一季留张记录':'一张少了数的账单',farm?
-      '家里留着一本沾了泥点的旧册子，哪天雨大、哪天要备料，都在纸边画个记号。还有几页空着。':
-      '家里对起这周的账，有一笔钱只记得总数。柜台上摊着小票，你看了好一会儿。',[
+    return [dec(l,'villageSkills',farm?'种下去的那一排什么时候发芽':'小票上少记了一笔',farm?
+      '大人翻本子找去年播种的日子。一页上只画了两道线，谁也想不起那天是下雨了，还是刚浇过水。':
+      '盘账时，家里人发现这一笔只写了收多少钱。柜台上还有三张小票，得重新算哪张对得上。',[
       opt(farm?'挑一个角落，连续观察一星期':'把日期、数量和单价分开记','知识 +4，获得兴趣「'+topic+'」',l=>{
         if (!l.hobbies.includes(topic)) l.hobbies.push(topic);l.stats.know+=4;
         return farm?'你每天画一张小图，才发现光看最后一天会漏掉好多事。本子上有了用你名字标的一栏。':'你把每一行都核了一遍，找回那笔忘记单写的零头。下次有了自己的零用钱，也能照这样记。';

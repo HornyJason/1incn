@@ -64,7 +64,7 @@ const select=(l,re)=>{
   assert.ok(o,[d.id,re]);
   E.resolve(l,d,o.i);return d;
 };
-for(const [type,kind,pattern] of [['steady','line',/复诊/],['hidden','notice',/瞒着/],['sudden','call',/倒下/],['late','call',/癌症晚期/]]){
+for(const [type,kind,pattern] of [['steady','line',/复诊/],['hidden','notice',/瞒着/],['sudden','call',/晕倒/],['late','call',/癌症晚期/]]){
   let l=care(type);
   if(type==='steady'||type==='hidden'){
     l.fam.father.health=64;l.fam.siblings=[];

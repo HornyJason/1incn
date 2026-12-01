@@ -105,7 +105,7 @@
     const purchase=l.assetHistory.findLast(r=>r.kind==='buyCar');
     if(!purchase||l.age<purchase.age+2||G.CNQueer.draw(l.seed,0x43415244)>.72)return null;
     return [dec(l,'carDelivery',l.rural?'镇上有几筐货要送':'熟人缺个能开车送货的人',
-      l.rural?'收货的人要去三个地方。你能把这段路排进周末，油费得自己算。':'几家门店的物料要在周末送到。你有车，对方先报了工钱和油费。',
+      l.rural?'镇上的熟人周末要把三批货送出去，问能不能借你和车跑几趟。装卸有人帮，油钱得从工钱里扣。':'朋友手上有几箱门店物料，原先约的司机周末没空。对方把地址和工钱发过来，问你的后备箱能不能装下。',
       [opt('接下这几趟配送','扣掉油费，净到账 3,600 元',()=>{
         l.savings+=3600;l.stats.health-=2;
         if(l.finances?.year===l.year){l.finances.sideJobs=(l.finances.sideJobs||0)+3600;l.finances.balance+=3600;}

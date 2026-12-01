@@ -14,7 +14,7 @@
       cityChoices.length?{pref:old.pref,city:cityChoices[Math.floor(draw(l,0x46414d70)*cityChoices.length)],rural:false}:null;
     if(!to){
       l.fam.address={...old,age:l.age};l.fam.home='换租后的住处';
-      log(l,'family',follows?'家里换了个小区。搬完那天床架还没装好，你先把第二天要交的作业从箱子里翻出来。':'爸妈把新地址发了过来。寄东西以前，得把手机里存的门牌换一下。');
+      log(l,'family',follows?'搬完家那晚，床架还没装。你从封好的纸箱里找到了明天要交的作业，才想起早上得换条路去上学。':'爸妈发来一张新门口的照片，提醒你下次寄快递时先改地址，原来的门牌已经租给别人了。');
       return true;
     }
     l.fam.address={...to,age:l.age};l.fam.home='搬家后租住的房子';
@@ -27,10 +27,10 @@
         if(['jhs','hs','voc'].includes(l.edu.stage))l.edu.school=to.city+'的接收学校';
       }
       l.flags.livesWithParents=true;
-      log(l,'family','家里搬到'+to.city+'。你把装课本的箱子单独留下，报到那天要先用。'+(old.rural?'老屋还在，放假还能回去。':''));
+      log(l,'family','家里搬到'+to.city+'。你给装课本的纸箱画了个圈，想在报到那天不用先拆完半个屋子。'+(old.rural?'老屋还在，放假还能回去。':''));
     }else {
       if(!G.CNEconomy.sameLocation(l,to))l.flags.livesWithParents=false;
-      log(l,'family','爸妈说搬到'+to.city+'了，把新门牌和离得最近的公交站都发给了你。');
+      log(l,'family','爸妈说搬到'+to.city+'了，接着又发一张公交站的照片：“下回坐到这站，到了我来接你。”');
     }
     return true;
   }
@@ -56,10 +56,10 @@
     l.flags.familyCrisisAge=l.age;
     const lines=l.age<18?[
       '饭桌上少摆了一双筷子。'+who(stays)+'说，'+who(leaves)+'搬出去了，你平时跟自己住，周末还可以见另一边。',
-      '爸妈坐在一起告诉你，他们办完离婚了。房间照旧，谁来接放学改成两个人轮着。'
+      '爸妈都来接你放学，坐下才说已经办完离婚。你的房间还能住，以后谁来接，要按他们新排的日子走。'
     ]:[
-      '爸妈分别给你打了电话。两人已经离婚，'+who(leaves)+'搬了出去，之后探望得另约。',
-      '你发现家里的快递要寄两个地址。'+who(stays)+'说手续办完了，两边以后各过各的。'
+      '爸妈前后打来两个电话，说手续办完了。'+who(leaves)+'已经搬出去，之后你要是回去，也得再约一趟见面。',
+      '你问过年该订哪一天的票。'+who(stays)+'把来回车次看了一遍，说离婚以后住的是两个地方，最好各留一个下午。'
     ];
     log(l,'family',lines[Number(draw(l,0x44495602)<.5)]+' 他们此后分开过日子，能一起拿出来的家用少了。','bad');
   }

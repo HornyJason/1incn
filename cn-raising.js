@@ -66,9 +66,9 @@
     }
     const title=refusal?'长辈带不了，换个办法':previous?'接下来谁来带孩子？':
       k.adopted?'孩子接回家了，白天谁带？':'孩子出生了，白天谁带？';
-    const text=refusal?'长辈只能偶尔搭把手，工作日还得另外安排。':
-      (previous?'原来白天帮你带孩子的人不能继续了。':k.adopted?'你刚把'+k.name+'接回家。':k.name+'刚出生。')+
-      '工作日白天得有人带，你打算怎么安排？';
+    const text=refusal?'长辈说偶尔来一趟没问题，天天来实在排不开。下一周开始，白天还得找人。':
+      (previous?'原先白天带孩子的人下个月就来不了了。':k.adopted?'你刚把'+k.name+'接回家。':k.name+'刚出生。')+
+      '到了工作日，谁在家看孩子，还得先定下来。';
     return [dec(l,id,title,text,choices)];
   }
   function wage(l,mode){
@@ -165,7 +165,7 @@
         opt('每月加 '+money(amount),'此后每年多支出 '+money(amount*12),()=>{
           p.monthlyAllowance+=amount;return '下个月起，你每月多转 '+money(amount)+'。'+k.name+'说可以先少上一班周末班。';
         },2));
-      return [dec(l,id,k.name+'问能不能多给一点生活费','“我这边每月差不多要 '+money(ask)+'。这周又加了班。下个月家里能不能多给一点？”',options)];
+      return [dec(l,id,k.name+'问能不能多给一点生活费',''+k.name+'把这月的饭钱、车费和杂费列在消息里：“我算了一下，每个月大概要 '+money(ask)+'。这个月还能靠多上一班凑，家里下个月能加一点吗？”',options)];
     }
     return null;
   }
@@ -221,7 +221,7 @@
           moveNear(l,k,true,cost);return k.name+'腾出一间房。你把钥匙收好，约好以后出入先打个招呼。';
         }));
         options.push(opt('先留在现在的住处','往来探望',()=> '你们约好了过一阵在家见。下次来住几天，先不用收拾行李。',2));
-        return [dec(l,'retireMove','退休以后，要不要住得近一点？',k.name+'住在'+k.city+'。上次见面时，孩子带你去看了附近的公交站和菜场。',options)];
+        return [dec(l,'retireMove','退休以后，要不要住得近一点？',k.name+'在'+k.city+'住了几年。上次见面，孩子带你绕了小区一圈，说同一条街上最近有套房在出租，离公交站也近。',options)];
       }
     }
     if(l.done.childReturns||l.flags.livingWithChild||l.retired&&l.age<=retireAge(l)+2)return null;
@@ -240,7 +240,7 @@
         return k.name+'把箱子放进房间。你们先说好住两年，家用每月各拿一点。';
       },3));
     options.push(opt('帮忙看看附近的出租房','各自住，不增加家用',()=> '你把两处房源发过去，周末顺便一起看看。'));
-    return [dec(l,'childReturns',k.name+'想搬回来一阵','原来的租约快到期了。'+k.name+'说想换个地方找工作，问能不能先回家住两年。',options)];
+    return [dec(l,'childReturns',k.name+'想搬回来一阵',''+k.name+'发来房东的续租消息：“我不打算续了，想换个地方找工作。能不能先回去住两年？水电我一起出。”',options)];
   }
   function cohabitation(l,log){
     const k=l.kids.find(k=>k.atParents&&k.alive!==false);

@@ -21,7 +21,7 @@
   function start(l,{dec,opt}){
     const where=l.rural?'在镇上赶集':'在市场买东西';
     return dec(l,'missingChildStart','一回头，家里人不见了',
-      '你跟家里人'+where+'。等你看完摊上的玩具，再回头已经找不到那只牵着你的手了。有个不认识的人说，可以带你去找家里人。你想怎么办？',[
+      '你跟家里人'+where+'。玩具摊前围上一圈人，你踮脚看了一会儿，再回头就找不着家里人了。一个陌生人指着出口说：“跟我走，我带你找。”',[
         opt('请摊主帮我找家里人','在摊位旁等，知识 +3',()=>{
           l.stats.know+=3;
           return '摊主请你先坐在自己旁边。等了几分钟，家里人从卖菜那排匆匆跑了过来。';
@@ -44,14 +44,14 @@
       return '老师陪你坐了一会儿。工作人员答应等你准备好再问，你也可以下次把想得起来的画在纸上。';
     };
     return dec(l,'missingChildSearch','你还记得以前住在哪儿吗？',
-      '负责找你家人的工作人员来学校，说已经联系了几处地方，还需要核对一点信息。老师可以留下来陪你。',
+      '老师把你叫到办公室。来找你家人的工作人员拿出张地图，问你还记得村口或家附近有什么。老师问你，要不要自己留在这儿陪你。',
       [opt('试着说说记得的地名和家里人','提供线索，知识 +4',()=>schedule(1,true),2),
        opt('请老师陪我，改天再说','先缓一缓，心情 +4',()=>schedule(2,false),2)]);
   }
   function reunion(l,{dec,opt},state){
     const parents=G.CNSociety.parentsAlive(l);
     const who=parents?'家里人':'老家的亲属';
-    const text='工作人员核实了身份。'+who+'已经来了，还带着一张你小时候的照片。见面和回哪儿住，可以分开商量。';
+    const text='工作人员说找到家了。'+who+'在隔壁等着，手里有张你学走路时的照片。老师说可以先见面，转学的时间还有得商量。';
     const finish=gradual=>{
       const address=l.fam.address||state.home;
       const {pref,city,rural,town,countySeat}=address;
@@ -72,7 +72,7 @@
   }
   function later(l,{dec,opt},state){
     return dec(l,'missingChildLater','原来那所学校还留着你的学籍材料',
-      '小学老师辗转联系到你。学校整理档案时翻到你在'+state.away.city+'那几年读书的记录。老师问要不要把它们寄给你。',[
+      '小学老师从旧通讯录里找到家里的电话。学校在清档案柜，把你在'+state.away.city+'读书时的材料单独装了起来。老师问你现在住哪儿，好寄给你。',[
         opt('请老师寄来，顺便问问当年的同学','拿回材料，社交 +4',()=>{
           l.stats.social+=4;G.CNSociety.addContact(l,'missing-classmate','在外地读小学时的同学');
           return '老师先问了当年同桌愿不愿联系，才把你的号码转过去。对方发来一句：“你还记得我们教室在几楼吗？”';

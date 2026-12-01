@@ -12,7 +12,7 @@
     if(l.age>s.startAge)l.stats.know+=1;
     if(s.phase==='enrolled'&&l.age>=s.finishAge){
       l.eduDone=s.target;l.flags.degree=s.target;l.flags.lastStudyDegree=s.target;delete l.flags.furtherStudy;
-      log(l,'school',`你完成了半工半读的课程和毕业要求，取得了${s.target}学历。那些下班后赶去上课的晚上，终于有了回响。`,'good');
+      log(l,'school',`你完成了半工半读的课程和毕业要求，取得了${s.target}学历。领证那天，你把一直夹在工牌旁边的课程表收了起来。`,'good');
     }
   }
   function studentBudget(l){
@@ -33,16 +33,16 @@
     const retry=l.done.campusPlan;
     if(retry&&(!l.done.campusRetryAvailable||l.done.campusRetry))return null;
     const id=retry?'campusRetry':'campusPlan';
-    return [dec(l,id,retry?'再安排一次课余时间':'新学年，课余时间怎么用？',
-      retry?'上一轮补助没有获批。学生服务中心又贴出一张值班表，这学年你还有一次重新安排的机会。'
-        :'图书馆在找同学帮忙整理还书。学生服务中心也开始收本学年的困难补助申请，课程表里还剩几个空下午。',[
+    return [dec(l,id,retry?'这学年还要不要申请补助？':'学费和生活费还差一笔',
+      retry?'上回没领到困难补助。服务中心今年又在招值班的人，也可以重新递补助申请。'
+        :'图书馆缺人整理还回来的书，按学年结算。学生服务中心也开始收困难补助申请，你可以先看哪一个更合适。',[
       opt('做校内勤工助学','完成本学年值班后到账 3,200 元，优先减少借款',l=>
-        '你领了图书馆的排班表，和搭档约好上课时互相换班。报酬在这一个学年结束时结算。'),
+        '你去图书馆登记，把有课的下午和搭档对开。书整理满一学年，再领报酬。'),
       opt('申请校内困难补助','次年审核学习开支与可用资金，最高补助 3,000 元',l=>
-        '你把学费、住宿和家里能分担的部分逐项填进去，留下联系方式，等候这学年的审核结果。'),
+        '你把学费、住宿费和家里给的钱分别填好。表交上去，接下来等通知。'),
       opt('保留课余时间','心情 +3，把这些下午留给自己',l=>{
         l.stats.happy+=3;
-        return '你把值班表递给了后面的人。这几个空下午，你想用来读书、见朋友，有时也就睡个午觉。';
+        return '你没在值班表上签字。空出来的那几个下午，你想留给课程、朋友，还有偶尔睡个午觉。';
       })
     ])];
   }
@@ -57,7 +57,7 @@
     if(!studying||l.age!==choice.age+1||choice.option===2)return result;
     if(choice.option===0){
       result.campusPay=3200;l.stats.social+=2;
-      log(l,'money','图书馆把这一学年的 3,200 元勤工助学报酬打进账户。最初总放错位置的那排书，现在你闭着眼都能指给新同学。','good');
+      log(l,'money','这学年在图书馆值班的 3,200 元到账了。交接时，你带新来的同学把最容易放错的那排书认了一遍。','good');
     }else if(choice.option===1){
       const gap=Math.max(0,cost-support-Math.max(0,l.savings));
       const review=G.CNQueer.draw(l.seed,0x4b812+choice.age);
@@ -66,14 +66,14 @@
         log(l,'money','这学年的困难补助获批，'+result.campusGrant.toLocaleString('zh-CN')+' 元已到账，计入求学开支。','good');
       }else{
         if(id==='campusPlan')l.done.campusRetryAvailable=true;
-        log(l,'school',gap>0?'这一轮没排上困难补助名额。你重新算了一遍这个学年的生活费。':'核对家庭支持、手头结余和本学年开支后，这一轮没有核发困难补助。');
+        log(l,'school',gap>0?'申请没批下来。饭卡还剩多少，学期还有多久，你重新算了一遍。':'核对家庭支持、手头结余和本学年开支后，这一轮没有核发困难补助。');
       }
     }
     return result;
   }
   function decisions(l,{dec,opt},includeCampus=true){
     const s=normalize(l);if(!s||s.phase!=='prep'||l.age<s.examAge)return includeCampus?campusDecision(l,{dec,opt}):null;
-    return [dec(l,'studyExam_'+s.startAge,'升学考试的结果出来了','你打开成绩和录取查询页面，手指在姓名旁停了一会儿。',[
+    return [dec(l,'studyExam_'+s.startAge,'查半工半读的录取结果','查询页面已经开了。下班后，你输进名字和考号，看这次有没有录取。',[
       opt('查看结果','',l=>{const pass=l.r.chance(Math.min(.85,.25+l.stats.know*.006+rank(l)*.035));l.flags.studyReducedAge=l.age;if(!pass){delete l.flags.furtherStudy;return '这次没能进入录取名单。你收好复习资料，先把工作和生活安顿下来；以后还可以再试。';}s.phase='enrolled';s.finishAge=l.age+3;return `你被${s.target}阶段的非全日制学习项目录取了。接下来三年继续半工半读，完成课程和毕业要求后才能取得新的学历。期间工作收入按原岗位的七成领取。`;})
     ])];
   }

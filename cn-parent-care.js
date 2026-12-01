@@ -22,7 +22,7 @@
       if(c.closed||!l.fam[c.key].alive)return;
       if(c.plan&&l.age>=c.reviewAge&&c.type!=='late'&&c.reviewed&&l.age>c.until){
         c.closed=true;
-        log(l,'family','家人逐步接手了日常安排。你们约好，等情况有变化再摊开来商量。');
+        log(l,'family','家里把下个月的陪诊排好了，你不用再每周请假。要是临时换日子，他们会先给你打个电话。');
       }
       return;
     }
@@ -33,8 +33,8 @@
     const key=living[Math.floor(draw(l,0x43415250)*living.length)];
     const type=variants[Math.floor(draw(l,0x43415256)*variants.length)];
     l.fam.parentCare={key,type,onset:l.age};
-    if(type==='steady')log(l,'family',parent(key)+'说近来走到菜场得歇一趟。以前天天经过的路，这几个月走得慢了。');
-    if(type==='hidden')log(l,'family','视频通话时，'+parent(key)+'把桌上一张单子顺手塞到了杯底，只问你工作忙不忙。');
+    if(type==='steady')log(l,'family',parent(key)+'说菜场门口添了把长凳。最近走到那儿，总要先坐几分钟才能接着逛。');
+    if(type==='hidden')log(l,'family','视频里，'+parent(key)+'把医院的袋子从桌上拿开，问你要不要看今天买的菜。');
     if(type==='sudden')log(l,'family','你忙完手头的事才看到，'+relative(l,key)+'连着打了三个电话。','bad');
     if(type==='late')log(l,'family',relative(l,key)+'发来消息，请你找个安静的地方接电话。','bad');
   }
@@ -56,9 +56,9 @@
   }
   function intro(l,c,{dec,opt}){
     const who=parent(c.key);
-    const text=c.type==='steady'?who+'把病历袋和鞋并排放在门口。最近走远一点总觉得吃力，想去医院问一问，又怕耽误你。':
-      '回家拿充电线的时候，你翻到了几张不同日期的复诊单。'+who+'承认这阵子一直自己去医院，本来想等事情清楚再告诉你。';
-    const d=dec(l,'careLead','桌上的病历袋',text,[
+    const text=c.type==='steady'?who+'把病历袋挂在门边。这阵子走路总要停下来歇歇，打算去医院看看，问你哪天有空。':
+      '家里请你从抽屉拿根充电线。下面压着好几张复诊单，最早一张是几个月前开的。'+who+'说之前一直自己去，打算等查清楚再说。';
+    const d=dec(l,'careLead','这次要不要一起去医院',text,[
       opt('找个时间回去，先听本人怎么说','交通和请假开支 '+money(G.CNEngine.sameHome(l)?250:900)+'，下次会一起商量',()=>{
         c.heard=true;charge(l,G.CNEngine.sameHome(l)?250:900);
         return '你们找了个吃完饭的晚上，把最近几次去医院的经过慢慢说清。'+who+'也讲了自己最怕你知道以后会替自己决定什么。';
@@ -66,15 +66,15 @@
       opt('先打电话问清，再把紧急联系人写好','暂时留在现居地，之后还能调整',()=>{
         c.heard=false;return '你记下下次去医院的日期，也先问清遇到急事应该打给谁。挂电话前，你们约定具体安排等本人想清楚再谈。';
       })]);
-    d.presentation=c.type==='hidden'?{kind:'sheet'}:{kind:'line',from:who,msgs:[text]};
+    d.presentation=c.type==='hidden'?{kind:'sheet'}:{kind:'line',from:who,msgs:['这阵子我走远一点就得停下来歇歇。想挂个号问问，你这周哪天有空？']};
     return [d];
   }
   function arrangement(l,c,kit){
     const {dec,opt}=kit,who=parent(c.key),sender=relative(l,c.key);
-    const main=c.type==='hidden'?who+'等拿齐了几次复诊的记录，才同意把情况告诉大家。以后还要多次往返医院，连从车站走回家都得缓一缓。':
-      c.type==='steady'?who+'按上回说好的时间看了医生。医生讲过接下来会有几次复诊，你们回家后发现，最难安排的是每次由谁陪。':
-      c.type==='sudden'?who+'在菜场突然倒下。邻居拨了急救电话，人已经在医院了。'+sender+'说，人现在醒着，出院以后做饭、来回检查都要有人搭把手。':
-      sender+'先问你是不是一个人。'+who+'最近吃不下饭，到医院排查后才知道是癌症晚期。'+who+'想先商量以后怎么过，哪些事要让自己做主。';
+    const main=c.type==='hidden'?who+'把几张复诊单摊开，头一回告诉家里人这几个月去了几趟医院。下个月还有两趟，从家到车站的路一个人走不动了。':
+      c.type==='steady'?who+'看完医生把预约日期拍了下来，有几次正赶上工作日。上次是自己去的，以后想找人一起听听医生怎么说。':
+      c.type==='sudden'?who+'在菜场晕倒，卖菜的邻居叫了救护车。'+sender+'已经在医院，说人醒了，医生开始和家里商量出院后的安排。':
+      sender+'从医院打来电话。'+who+'这阵子吃不下饭，拖到这周才来查，医生说已经是癌症晚期。'+who+'想先讲讲回家住的事，再商量谁有空过来。';
     const options=[],helper=help(l,c),home=G.CNEconomy.returnHome(l);
     const set=(id)=>{
       c.plan=id;c.planAge=l.age;c.reviewAge=l.age+1;c.until=l.age+(c.type==='sudden'?1:3);
@@ -114,18 +114,24 @@
     const titles={hidden:'家里瞒着你的那几次复诊',steady:'以后谁陪着去复诊',sudden:'出院以后，怎么过日子',late:'有些事，得让爸妈自己决定'};
     const text=c.heard?'你们上次把各自的顾虑说开了。'+main:main;
     const d=dec(l,'parentCare',titles[c.type],text,options);
-    if(c.type==='sudden'||c.type==='late')d.presentation={kind:'call',from:sender,msgs:[main,'下几周能怎么排，我们慢慢说。']};
+    if(c.type==='sudden'||c.type==='late'){
+      const patient=sender==='爸爸'||sender==='妈妈'?'你'+who[0]:who;
+      const msgs=c.type==='sudden'
+        ? ['我在医院。'+patient+'今天在菜场晕倒了，卖菜的人叫了救护车。','人已经醒了。等能回家，你看咱们怎么轮着过去？']
+        : ['你现在能接电话吗？'+patient+'这阵子吃不下饭，今天来医院查了。','医生刚说是癌症晚期。'+patient+'想先回家住。你有空的话，回来一起听听怎么安排。'];
+      d.presentation={kind:'call',from:sender,msgs};
+    }
     else if(c.type==='hidden')d.presentation={kind:'notice',doc:'家里一起商量',from:who,msgs:[text]};
-    else d.presentation={kind:'line',from:who,msgs:[text]};
+    else d.presentation={kind:'line',from:who,msgs:['我今天看过医生了。下个月还有几次复诊，我把日子发给你。','有几回最好找个人一起去。你帮我看看，哪几天家里能有人过去？']};
     return [d];
   }
   function review(l,c,{dec,opt}){
     const who=parent(c.key);
     const context={
       leave:(l.job&&!l.retired?'你在工作日挪出了时间，收入也比从前少了一截。':'你把不少时间挪给了家里。')+who+'发现你有几次把自己的事往后推。',
-      share:'交接表用了很久。最近有人临时有事，另外两个人才知道各自以为对方会去。',
-      hire:'家里已经和上门的人熟了。'+who+'说有些事可以交给对方，也有些话想留给家里人说。',
-      return:'你在老家重新理顺了生活。原来住的地方有朋友问，你什么时候回去看看。',
+      share:'上周临时换了一次班。两个人都以为对方会过去，直到晚饭点才有人看见群里的消息。',
+      hire:'上门的人现在已经认得药盒了。'+who+'说取药可以请对方跑一趟，这次复诊还是想叫家里人来。',
+      return:'你在老家住了快一年。原来那边的朋友约了个周末，问那几天有没有人替你搭把手。',
       room:'在你这边住了几个月，'+who+'已经能在附近自己走走，也开始问哪天可以回家。',
       remote:'那张应急联系人名单一直贴在桌边。你接了不少电话，有几回也在想，是不是有些话见面才好说。'
     }[c.plan];
@@ -150,7 +156,7 @@
         return longTrip?'你等到对方想接电话的时候拨过去，一直没有催。说到一半，谁也没想起原本还有一句什么要交代。':
           '你把自己能做和暂时做不到的事都说清楚。商量过后，家里人接下了其中一部分。';
       }));
-    return [dec(l,'careReview',serious?'把剩下的日子安排得舒服些':'这套安排过了一年',context,options)];
+    return [dec(l,'careReview',serious?'还有哪些事想当面说':'今年的陪护还要不要照旧',context,options)];
   }
   function decisions(l,kit){
     const c=model(l);
