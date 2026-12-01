@@ -30,7 +30,7 @@
       opt('先把喜欢写进自己的日记','心情 +4；不公开身份',l=>{s.happy+=4;return '你在日记里写下了这个秘密。喜欢一个人，本来就可以是一件很轻很普通的事。';},3),
       opt('在相处中慢慢了解对方','社交 +4，尊重彼此的边界',l=>{s.social+=4;return '你和对方聊起共同喜欢的东西。还没有急着表白，先学会了认真倾听。';})])];
     if(q.enabled&&q.type==='admirer'&&!q.openToBoth&&a>=20&&!l.done.sameConfession&&!l.partner&&!l.spouse&&!l.romance?.candidate){
-      const friend=l.friends.find(p=>p.alive&&p.sex===l.sex);
+      const friend=l.friends.find(p=>p.alive&&p.sex===l.sex&&Math.abs(p.ageDiff)<=10);
       const r=G.LifeEngine.R(l.seed^0x434f4e46),D=G.CN_DATA;
       const p=friend||{name:r.pick(D.surnames)+r.pick(D.given[l.sex]),sex:l.sex,alive:true,role:'社区朋友'};
       const d=dec(l,'sameConfession','一位同性朋友向你告白',p.name+'认真地告诉你，想和你试着交往。你可以接受、拒绝，或给自己一点时间。',[

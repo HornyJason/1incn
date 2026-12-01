@@ -59,7 +59,7 @@
   }
   const buttons = (p, cls='') => p.options.map(o=>`<button type="button" data-i="${o.i}" class="${cls}">${esc(o.label)}${o.hint?`<small>${esc(o.hint)}</small>`:''}</button>`).join('');
   function open(p, handlers={}) {
-    p={...p,...(p.terms?{terms:p.terms.filter(t=>!/本页记录游戏中的决定|正式婚姻登记另行办理|认真照顾彼此，也为未来留出余地/.test(t))}:{})};
+    p={...p,options:p.options.map(o=>({...o,hint:G.CNEngine.integerStats(o.hint||'')})),...(p.terms?{terms:p.terms.filter(t=>!/本页记录游戏中的决定|正式婚姻登记另行办理|认真照顾彼此，也为未来留出余地/.test(t))}:{})};
     clear();PH.done=false;
     const modal=$('#modal'),box=$('#mPhone'),sheet=$('#mOpts');
     modal.className='modal';box.innerHTML='';sheet.innerHTML='';
@@ -150,7 +150,7 @@
       if(words?.reply)list.insertAdjacentHTML('beforeend',`<div class="bub them"><span>${esc(words.reply)}</span>${p.kind==='line'?`<time>${hhmm()}</time>`:''}</div>`);
       const status=root.querySelector('.phst');if(status)status.textContent='通话结束';
     }else root?.querySelector('.popts, .exopts')?.setAttribute('hidden','');
-    const res=`<div class="phres"><span class="lbl">你选择了「${esc(label)}」</span>${logs.map(e=>`<p>${esc(e.t)}${e.effect?`<small class="cn-choice-effect">${esc(e.effect)}</small>`:''}</p>`).join('') || '<p>这个决定已经记下。</p>'}</div>`;
+    const res=`<div class="phres"><span class="lbl">你选择了「${esc(label)}」</span>${logs.map(e=>`<p>${esc(e.t)}${e.effect?`<small class="cn-choice-effect">${esc(G.CNEngine.integerStats(e.effect))}</small>`:''}</p>`).join('') || '<p>这个决定已经记下。</p>'}</div>`;
     if(root){const list=root.querySelector('.phlist');(list || root).insertAdjacentHTML('beforeend',res);root.insertAdjacentHTML('beforeend','<button type="button" class="phend">继续 ▸</button>');if(list){const scroll=root.querySelector('.mlscroll')||list;scroll.scrollTop=scroll.scrollHeight;}}
     else $('#mOpts').innerHTML=`${res}<button type="button" class="mnext">继续 ▸</button>`;
     const proceed=()=>{close();next?.();};

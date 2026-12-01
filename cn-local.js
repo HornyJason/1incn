@@ -400,8 +400,7 @@
         s.happy+=3;s.social+=2;return '你把这个假期留给了自己。电话里聊的是天气和吃饭的小事，挂断以后，你绕着安静的操场走了两圈。';
       }));
       const field=D.majors.find(m=>m.id===l.flags.major);
-      const placements={engineering:'软件测试实习',education:'课程助理实习',business:'电商运营实习',design:'设计助理实习',technical:'设备运维实习'};
-      const title=placements[field?.id]||'项目助理实习';
+      const title=field?.internship||'行政助理实习';
       const internshipCity=l.edu.campus.city;
       const stipend=2400;
       options.push(opt('留在'+internshipCity+'，做'+title,'实习报酬 2,400 元，知识 +5，求职时可用这段经历',()=>{
@@ -414,6 +413,8 @@
         }
         return '你在'+internshipCity+'做了一个假期的'+title+'，拿到 2,400 元报酬。离开前，带教把你独立完成的工作写进了实习证明。';
       }));
+      const vacation=G.CNCampusStories?.holidayOption(l,opt);
+      if(vacation)options.push(vacation);
       const costNote=fare>0&&l.savings<fare&&!help?'往返要 '+fare+' 元，眼下还凑不够车费。':'';
       return [dec(l,'campusHoliday','这次放假，怎么过？','期末收卷以后，宿管贴出了留校登记表。班群里，有人抢车票，也有人在问假期图书馆几点开门。'+costNote,options)];
     }
@@ -484,19 +485,15 @@
     const studying=a>=18&&['univ','college','grad'].includes(l.edu.stage)&&a<=(l.flags.gradAge||22)&&!l.job;
     const dependent=isDependent(l)||a===18&&!l.done.further;
     const independent=!dependent&&!l.flags.livesWithParents&&!l.flags.livingWithChild;
-    const rent=studying?G.CNEducation.annualDormFee(l):l.house||G.CNFamily.spouseHome(l)||!independent?0:Math.round(p.rent*12*(G.CNHomeStories?.rentFactor(l)??1));
-    const daily=studying&&l.edu.funding?Math.round(p.food*(l.edu.campus?.lodging==='commute'?8:13)/100)*100:dependent?0:Math.round(p.food*12*(l.spouse?1.6:1)*(l.flags.livesWithParents?.65:l.flags.livingWithChild?.7:l.retired?.8:1));
+    const campus=studying?G.CNStudy.studentBudget(l):null;
+    const rent=campus?campus.rent:l.house||G.CNFamily.spouseHome(l)||!independent?0:Math.round(p.rent*12*(G.CNHomeStories?.rentFactor(l)??1));
+    const daily=campus?campus.daily:dependent?0:Math.round(p.food*12*(l.spouse?1.6:1)*(l.flags.livesWithParents?.65:l.flags.livingWithChild?.7:l.retired?.8:1));
     const children=G.CNFamily.childExpenses(l);
     const previousCare=(l.fam.father.alive||l.fam.mother.alive)?(l.flags.care==='service'?4800:l.flags.care==='time'?1800:0):0;
     const care=G.CNParentCare?.annualCost(l)??previousCare;
     const studyFunding=studying&&l.edu.funding;
     let tuitionSupport=0;
-    if(studying){
-      tuition=l.edu.stage==='grad'?10000:8000;
-      const available=G.CNHousehold.currentIncome(l);
-      support=studyFunding?Math.min(daily,Math.round(available*.18/100)*100):Math.min(tuition+daily+rent,Math.round(available*.2));
-      if(studyFunding)tuitionSupport=Math.min(tuition+rent,Math.max(0,Math.round(available*.23)-support));
-    }
+    if(campus)({tuition,support,tuitionSupport}=campus);
     const {campusPay,campusGrant}=G.CNStudy.settleCampus(l,studying,tuition+daily+rent,support+tuitionSupport,log);
     const workGap=Math.max(0,daily-support-campusPay-campusGrant-Math.max(0,l.savings));
     const studentWork=studyFunding&&a>studyFunding.startAge?Math.min(workGap,6000):0;

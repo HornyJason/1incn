@@ -15,11 +15,21 @@
       log(l,'school',`你完成了半工半读的课程和毕业要求，取得了${s.target}学历。那些下班后赶去上课的晚上，终于有了回响。`,'good');
     }
   }
+  function studentBudget(l){
+    const available=G.CNHousehold.currentIncome(l),modern=!!l.edu.funding;
+    const food=G.CNLocal.cityProfile(l).food;
+    const daily=modern?Math.round(food*(l.edu.campus?.lodging==='commute'?8:13)/100)*100:Math.round(food*12*(l.flags.livesWithParents?.65:1));
+    const tuition=l.edu.stage==='grad'?10000:8000,rent=G.CNEducation.annualDormFee(l);
+    const support=modern?Math.min(daily,Math.round(available*.18/100)*100):Math.min(tuition+daily+rent,Math.round(available*.2));
+    const tuitionSupport=modern?Math.min(tuition+rent,Math.max(0,Math.round(available*.23)-support)):0;
+    return {daily,tuition,rent,available,support,tuitionSupport,gap:Math.max(0,tuition+daily+rent-support-tuitionSupport)};
+  }
   function campusDecision(l,{dec,opt}){
     if(!l.alive||l.job||l.retired||l.age<18||l.age>=(l.flags.gradAge||22)||
        !['univ','college','grad'].includes(l.edu.stage)||
        l.edu.admission&&l.edu.admission.phase!=='done')return null;
     if(l.edu.funding&&l.age<=l.edu.funding.startAge)return null;
+    if(studentBudget(l).gap<=Math.max(0,l.savings))return null;
     const retry=l.done.campusPlan;
     if(retry&&(!l.done.campusRetryAvailable||l.done.campusRetry))return null;
     const id=retry?'campusRetry':'campusPlan';
@@ -67,5 +77,5 @@
       opt('查看结果','',l=>{const pass=l.r.chance(Math.min(.85,.25+l.stats.know*.006+rank(l)*.035));l.flags.studyReducedAge=l.age;if(!pass){delete l.flags.furtherStudy;return '这次没能进入录取名单。你收好复习资料，先把工作和生活安顿下来；以后还可以再试。';}s.phase='enrolled';s.finishAge=l.age+3;return `你被${s.target}阶段的非全日制学习项目录取了。接下来三年继续半工半读，完成课程和毕业要求后才能取得新的学历。期间工作收入按原岗位的七成领取。`;})
     ])];
   }
-  G.CNStudy={rank,target,normalize,active,begin,year,decisions,settleCampus};
+  G.CNStudy={rank,target,normalize,active,begin,year,decisions,settleCampus,studentBudget};
 })(typeof window!=='undefined'?window:globalThis);

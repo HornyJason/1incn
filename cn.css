@@ -291,6 +291,7 @@ header.top { gap:8px; }
 .controls.cn-controls .cn-focus-control { display:flex; gap:8px; align-items:center; margin:0; }
 #mobileDetails { margin-left:auto; }
 #mobileDetailsCompact { display:none; }
+html:has(#assetDialog[open]),body:has(#assetDialog[open]) { overflow:hidden; overscroll-behavior:none; }
 #assetDialog { padding:0; overscroll-behavior:contain; }
 #assetDialog .cn-asset-header {
   position:sticky; top:0; z-index:5; padding:16px 24px 12px; background:var(--paper);

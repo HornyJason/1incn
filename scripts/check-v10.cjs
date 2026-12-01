@@ -74,7 +74,7 @@ for(const province of CN_DATA.provinces){
 const student=make(2,19);
 student.pref='广东省';student.city='广州';student.rural=false;
 student.edu={stage:'univ',campus:{pref:'广东省',city:'广州',lodging:'dorm'}};
-student.done={major:true,campusPlan:true,homeLetter:true};
+student.done={major:true,campusPlan:true,homeLetter:true,campusDorm:true};
 student.flags.major='design';student.flags.gradAge=22;
 student.finances={year:student.year,balance:0,expense:0};
 const holiday=latest(student);assert.equal(holiday.id,'campusHoliday');

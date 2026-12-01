@@ -6,7 +6,7 @@
     l.kids.forEach((k,i)=>{k.id=k.id||`child-${k.birthAge}-${i}`;});return l.kinship;
   }
   function amounts(l){const p=G.CNEconomy.profile(l);return p.tier==='大城市'?[600,3000,10000]:p.tier==='区域中心城市'?[400,2000,8000]:p.tier==='县镇'?[200,600,4000]:[200,1000,6000];}
-  function recipients(l){normalize(l);return [...l.kids.filter(k=>k.alive!==false).map(k=>({id:k.id,name:k.name})),...l.fam.siblings.filter(s=>s.alive!==false).map((s,i)=>({id:'sibling-'+i,name:(s.sei||l.name.sei)+s.name})),...l.friends.filter(f=>f.alive).map(f=>({id:'friend-'+f.id,name:f.name})),...['father','mother'].filter(k=>l.fam[k].alive).map(k=>({id:k,name:(l.fam[k].sei||'')+l.fam[k].name}))];}
+  function recipients(l){normalize(l);return [...l.kids.filter(k=>k.alive!==false).map(k=>({id:k.id,name:k.name})),...l.fam.siblings.filter(s=>s.alive!==false).map((s,i)=>({id:'sibling-'+i,name:(s.sei||l.name.sei)+s.name})),...l.friends.filter(f=>f.alive&&!G.CNSociety.isPartnerContact(l,f)).map(f=>({id:'friend-'+f.id,name:f.name})),...['father','mother'].filter(k=>l.fam[k].alive).map(k=>({id:k,name:(l.fam[k].sei||'')+l.fam[k].name}))];}
   function gift(l,to,amount,occasion='日常心意'){
     const s=normalize(l);if(!Number.isInteger(amount)||!amounts(l).includes(amount)||l.savings<amount)return false;
     l.savings-=amount;l.stats.social+=.5;s.gifts.push({age:l.age,to:to.id,name:to.name,amount,occasion});
@@ -371,7 +371,7 @@
   }
   function marriage(l,{dec,opt,log},proposal=false){
     const p=l.partner;
-    if(!p||p.alive===false||p.sex===l.sex||l.spouse||l.age-p.sinceAge<2||l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age)return null;
+    if(!p||p.distance||p.alive===false||p.sex===l.sex||l.spouse||l.age-p.sinceAge<2||l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age)return null;
     const review=p.marriageReview;
     if(review>l.age||review==null&&!proposal&&(l.age<28||l.done.marriage))return null;
     const id=l.done.marriage?`marriage_${p.sinceAge}_${l.age}`:'marriage';

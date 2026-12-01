@@ -34,7 +34,7 @@ for(let seed=1;seed<=100;seed++){
 }
 const schoolGain=(balancedKnow-initialKnow)/100;assert.ok(schoolGain>2&&schoolGain<16);assert.ok(learningKnow>balancedKnow);
 const student=make(45,10);student.done.interest=false;const interest=E.pendingDecisions(student)[0];assert.equal(interest.id,'interest');
-assert.match(interest.options[2].hint,/知识 \+0\.6/);
+assert.match(interest.options[2].hint,/知识小幅提升/);
 const oldKnow=student.stats.know;E.resolve(student,interest,2);assert.ok(Math.abs(student.stats.know-oldKnow-0.6)<1e-9);
 const studying=make(20,18);studying.edu={stage:'hs',admission:{phase:'score',score:500}};studying.job=null;const wishes=E.pendingDecisions(studying)[0];assert.equal(wishes.id,'collegeChoices');const work=wishes.options.find(o=>o.label.includes('不填志愿'));assert.ok(work);E.resolve(studying,wishes,work.i);assert.equal(studying.edu.stage,'work');assert.ok(E.pendingDecisions(studying)[0].id.startsWith('jobSearch_'));
 // 岗位直接入职，不再面试、不再刷新；年度工资底线与下一年再找规则仍保留。
