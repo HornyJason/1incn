@@ -28,8 +28,8 @@ for(const [age,id] of [[12,'schoolLetter'],[19,'homeLetter']]){
   assert.throws(()=>E.hydrate(bad),/存档格式/,'导入时拒绝损坏的来信字段');
 }
 const l=make(27),d={title:'<重要决定>',text:'<原文>',options:[{i:0,label:'<选项>',hint:'提示'}]};
-for(const [id,kind] of Object.entries({interest:'notice',schoolLife:'notice',zhongkao:'exam',further:'exam',major:'exam',postgrad:'exam',jobEntry:'mail',social:'line',festival:'call',care:'call',marriage:'sign',housing:'sign',career:'sign',retirement:'sign',commitment:'letter',later:'letter',queerCrush:'letter',sameConfession:'line',out_family:'line'})){
+for(const [id,kind] of Object.entries({interest:'notice',schoolLife:'notice',zhongkao:'exam',further:'exam',major:'exam',postgrad:'exam',jobEntry:'mail',social:'line',festival:'call',marriage:'sign',housing:'sign',career:'sign',retirement:'sign',commitment:'letter',later:'letter',queerCrush:'letter',sameConfession:'line',out_family:'line'})){
   const p=CNInteractions.describe(l,{...d,id});assert.equal(p.kind,kind);assert.equal(p.options[0].label,'<选项>');
 }
 assert.equal(CNInteractions.esc('<img src=x onerror="bad">'),'&lt;img src=x onerror=&quot;bad&quot;&gt;');
-console.log('通过 0.4：两封来信的自然节点、只执行一次、存档恢复、展示不消耗随机数、19 种决策映射与内容转义。');
+console.log('通过 0.4：两封来信的自然节点、只执行一次、存档恢复、展示不消耗随机数、18 种决策映射与内容转义。');

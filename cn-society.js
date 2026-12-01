@@ -106,8 +106,9 @@
     const mode=f.mode||(l.age<18||l.flags.livesWithParents?'home':'call');
     const variant=Math.floor(draw(l,0x4300b34+f.age+(f.key==='father'?1000:0))*3);
     const memories=f.key==='father'?['衣袋里反复折过的公交时刻表','那个被修过几回的搪瓷杯','一张一直压在玻璃下面的合影']:['电话里留过的一段叮嘱','夹着旧价签的菜谱','针线盒旁那把总放在原位的剪刀'];
-    const memory=memories[variant];
-    const text=mode==='home'?'有人在你身边坐下来，过了好一会儿才说：“'+who+'走了。”你眼前还是家里熟悉的样子。':
+    const episode=l.fam.parentCare;
+    const memory=(episode?.key===f.key&&episode.memory)||memories[variant];
+    const text=episode?.key===f.key&&episode.type==='late'&&episode.lastYear===f.age?who+'去世了。照护表上还有下周的安排，你坐了一会儿，把那几行慢慢划掉。':mode==='home'?'有人在你身边坐下来，过了好一会儿才说：“'+who+'走了。”你眼前还是家里熟悉的样子。':
       mode==='call'?['电话响了一遍又一遍。接起来时，'+sender+'先问你身边有没有人。',sender+'打来电话，平时打招呼的话一句也没说。','电话那头传来开门的声音，'+sender+'找了个安静角落才把话说完。'][variant]+who+'今天去世了。':
       ['聊天框里只有一句短短的话。','家里发来的语音停了几次才录完。','你看见未读消息，先把手里的事情放下。'][variant]+sender+'告诉你，'+who+'走了。';
     const finish=(choice,fee)=>{
@@ -129,6 +130,7 @@
     return d;
   }
   function rememberParent(l,{dec,opt}){
+    if(l.age<6)return null;
     const record=l.fam.remembrance?.find(row=>l.age>=row.age+1&&!l.done['rememberParent_'+row.key]);
     if(!record)return null;
     const who=parentTitle(record.key);
@@ -139,7 +141,7 @@
   }
   function meet(l,source='朋友聚会'){
     normalize(l);if(l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age||l.partner||l.spouse||l.romance?.candidate)return false;
-    const old=l.friends.find(p=>p.alive&&p.sex===l.sex&&l.age>=firstSeen(p));
+    const old=l.friends.find(p=>p.alive&&p.sex===l.sex&&Math.abs(p.ageDiff)<=10&&l.age>=firstSeen(p));
     const confession=old&&l.r.chance(.05),sex=confession?l.sex:G.CNQueer.partnerSex(l);
     l.romance=l.romance||{};l.romance.proposal=false;l.romance.candidate={name:confession?old.name:full(l,sex,1001+l.age*7+(l.romance.count||0)),sex,ageDiff:0,alive:true,source,role:confession?old.role:undefined,confession:!!confession};
     hometown(l,l.romance.candidate);l.romance.count=(l.romance.count||0)+1;return true;

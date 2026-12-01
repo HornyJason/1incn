@@ -24,7 +24,7 @@ for(let seed=0;seed<600;seed++){
     if(d.id==='toddlerMoment'||d.id==='preschoolPlay'){
       const type=d.id==='toddlerMoment'?'toddler':'preschool';
       types[type].add(d.title);
-      if(type==='toddler')assert.ok(l.age===1||l.age===2);
+      if(type==='toddler')assert.ok(l.age>=1&&l.age<=4);
       assert.equal(E.pendingDecisions(E.hydrate(E.serialize(l)))[0].title,d.title);
       assert.equal(new Set(d.options.map(o=>o.hint)).size,d.options.length);
     }

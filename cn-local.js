@@ -294,8 +294,8 @@
   function growingUp(l,helpers){
     const {age,done}=l;
     const toddlerAge=childhoodPick(l,0x544f4444,[1,2,2]);
-    if(age===toddlerAge&&!done.toddlerMoment){
-      const scenes=toddlerScenes.filter(scene=>scene.at===age&&(!scene.fits||scene.fits(l)));
+    if(age>=toddlerAge&&age<=4&&!done.toddlerMoment){
+      const scenes=toddlerScenes.filter(scene=>scene.at===Math.min(age,2)&&(!scene.fits||scene.fits(l)));
       return sceneDecision(l,'toddlerMoment',childhoodPick(l,0x544f4445,scenes),helpers);
     }
     if(age>=3&&age<=5&&!done.preschoolPlay&&age>=childhoodPick(l,3500,[3,4,4,5,Infinity])){
@@ -447,10 +447,6 @@
       opt('回家吃一顿团圆饭','花费 1,200 元，社交 +8',l=>{l.savings-=1200;s.social+=8;s.happy+=4;return '你把行李放在门口，熟悉的饭菜已经摆上桌。饭后，家人又往你的包里塞了很多东西。';},3),
       opt('留在现在的城市，和朋友一起过','花费 600 元，心情 +6',l=>{l.savings-=600;s.happy+=6;return '你和朋友一起包饺子、做年夜饭，也给家人打了一个长长的视频电话。';}),
       opt('安排工作，把团聚放在错峰假期','社交 +2',l=>{s.social+=2;return '你选择错峰回家。人少一点，陪家人说话的时间反而多了一点。';})])];
-    if(a>=childhoodPick(l,3604,[46,47,48,49,50,51])&&a<=55&&(l.fam.father.alive||l.fam.mother.alive)&&!done.care)return [dec(l,'care','父母老了，怎么安排照应？','一次普通的检查之后，你们开始认真谈论以后谁来陪诊、日常怎么联系。',[
-      opt('多留一些时间陪伴','社交 +10，减少照护支出',l=>{l.flags.care='time';s.social+=10;return '你把家人的号码设在快捷拨号里，也尽量给陪诊和探望留出时间。';},2),
-      opt('和家人一起分担照护费用','每年预留 4,800 元，社交 +5',l=>{l.flags.care='service';s.social+=5;return '你们商量好分工，安排定期探望，也预留了一笔照护费用。';}),
-      opt('保持联系，先建立应急安排','社交 +3，保留工作节奏',l=>{l.flags.care='contact';s.social+=3;return '你和家人写下了应急联系人，也约好每周好好通一次电话。';})])];
     return null;
   }
   function housing(l,{dec,opt}){
@@ -488,10 +484,11 @@
     const studying=a>=18&&['univ','college','grad'].includes(l.edu.stage)&&a<=(l.flags.gradAge||22)&&!l.job;
     const dependent=isDependent(l)||a===18&&!l.done.further;
     const independent=!dependent&&!l.flags.livesWithParents&&!l.flags.livingWithChild;
-    const rent=studying?G.CNEducation.annualDormFee(l):l.house||G.CNFamily.spouseHome(l)||!independent?0:p.rent*12;
+    const rent=studying?G.CNEducation.annualDormFee(l):l.house||G.CNFamily.spouseHome(l)||!independent?0:Math.round(p.rent*12*(G.CNHomeStories?.rentFactor(l)??1));
     const daily=studying&&l.edu.funding?Math.round(p.food*(l.edu.campus?.lodging==='commute'?8:13)/100)*100:dependent?0:Math.round(p.food*12*(l.spouse?1.6:1)*(l.flags.livesWithParents?.65:l.flags.livingWithChild?.7:l.retired?.8:1));
     const children=G.CNFamily.childExpenses(l);
-    const care=(l.fam.father.alive||l.fam.mother.alive)?(l.flags.care==='service'?4800:l.flags.care==='time'?1800:0):0;
+    const previousCare=(l.fam.father.alive||l.fam.mother.alive)?(l.flags.care==='service'?4800:l.flags.care==='time'?1800:0):0;
+    const care=G.CNParentCare?.annualCost(l)??previousCare;
     const studyFunding=studying&&l.edu.funding;
     let tuitionSupport=0;
     if(studying){

@@ -291,12 +291,56 @@ header.top { gap:8px; }
 .controls.cn-controls .cn-focus-control { display:flex; gap:8px; align-items:center; margin:0; }
 #mobileDetails { margin-left:auto; }
 #mobileDetailsCompact { display:none; }
-#assetDialog { padding:0; }
-#assetDialog .cn-asset-header { position:sticky; top:0; z-index:5; padding:20px 24px 14px; margin:0; background:var(--paper); border-bottom:1px solid var(--line); align-items:center; }
-#assetDialog #assetClose { flex:none; min-height:42px; }
-#assetBody { padding:0 24px 24px; }
-.cn-inline-confirm { flex-basis:100%; margin:8px 0; padding:10px 12px; font-size:12px; color:var(--muted); border-left:2px solid var(--accent); background:var(--bg); }
-#assetBody button[data-confirming] { background:var(--accent-soft); outline:1px solid var(--accent); }
+#assetDialog { padding:0; overscroll-behavior:contain; }
+#assetDialog .cn-asset-header {
+  position:sticky; top:0; z-index:5; padding:16px 24px 12px; background:var(--paper);
+  border-bottom:1px solid var(--line);
+}
+.cn-asset-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+#assetTitle { margin:0; }
+#assetDialog #assetClose { flex:none; min-height:44px; }
+.cn-asset-balance { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; margin:4px 0; font-size:12px; color:var(--muted); }
+.cn-asset-balance b { color:var(--ink); font-size:17px; font-variant-numeric:tabular-nums; }
+.cn-asset-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin-top:10px; }
+.cn-asset-tabs[hidden] { display:none; }
+.cn-asset-tabs button {
+  min-height:44px; padding:4px 2px; border:1px solid transparent; border-radius:8px; background:transparent;
+  color:var(--muted); font:500 13px var(--sans); cursor:pointer;
+}
+.cn-asset-tabs button[aria-pressed="true"] { border-color:var(--line); background:var(--accent-soft); color:var(--ink); font-weight:650; }
+.cn-asset-tabs button:enabled:active,#assetBody .ghost:enabled:active,#assetDialog #assetClose:enabled:active,.cn-asset-dialog summary:active {
+  background:color-mix(in srgb,var(--accent) 22%,var(--paper));
+}
+#assetBody { padding:16px 24px 26px; }
+#assetBody>h4:first-child,#assetBody>.cn-asset-summary:first-child { margin-top:0; }
+#assetBody h4 { margin-bottom:10px; }
+#assetBody .mopts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0; }
+#assetBody .mopts>button { min-height:44px; margin:0; text-align:start; overflow-wrap:anywhere; }
+.cn-asset-status {
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 12px; margin:0 0 12px; padding:12px 14px;
+  border:1px solid var(--line); border-radius:10px; background:var(--bg);
+}
+.cn-asset-status span { font-size:12px; color:var(--muted); }
+.cn-asset-dialog .cn-move { margin:16px 0 0; padding:0 12px 8px; border:1px solid var(--line); border-radius:10px; }
+.cn-asset-dialog .cn-move>summary { min-height:44px; align-content:center; }
+.cn-asset-dialog :is(.cn-house-offers,.cn-car-offers,.cn-investment-options) { gap:8px; }
+.cn-investment-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.cn-asset-dialog :is(.cn-house-offers,.cn-car-offers,.cn-investment-options)>.cn-asset-card { margin:0; min-width:0; }
+.cn-inline-confirm {
+  flex-basis:100%; grid-column:1 / -1; width:100%; margin:0; padding:10px 12px; font-size:13px;
+  color:var(--ink); border-left:2px solid var(--accent); background:var(--bg); box-sizing:border-box;
+}
+#assetBody button[data-confirming] { background:var(--accent-soft); border-color:var(--accent); }
+@media(hover:hover){
+  .cn-asset-tabs button:enabled:hover { color:var(--ink); }
+}
+@media(max-width:480px){
+  #assetDialog .cn-asset-header { padding-inline:14px; }
+  #assetBody { padding-inline:14px; }
+  #assetBody .mopts,.cn-investment-options { grid-template-columns:minmax(0,1fr); }
+  .cn-asset-tabs { gap:2px; }
+  .cn-asset-tabs button { font-size:12px; }
+}
 .paper.exam .ov::after { background:var(--accent); }
 @media(max-width:540px){#mobileDetails { display:none; }#mobileDetailsCompact { display:block; }.controls.cn-controls { flex-wrap:wrap; }.controls.cn-controls .cn-focus-control { gap:4px; }.controls.cn-controls .cn-focus-control>span { font-size:12px; }}
 @media(max-width:600px){

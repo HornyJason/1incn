@@ -27,15 +27,15 @@ careLife.properties=[{id:'home',name:'旧住处',value:300000,purchasePrice:3000
 const invalid=E.serialize(careLife);invalid.kinship.care={childId:'missing',name:'test',pref:'北京市',city:'北京',grandchild:'test'};assert.throws(()=>E.hydrate(invalid));const invalidSchool=E.serialize(school);invalidSchool.edu.highSchool={type:'重点高中',bonus:.06};assert.throws(()=>E.hydrate(invalidSchool));
 console.log(`通过 0.7：三类高中与 ≤5 个百分点加成、高中阶段家庭供养、自动清债与账本、次年领养、城市红包与朋友一次提示、退休搬迁照护、存档恢复与校验。`);
 console.log(`退休照护 6000 个种子：${requests} 次请求（${(requests/60).toFixed(2)}%），重复检查不重抽。`);
-// 校准后的知识曲线：上学可自然积累，学习重心有效，事件奖励是正整数。
+// 校准后的知识曲线：上学可自然积累，学习重心有效，事件奖励会按增长率结算。
 let balancedKnow=0,learningKnow=0,initialKnow=0;
 for(let seed=1;seed<=100;seed++){
   const a=E.createLife({seed,date:'2026-10-28'}),b=E.createLife({seed,date:'2026-10-28'});b.focus='学习';initialKnow+=a.stats.know;E.runAuto(a,12);E.runAuto(b,12);balancedKnow+=a.stats.know;learningKnow+=b.stats.know;
 }
 const schoolGain=(balancedKnow-initialKnow)/100;assert.ok(schoolGain>2&&schoolGain<16);assert.ok(learningKnow>balancedKnow);
 const student=make(45,10);student.done.interest=false;const interest=E.pendingDecisions(student)[0];assert.equal(interest.id,'interest');
-for(const o of interest.options)assert.ok(!/知识 \\+\\d+\\.\\d/.test(o.hint));
-const oldKnow=student.stats.know;E.resolve(student,interest,2);assert.equal(student.stats.know-oldKnow,1);
+assert.match(interest.options[2].hint,/知识 \+0\.6/);
+const oldKnow=student.stats.know;E.resolve(student,interest,2);assert.ok(Math.abs(student.stats.know-oldKnow-0.6)<1e-9);
 const studying=make(20,18);studying.edu={stage:'hs',admission:{phase:'score',score:500}};studying.job=null;const wishes=E.pendingDecisions(studying)[0];assert.equal(wishes.id,'collegeChoices');const work=wishes.options.find(o=>o.label.includes('不填志愿'));assert.ok(work);E.resolve(studying,wishes,work.i);assert.equal(studying.edu.stage,'work');assert.ok(E.pendingDecisions(studying)[0].id.startsWith('jobSearch_'));
 // 岗位直接入职，不再面试、不再刷新；年度工资底线与下一年再找规则仍保留。
 const applicant=make(54,28);CNCareer.startSearch(applicant);applicant.r.chance=()=>false;const recruitment=E.pendingDecisions(applicant)[0];assert.ok(!recruitment.options.some(o=>/刷新|再看看其它/.test(o.label)));const job=recruitment.options[0],offered=applicant.employment.search.offers[0];E.resolve(applicant,recruitment,job.i);assert.equal(applicant.job.title,offered.title);assert.equal(applicant.income,offered.income);assert.equal(applicant.employment.search,null);assert.ok(!/面试/.test(applicant.log.at(-1).t));

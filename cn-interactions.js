@@ -20,7 +20,6 @@
       jobEntry:{kind:'mail',from:'招聘与就业服务',msgs:['你的求职进度有了新消息。','校园招聘、岗位培训、技术服务，不同的方向已经摆在眼前。第一份工作，你想怎样开始？']},
       social:{kind:'line',from:pal.alive?G.CNSociety.personLabel(pal,l):'社区的朋友',msgs:[d.text]},
       festival:{kind:'call',from:parent,video:true,msgs:['喂，听得见吗？最近忙不忙？','快过年了，家里已经开始准备年夜饭了。','今年怎么安排呀？不管回不回来，都记得好好吃饭。']},
-      care:{kind:'call',from:parent,msgs:['检查结果拿到了，医生说接下来要定期复查。','本来不想让你操心，但有些安排，还是得一起商量。','以后陪诊、平时照应，我们想听听你的想法。']},
       marriage:{kind:'sign',doc:'共同生活意愿书',terms:[`当事人：${name(l)}、${l.partner?.name || '伴侣'}`,'认真讨论居住安排、家庭开支与彼此的生活期待。','尊重双方意愿，共同承担生活责任。','认真照顾彼此，也为未来留出余地。']},
       commitment:{kind:'letter',from:l.partner?.name || '伴侣',msgs:[`${l.name.mei}：`,'这封信写了好几次，最后还是觉得，普通的话最好。','我想和你一起买菜、散步，在很累的时候给对方留一盏灯。','往后的日子，我们要怎样一起走？我想听听你的答案。']},
       children:{kind:'line',from:l.spouse?.name || '伴侣',msgs:['关于孩子的事，今晚我们认真聊聊吧。','时间、照料和开支都需要一起商量。','不着急给谁一个答案，先听听我们自己想要的生活。']},

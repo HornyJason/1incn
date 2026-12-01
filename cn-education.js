@@ -4,6 +4,7 @@
   function preparation(l){
     // 旧人生保留原有分值；新人生里，在校积累比开局同样一分更能帮助备考。
     if(l.learningStart==null)return l.stats.know;
+    if(l.startingAbilities===2)return Math.max(0,13+(l.learningStart-27)*.35+(l.stats.know-l.learningStart)*1.22);
     return Math.max(0,3+(l.learningStart-46)*.35+(l.stats.know-l.learningStart));
   }
   function enterHighSchool(l){

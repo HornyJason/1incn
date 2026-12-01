@@ -4,7 +4,7 @@ for (const file of ['data','engine','cn-data','cn-household','cn-economy','cn-pe
 }
 const E = CNEngine;
 const date = '2026-10-23T08:00:00+08:00';
-const starts = [], scores = [], atExam = [], places = new Set();
+const starts = [], socials = [], scores = [], atExam = [], places = new Set();
 const tiers = new Set();
 const make = (seed,opts = {}) => E.createLife({seed,date,...opts});
 function quantile(values, fraction) {
@@ -14,11 +14,13 @@ function quantile(values, fraction) {
 for (let seed = 0; seed < 1000; seed++) {
   const life = make(seed), starting = life.stats.know;
   starts.push(starting);
+  socials.push(life.stats.social);
   assert.equal(life.learningStart,starting);
   assert.equal(life.snaps[0].know,starting);
-  assert.ok(Number.isInteger(starting) && starting>=24 && starting<=68);
+  assert.ok(Number.isInteger(starting) && starting>=5 && starting<=50);
   const other = make(seed,{sex:life.sex==='F'?'M':'F',pref:life.pref==='北京市'?'四川省':'北京市'});
   assert.equal(other.stats.know,starting);
+  assert.equal(other.stats.social,life.stats.social);
   if(other.rural!==life.rural)places.add('跨城乡');
   if(other.wealth!==life.wealth)places.add('跨家庭收入');
   const stored = E.hydrate(E.serialize(life));
@@ -53,10 +55,13 @@ for (let seed = 0; seed < 1000; seed++) {
   if(life.edu.tier)tiers.add(life.edu.tier);
 }
 assert.equal(places.size,2);
-assert.ok(new Set(starts).size>=40);
-assert.ok(quantile(starts,.1)<=36 && quantile(starts,.9)>=55);
-assert.ok(quantile(starts,.5)>=44 && quantile(starts,.5)<=48);
-assert.ok(starts.filter(x=>x>=36&&x<=56).length>starts.length*.6);
+for(const values of [starts,socials]){
+  assert.equal(new Set(values).size,46);
+  assert.ok(quantile(values,.1)<=11 && quantile(values,.9)>=44);
+  assert.ok(quantile(values,.5)>=24 && quantile(values,.5)<=30);
+  assert.ok(values.filter(x=>x>=40).length<=values.length*.30);
+}
+assert.ok(starts.filter((value,i)=>value===socials[i]).length<starts.length*.06);
 assert.ok(quantile(atExam,.95)<92);
 assert.ok(scores.length>=900 && scores.filter(n=>n===740).length<scores.length*.12);
 assert.ok(quantile(scores,.9)-quantile(scores,.1)>170);
@@ -72,6 +77,7 @@ for(const knowledge of [0,1,19.5]){
 // 固定同一份试卷、考场发挥与学校，单独比较后天的知识增长及旧存档的加分。
 function exam(start,know,repeat=false){
   const l=make(42);
+  delete l.startingAbilities;
   if(start==null)delete l.learningStart;else l.learningStart=start;
   l.stats.know=know;
   l.age=repeat?19:18;l.year=l.born.y+l.age;

@@ -4,14 +4,14 @@ const E=CNEngine,make=(seed=1,age=30)=>{const l=E.createLife({seed,date:'2026-10
 const take=(l,predicate,index=0)=>{const d=E.pendingDecisions(l)[0];assert.ok(d&&predicate(d),d?.id);const p=CNInteractions.describe(l,d);E.resolve(l,d,index);return {d,p};};
 // 完整升学顺序；录取前不建立学校，专业先于录取，结果随存档保存。
 const school=make(3,18);school.job=null;school.income=0;school.edu={stage:'hs',label:'高中'};school.eduDone='';school.done={interest:true,schoolLife:true};school.flags={};school.r.norm=()=>680;
-take(school,d=>d.id==='further');assert.equal(school.edu.admission.phase,'score');assert.equal(school.edu.school,undefined);take(school,d=>d.id==='collegeChoices');assert.equal(school.edu.admission.wish,'985');take(school,d=>d.id==='major',3);assert.equal(school.flags.major,'design');assert.equal(school.edu.school,undefined);school.r.chance=()=>true;take(school,d=>d.id==='admission');assert.equal(school.edu.tier,'985');assert.match(school.log.at(-1).t,/父母.*眼眶/);assert.equal(school.flags.gradAge,22);assert.equal(E.hydrate(E.serialize(school)).edu.tier,'985');
+take(school,d=>d.id==='further');assert.equal(school.edu.admission.phase,'score');assert.equal(school.edu.school,undefined);take(school,d=>d.id==='collegeChoices');assert.equal(school.edu.admission.wish,'985');take(school,d=>d.id==='major',3);assert.equal(school.flags.major,'design');assert.equal(school.edu.school,undefined);school.r.chance=()=>true;school.stats.social=60;take(school,d=>d.id==='admission');assert.equal(school.edu.tier,'985');assert.match(school.log.at(-1).t,/父母.*眼眶/);assert.equal(school.flags.gradAge,22);assert.equal(E.hydrate(E.serialize(school)).edu.tier,'985');
 school.stats.social=20;assert.match(CNEducation.arrival(school),/独自/);school.stats.social=60;school.fam.mother.alive=false;assert.match(CNEducation.arrival(school),/父亲/);
 const low=make(7,18);low.job=null;low.edu={stage:'hs'};low.done={};low.flags={};low.r.norm=()=>150;take(low,d=>d.id==='further');take(low,d=>d.id==='examRetry');assert.equal(low.edu.admission.phase,'repeat');assert.equal(CNEducation.decisions(low,{}),null);
 // 学校影响招聘薪酬，工资始终不低于地区下限。
 const salary=make(),rng={norm:()=>0};const ordinary=CNEconomy.startingPay(salary,'college',1.6,rng);salary.edu.tier='985';assert.ok(CNEconomy.startingPay(salary,'college',1.6,rng)>ordinary);
 let matched=0,rises=0,falls=0,youngLayoff=0,olderLayoff=0;
 for(let seed=1;seed<=6000;seed++){
-  const l=make(seed);CNCareer.leave(l);const before=l.rngCount,jobs=CNCareer.offers(l);assert.ok(jobs.length>=3&&jobs.length<=4);assert.equal(new Set(jobs.map(o=>o.title)).size,jobs.length);assert.equal(l.rngCount,before);if(jobs.some(o=>o.matched))matched++;for(const o of jobs)assert.ok(o.income>=CNCareer.floor(l));
+  const l=make(seed);l.stats.social=50;CNCareer.leave(l);const before=l.rngCount,jobs=CNCareer.offers(l);assert.ok(jobs.length>=3&&jobs.length<=4);assert.equal(new Set(jobs.map(o=>o.title)).size,jobs.length);assert.equal(l.rngCount,before);if(jobs.some(o=>o.matched))matched++;for(const o of jobs)assert.ok(o.income>=CNCareer.floor(l));
   const x=make(seed);CNCareer.year(x,()=>{});if(x.job){rises+=x.income>100000;falls+=x.income<100000;assert.ok(x.income>=CNCareer.floor(x));}
   for(const age of [30,40]){const z=make(seed,age);CNCareer.year(z,()=>{});if(!z.job)age===30?youngLayoff++:olderLayoff++;}
 }

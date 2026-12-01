@@ -59,7 +59,11 @@
     const experience=Math.min(.25,(l.careerYears||0)*.008),base=kind==='basic'?.61:kind==='skilled'?.76:.82;
     return Math.round(Math.max(p.minMonthly*12,p.wage*base*(k/1.35)*school*degreeFactor*(1+experience)*Math.exp(random.norm(0,.13))));
   }
-  const earned=l=>Math.round(l.income*(l.job&&!l.retired&&G.CNStudy.active(l)?.7:1));
+  function earned(l){
+    if(!l.job||l.retired)return Math.round(l.income);
+    const studyFactor=G.CNStudy.active(l)?.7:1;
+    return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1));
+  }
   const takeHome=l=>Math.round(earned(l)*(l.job&&!l.retired?.9:1));
   G.CNEconomy={profile,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
 })(typeof window!=='undefined'?window:globalThis);

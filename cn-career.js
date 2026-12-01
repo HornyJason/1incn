@@ -121,10 +121,12 @@
       if(same)same.referral=source;
       else rows.push({job:referral,kind:practice?kind:'skilled',matched:!!practice&&!!major,referral:source});
     }
-    if(!referral&&l.stats.social>=60&&r()<.35+(l.stats.social-60)*.012&&pool.length){
+    const roommate=G.CNHomeStories?.referral(l);
+    const socialNetwork=!referral&&l.stats.social>=60&&r()<.35+(l.stats.social-60)*.012;
+    if(!referral&&(roommate||socialNetwork)&&pool.length){
       const already=new Set(rows.map(row=>row.job[0]));
       const job=pool.find(candidate=>!already.has(candidate[0]));
-      if(job)rows.push({job,kind,network:true});
+      if(job)rows.push({job,kind,network:true,referral:roommate});
     }
     const jobMarket=l.flags.campusJobCity?{...l,city:l.flags.campusJobCity,rural:false,countySeat:null}:l;
     s.offers=rows.map(({job,kind,matched,referral,network},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(jobMarket,kind,job[1],r),company:referral|| (network?'熟人推荐的本地岗位':['本地企业','区域公司','社区门店'][i])}));s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
