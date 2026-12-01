@@ -59,7 +59,7 @@ for(const pref of ['北京市','上海市','贵州省','西藏自治区']) {
 const old=create(19,{settlement:'rural'});
 delete old.birthVillage;delete old.villageFamily;
 const restored=E.hydrate(E.serialize(old));
-assert.ok(E.birthplace(restored).endsWith('乡村'));
+assert.ok(E.birthplace(restored).endsWith('附近的村里'));
 assert.equal(restored.villageFamily,undefined);
 const farm=create(7,{settlement:'rural'});
 farm.fam.home='村里的自建房';farm.fam.estate.homeValue=400000;

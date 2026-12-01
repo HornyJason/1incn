@@ -20,19 +20,19 @@
     const city = place(l.birthPref,l.birthCity), v = l.birthVillage;
     if(l.birthTown){
       const town=l.birthTown, cityName=l.birthCity+'市';
-      return [city,town.county===cityName?'':town.county,town.name+'（镇区）'].filter(Boolean).join(' · ');
+      return city+(town.county===cityName?'':town.county)+town.name;
     }
     if (v) {
       const cityName=l.birthCity+'市';
-      return [l.birthPref,l.birthPref===cityName?'':cityName,v.county===cityName?'':v.county,v.town,v.village].filter(Boolean).join(' · ');
+      return city+(v.county===cityName?'':v.county)+v.town+v.village;
     }
-    return city + (l.origin && l.origin.settlement !== '城区' ? ' · 乡村' : ' · 城区');
+    return city+(l.origin?.settlement!=='城区'?'附近的村里':'城区');
   }
   function trailPlace(l,entry) {
     if(entry.age === 0 || (entry.rural && entry.pref === l.birthPref && entry.city === l.birthCity && l.birthVillage)) return birthplace(l);
-    if(entry.town) return [place(entry.pref,entry.city),entry.town.county===entry.city+'市'?'':entry.town.county,entry.town.name].filter(Boolean).join(' · ');
+    if(entry.town) return place(entry.pref,entry.city)+(entry.town.county===entry.city+'市'?'':entry.town.county)+entry.town.name;
     if(entry.countySeat) return G.CNEconomy.locationName(entry);
-    return place(entry.pref,entry.city) + (entry.rural === true ? ' · 乡村' : entry.rural === false ? ' · 城区' : '');
+    return place(entry.pref,entry.city)+(entry.rural===true?'附近的村里':entry.rural===false?'城区':'');
   }
   function sameHome(l) {
     return G.CNEconomy.sameLocation(l,G.CNEconomy.birthAddress(l));
@@ -89,7 +89,7 @@
       l.fam.parentHH=G.CNHousehold.birthIncome({rural,province:p.name,wealth,livelihood:l.villageFamily.kind});
       l.fam.estate.cash=Math.round(l.fam.estate.cash*l.fam.parentHH/Math.max(1,parentIncome));
     }
-    log(l,'birth',`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日，你出生在${birthplace(l)}的一个家庭。${sex==='M'?'男孩':'女孩'}，${Math.round(l.born.weight*1000).toLocaleString('zh-CN')} 克。`,'good','出生省份按估算出生数加权，乡村占比参考地区常住人口，镇区用游戏抽样，具体家庭随机生成。');
+    log(l,'birth',`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日，你出生在${birthplace(l)}。${sex==='M'?'男孩':'女孩'}，${Math.round(l.born.weight*1000).toLocaleString('zh-CN')} 克。`,'good','出生省份按估算出生数加权，乡村占比参考地区常住人口，镇区用游戏抽样，具体家庭随机生成。');
     if(o.opening==='workshop'&&rural)l.flags.workshopOpening=true;
     if(o.opening==='afterSchool'||o.opening==='workshop'&&!rural)l.flags.afterSchoolOpening=true;
     if (!G.CNCareStory?.birth(l,log,o.opening)) log(l,'family',(G.CNVillageFamily?.birthText(l)||`你和父母住在${l.fam.home}里。`)+`这个家庭的年可支配收入约为${money(l.fam.parentHH)}。`,'neutral','家庭年可支配收入参考本省城乡居民统计，按家庭成员与生计近似折算。');
@@ -187,6 +187,7 @@
   function pendingDecisions(l) {
     if(!l.alive)return [];
     const a=l.age,s=l.stats;
+    const missingChild=G.CNMissingChild?.decisions(l,{dec,opt});if(missingChild)return missingChild;
     const care=G.CNCareStory?.decisions(l,{dec,opt});if(care)return care;
     const villageFamily=G.CNVillageFamily?.decisions(l,{dec,opt});if(villageFamily)return villageFamily;
     const people=G.CNSociety?.decisions(l,{dec,opt,log});if(people)return people;
@@ -330,7 +331,7 @@
   const autoChoice=(l,d)=>l.r.wpick(d.options,o=>Math.max(0,o.w)).i;
   function clampStats(l){for(const k in l.stats)l.stats[k]=clamp(l.stats[k]);l.income=Math.round(Math.max(0,l.income));l.savings=Math.round(l.savings);l.debt=Math.round(Math.max(0,l.debt));}
   const stories={
-    baby:['洗完的小衣服晾在手够不到的地方。你看着袖子一晃一晃，过了半天也没舍得走开。','大人把掉在地上的发圈捡起来。你又把它扔了一回，等着看看还会不会发生同一件事。','有辆载东西的小车经过门口。你追着它的声音看，最后只看见一个拐弯的车尾。','你睡醒后没马上哭，先摸到刚才抓着的那件小衣服，才慢慢坐直。','有人从地上捡了片形状像鱼的叶子。你一路攥着它，回去以后还放在碗沿看。','那天风小，手里的纸带只动了一点点。你把胳膊举高一些，总算看见它直起来。','出门时你坚持自己拎空袋子。回来的时候，袋子里真的多了一样用得上的东西。','到门口前，熟悉的脚步声停了一下。你没等门响，就跑去指给旁边的人看。','大人给你唱了一首总忘词的歌。唱到忘掉的地方，你们就一起哼过去。'],
+    baby:['洗完的小衣服晾在手够不到的地方。你看着袖子一晃一晃，过了半天也没舍得走开。','大人把掉在地上的发圈捡起来。你又把它扔了一回，等着看看还会不会发生同一件事。','你睡醒后没马上哭，先摸到刚才抓着的那件小衣服，才慢慢坐直。','有人从地上捡了片形状像鱼的叶子。你一路攥着它，回去以后还放在碗沿看。','那天风小，手里的纸带只动了一点点。你把胳膊举高一些，总算看见它直起来。','出门时你坚持自己拎空袋子。回来的时候，袋子里真的多了一样用得上的东西。','到门口前，熟悉的脚步声停了一下。你没等门响，就跑去指给旁边的人看。','大人给你唱了一首总忘词的歌。唱到忘掉的地方，你们就一起哼过去。'],
     child:['你在课间和同学玩游戏，直到上课铃响才跑回教室。','你背着书包回家，路过的小店飘出烤红薯的香味。','你在班级活动里完成了自己的任务，有人认真地夸了你。','家人带你坐了一次高铁，你看了一路的田野和房子。','中秋节，大家把月饼切成小块，坐在一起聊家常。','一个下雨的放学日，你看见家人撑着伞站在校门口。','你和朋友约好，长大以后也要经常见面。'],
     teen:['晚自习结束，你和同学一边走一边聊未来。','你第一次觉得，有些烦恼不一定能马上告诉家人。','运动会那天，你为朋友喊到嗓子都哑了。','你在旧书里发现一张很久以前写下的纸条。','一次考试没有发挥好，老师和你一起分析了错题。','毕业合照里，大家笑得有点拘谨，又有点舍不得。','你在夜里听完一张专辑，好像有人说出了你的心事。'],
     young:['你第一次自己交水电费，忽然有了一点长大的实感。','你和朋友在路边吃了一顿夜宵，聊到店家准备收摊。','你在手机上抢到了回家的车票。','你学会了一道家常菜，拍照发进家庭群。','有一天你准时下班，发现傍晚的天空很好看。','你给家人打电话，问起一件小时候总觉得普通的小事。','你坐上去往另一座城市的高铁，开始一次短暂旅行。','你学会把一部分收入存下来，给自己多一点选择。'],
@@ -341,15 +342,16 @@
   function step(l){
     if(!l.alive||pendingDecisions(l).length)return false;
     const r=l.r,s=l.stats;l.age++;l.year=l.born.y+l.age;const a=l.age,openingSavings=l.savings,beforeAbility={...s};
+    const separated=G.CNMissingChild?.separated(l);
     if(a===3||a===4)G.CNLocal.kindergartenYear(l,log);
-    if(a===6){l.edu={stage:'elem',label:'小学',school:l.town?l.town.name+'中心小学':l.rural?(l.birthVillage?.town||'乡镇')+'中心小学':l.city+'某小学'};log(l,'school',l.town?'你从镇街走到中心小学。门口卖包子的刚揭开蒸笼，家人让你下午放学在老地方等。':l.rural?'你背着新书包，沿着熟悉的小路走到乡镇小学。开学第一天，有同学在门口等你一起进去。':'你背着新书包走进小学，开始了自己的学生时代。','good');}
+    if(a===6){l.edu={stage:'elem',label:'小学',school:l.town?l.town.name+'中心小学':l.rural?(l.birthVillage?.town||'乡镇')+'中心小学':l.city+'某小学'};log(l,'school',separated?'暂住的地方安排你到附近的小学读书。老师先帮你领了一套课本。':l.town?'你从镇街走到中心小学。门口卖包子的刚揭开蒸笼，家人让你下午放学在老地方等。':l.rural?'你背着新书包，沿着熟悉的小路走到乡镇小学。开学第一天，有同学在门口等你一起进去。':'你背着新书包走进小学，开始了自己的学生时代。','good');}
     if(a===12){l.edu={stage:'jhs',label:'初中',school:l.town?l.town.name+'中学':l.rural?(l.birthVillage?.town||'乡镇')+'中学':l.city+'某中学'};log(l,'school',l.town?'你开始在镇上读初中。放学比小学时晚了，有同学得赶回村的车，你可以走路回家。':l.rural?'你开始去镇上读初中。放学后，还得算着末班车的时间。':'你进入初中，科目变多了，也开始有自己的小秘密。','good');}
     if(a>=6&&a<18&&!l.job)s.know+=Math.max(0,r.norm(l.focus==='学习'?1.25:.85,.3))*clamp(1-s.know/130,.25,1);
     if(['univ','college','grad'].includes(l.edu.stage)&&a<=(l.flags.gradAge||22))s.know+=Math.max(0,r.norm(1.1,.35));
     G.CNEducation.sitSchoolExam(l,log);
     if(a>=25&&l.focus!=='学习'&&!l.flags.furtherStudy)s.know-=.04+(s.know>60?.04:0);
     if(!l.edu.funding&&a===(l.flags.gradAge||-1))log(l,'school',`你完成了${l.flags.degree||'技能'}学习，站在新的起点。`,'good');
-    G.CNFamilyChanges?.year(l,log);
+    if(!separated)G.CNFamilyChanges?.year(l,log);
     G.CNWorld.year(l,log);
     if(l.job&&!l.retired){G.CNCareer?.year(l,log);if(r.chance(.045)){const cost=r.int(1000,7000);l.savings-=cost;log(l,'money',`计划外的支出让你花了${money(cost)}，你重新调整了这一年的预算。`,'neutral');}}
     if(l.flags.retireAt&&a>=l.flags.retireAt&&!l.retired){G.CNPension.retire(l);log(l,'work','你结束了全职工作。第一次不用定闹钟的周一，还是醒得很早。','good');}
@@ -363,10 +365,11 @@
         p.alive=false;p.deathAge=p.age0+a;s.happy-=12;G.CNSociety.onParentDeath(l,key,log);
       }
     }
-    G.CNSociety.year(l,log);G.CNFamily?.year(l,log);G.CNCityStories.year(l,log);G.CNAssets.clearAffordableDebt(l,log);
+    if(!separated){G.CNSociety.year(l,log);G.CNFamily?.year(l,log);G.CNCityStories.year(l,log);}
+    G.CNAssets.clearAffordableDebt(l,log);
     if(l.retired&&l.focus==='事业')l.focus='平衡';
     const group=a<6?'baby':a<13?'child':a<19?'teen':a<35?'young':a<62?'adult':'old';
-    if(r.chance(.72)){
+    if(!separated&&r.chance(.72)){
       const vignette=G.CNLocal.contextualStory(l,group,stories[group]);
       if(vignette){log(l,group==='baby'?'family':'story',vignette);s.happy+=r.norm(.8,1.2);}
     }
@@ -404,6 +407,7 @@
     if(x.edu.campus!=null&&!G.CNEducation.validCampus(x.edu.campus))fail();
     if(G.CNAcademics&&!G.CNAcademics.valid(x))fail();
     if(G.CNHomeStories?.valid&&!G.CNHomeStories.valid(x))fail();
+    if(G.CNMissingChild&&!G.CNMissingChild.valid(x))fail();
     const funding=x.edu.funding;
     if(funding&&(!Number.isInteger(funding.startAge)||!finite(funding.startAge,18,x.age)||!Number.isInteger(funding.yearsWorked)||!finite(funding.yearsWorked,0,x.age-funding.startAge)||funding.delayed!=null&&funding.delayed!==true||funding.outcome!=null&&!['completed','unfinished'].includes(funding.outcome)))fail();
     if(G.CNParentCare&&!G.CNParentCare.valid(x))fail();

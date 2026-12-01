@@ -62,7 +62,7 @@
   $('#homeMap').innerHTML=mapSVG();
   function seed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
   function newLife(options={}){save();backupCurrent();S.life=E.createLife({seed:seed(),pref:options.pref,opening:options.opening});S.progress=0;S.speed=1;$$('[data-speed]').forEach(b=>{const on=b.dataset.speed==='1';b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});S.feedExpanded=false;S.life.started=false;save();renderBirth();go('birth');}
-  function renderBirth(){const l=S.life;$('#jmap').innerHTML=mapSVG(l.birthPref);$('#bPlace').textContent=E.birthplace(l);$('#bTime').textContent=`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日 · ${l.sex==='M'?'男孩':'女孩'} · ${Math.round(l.born.weight*1000).toLocaleString('zh-CN')} 克 · 接生地点：${l.born.place}`;$('#birthTags').innerHTML=[l.origin.settlement,l.origin.family,...(isAdopted(l)?['收养家庭']:[]),'初始知识 '+Math.round(l.snaps[0]?.know??l.stats.know)+' / 100 · 学习起点','初始社交 '+Math.round(l.snaps[0]?.social??l.stats.social)+' / 100'].map(t=>`<span>${esc(t)}</span>`).join('');$('#inSei').value=l.name.sei;$('#inMei').value=l.name.mei;$('#bFamily').innerHTML=familyRows(l,true);$('#familyMood').textContent=l.villageFamily?CNVillageFamily.summary(l):isAdopted(l)?'家里为你腾出了一个抽屉，慢慢装满属于你的东西。':['家人亲近 · 一起吃饭，慢慢长大','热热闹闹 · 屋子里有说有笑','安安静静 · 普通日子里的陪伴'][l.seed%3];CNAnimation.birth(l);}
+  function renderBirth(){const l=S.life;$('#jmap').innerHTML=mapSVG(l.birthPref);$('#bPlace').textContent=E.birthplace(l);$('#bTime').textContent=`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日，${l.sex==='M'?'男孩':'女孩'}，${Math.round(l.born.weight*1000).toLocaleString('zh-CN')} 克，接生地点 ${l.born.place}`;$('#birthTags').innerHTML=[...(l.birthTown?[]:[l.origin.settlement]),l.origin.family,...(isAdopted(l)?['收养家庭']:[]),'初始知识 '+Math.round(l.snaps[0]?.know??l.stats.know)+' / 100','初始社交 '+Math.round(l.snaps[0]?.social??l.stats.social)+' / 100'].map(t=>`<span>${esc(t)}</span>`).join('');$('#inSei').value=l.name.sei;$('#inMei').value=l.name.mei;$('#bFamily').innerHTML=familyRows(l,true);$('#familyMood').textContent=l.villageFamily?CNVillageFamily.summary(l):isAdopted(l)?'家里为你腾出了一个抽屉，慢慢装满属于你的东西。':['家人亲近 · 一起吃饭，慢慢长大','热热闹闹 · 屋子里有说有笑','安安静静 · 普通日子里的陪伴'][l.seed%3];CNAnimation.birth(l);}
 
   $('#btnBorn').onclick=()=>newLife();
   for(const p of D.provinces){const o=document.createElement('option');o.value=p.name;o.textContent=p.name;$('#openingProvince').append(o);}
@@ -97,7 +97,7 @@
   function holdChoice(){S.paused=true;S.choice=null;renderControls();save();toast('选择已保留，点击顶部“继续”再决定。');}
   const stats=[['health','健康','#5c8a5a'],['happy','心情','#c77b54'],['know','知识','#497aaa'],['social','社交','#8d70a2']];
   function renderLife(){const l=S.life;if(!l)return;
-    $('#lName').textContent=E.nameOf(l);$('#lWhere').textContent=`${l.sex==='M'?'男':'女'} · ${E.birthplace(l)}出生${E.sameHome(l)?'':' · 现居'+E.trailPlace(l,{age:l.age,...CNEconomy.address(l)})}`;$('#lStatus').textContent=E.statusLabel(l);
+    $('#lName').textContent=E.nameOf(l);$('#lWhere').textContent=`${l.sex==='M'?'男':'女'}，出生于${E.birthplace(l)}${E.sameHome(l)?'':'，现居'+E.trailPlace(l,{age:l.age,...CNEconomy.address(l)})}`;$('#lStatus').textContent=E.statusLabel(l);
     $('#lAge').textContent=l.age;$('#lYear').textContent=l.year+'年';$('#sbAge').textContent=l.age;$('#sbYear').textContent=l.year+'年';$('#sbChar').innerHTML=CN_PIXEL.pixelChar(l);
     selectWidgets.get('selFocus').update(l.focus);CNAnimation.update({...l,log:l.log.filter((e,i)=>CNPlayback.visible(l,i))});
     $('#stats').innerHTML=stats.map(([k,n,c])=>`<div class="stat"><span class="lbl">${n}</span><b>${Math.round(l.stats[k])}</b><div class="bar"><i style="width:${l.stats[k]}%;background:${c}"></i></div></div>`).join('');
@@ -144,6 +144,7 @@
     return `<details class="cn-income-context"><summary>这个数怎么算的？</summary><p>2025 年${esc(l.birthPref)}${rural?'农村':'城镇'}居民人均年可支配收入为 ${mean.toLocaleString('zh-CN')} 元。游戏按城镇三份、农村两份半人均收入折算，再考虑家里的生计和收入差异。这家人的收入折合全家每月约 ${Math.round(l.fam.parentHH/12).toLocaleString('zh-CN')} 元。</p><a href="${esc(data.url)}" target="_blank" rel="noopener">查看本省数据来源</a></details>`;
   }
   function familyRows(l,birth=false){const f=l.fam,parentCare=window.CNParentCare?.summary(l);
+    if(!birth&&window.CNMissingChild?.separated(l))return '<dt>家里人</dt><dd>工作人员还在找</dd><dt>目前住处</dt><dd>'+esc(l.city)+'的临时安置点</dd>';
     const parent=p=>p?`${esc((p.sei||'')+p.name)} · ${p.alive?(p.age0+l.age)+' 岁 · '+esc(p.job.title)+' · 健康 '+Math.round(p.health??75):'享年 '+(p.deathAge??p.age0+l.age)+' 岁'}`:'暂无记录';
     const home=birth?f.home:CNFamily.residence(l);
     const studying=['grad','univ','college'].includes(l.edu.stage);

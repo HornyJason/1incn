@@ -276,8 +276,8 @@
       const both=l.fam.mother.alive&&l.fam.father.alive;
       const who=both?'爸妈':l.fam.mother.alive?'妈妈':'爸爸';
       const fare=wage?Math.max(160,Math.round(l.income/450)):160;
-      return dec(l,'homeParentVisit',who+'来住两晚，带了半只冰箱的菜',
-        who+'嘴上说可以自己逛。下午你收到一张小区门口的照片，问该从哪边走回家。冰箱上还有一张纸，嘱咐你先吃带来的饺子。',[
+      return dec(l,'homeParentVisit',who+'带来的菜塞满了半个冰箱',
+        who+'来你这儿住两晚。早上想自己逛逛菜市场，下午却发来一张小区门口的照片：“我从这个门进去，往哪边走？”',[
           opt(wage?'请半天假，先把人接回家':'去门口接人，把回来那条路走一遍','当年支出 '+money(fare)+'，家人记下这次接待',()=>{
             cash(l,-fare,'homeStoryOut');return '你接到人以后没有马上回去，陪着沿平时那条路又走了一次。回家时，家里人已经能先指给你看在哪儿转弯。';
           },2),

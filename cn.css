@@ -383,6 +383,9 @@ html:has(#assetDialog[open]),body:has(#assetDialog[open]) { overflow:hidden; ove
 #feedbackDialog h3 { margin:0; }
 #feedbackDialog blockquote { margin:0 0 14px; padding:10px 12px; border-left:2px solid var(--accent); background:var(--accent-soft); overflow-wrap:anywhere; max-height:8rem; overflow:auto; }
 #feedbackDialog textarea { margin-top:6px; }
+@media (max-width:700px), (hover:none) and (pointer:coarse) {
+  .cn-dialog textarea,.cn-interest-plan input,.cn-openings select { font-size:16px; }
+}
 #feedbackStatus { min-height:1.3rem; margin-bottom:0; }
 #modal>.sheet>.cn-mark-entry { position:absolute; left:12px; top:10px; z-index:4; }
 #modal.phonemode>.sheet>.cn-mark-entry,#modal.papermode>.sheet>.cn-mark-entry {

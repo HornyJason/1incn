@@ -36,12 +36,17 @@
     const fee=quote(l),setup=same?350:650;
     const set=(mode,extra={})=>{l.kinship.childcare={mode,id:k.id,since:l.age,...extra};};
     const choices=[];
-    choices.push(opt(l.job&&!l.retired?'我改半天班，剩下时间带孩子':'我先在家带孩子',
-      l.job&&!l.retired?'照护期间我的工资减半':'开始工作后，照护期间工资减半',()=>{
-        set('self');return '你把接送和做饭的时间排进了每天的日程。晚上的班暂时接不了了。';
+    const monthly=n=>Math.round(n/12).toLocaleString('zh-CN')+' 元';
+    const halfPay=n=>'税前月薪 '+monthly(n)+' → '+monthly(n/2);
+    const working=l.job&&!l.retired;
+    choices.push(opt(working?'我改做兼职，腾出时间带孩子':'我先在家带孩子',
+      working?halfPay(l.income):'目前没上班，带娃期间上班按半薪计算',()=>{
+        set('self');
+        return working?'你和单位约好暂时少上班，把空出来的时间用来带孩子。':'这段时间你先在家带孩子。家里的日常开支按现有收入来算。';
       },2));
-    if(l.spouse)choices.push(opt('让'+l.spouse.name+'改半天班','照护期间伴侣工资减半',()=>{
-      set('spouse',{name:l.spouse.name});return l.spouse.name+'向单位改了排班。你们约好，月底把少领的工资一起算进家用。';
+    if(l.spouse)choices.push(opt('和'+l.spouse.name+'商量，由对方做兼职带孩子',halfPay(l.spouse.income),()=>{
+      set('spouse',{name:l.spouse.name});
+      return l.spouse.name+'同意先做兼职。你们把接下来每个月少领的工资重新算进了家用。';
     },2));
     choices.push(opt('请一位全职育儿嫂','每月 '+money(fee)+'，全年 '+money(fee*12),()=>{
       set('nanny');return '你们选定了长期白班，每月发工资。这笔钱在孩子上托班或上学之前都要留出来。';
@@ -59,10 +64,12 @@
             '同意过来住一阵。你整理出睡觉的地方，把车票和家用一起安排了。');
         },2));
     }
-    const text=refusal?'带孩子的人还没定下来。长辈能偶尔帮忙，工作日还得有人负责。':
-      (previous?'原先帮你带孩子的人腾不出手了。':k.name+'已经到家了。')+
-      '白天谁来接手？你算了算排班和家里的钱。';
-    return [dec(l,id,refusal?'长辈带不了，换个办法':'孩子到家了，白天谁带？',text,choices)];
+    const title=refusal?'长辈带不了，换个办法':previous?'接下来谁来带孩子？':
+      k.adopted?'孩子接回家了，白天谁带？':'孩子出生了，白天谁带？';
+    const text=refusal?'长辈只能偶尔搭把手，工作日还得另外安排。':
+      (previous?'原来白天帮你带孩子的人不能继续了。':k.adopted?'你刚把'+k.name+'接回家。':k.name+'刚出生。')+
+      '工作日白天得有人带，你打算怎么安排？';
+    return [dec(l,id,title,text,choices)];
   }
   function wage(l,mode){
     const selected=plan(l);

@@ -23,7 +23,8 @@ for(const row of CN_DATA.provinces){
   const l=make(59,'town',row.name);
   assert.ok(l.birthTown&&l.town&&!l.rural&&!l.birthVillage&&!l.villageFamily,row.name);
   assert.equal(l.origin.settlement,'镇区');
-  assert.match(E.birthplace(l),/镇（镇区）$/);
+  assert.match(E.birthplace(l),/镇$/);
+  assert.doesNotMatch(E.birthplace(l),/·|镇区/);
   assert.ok(E.sameHome(revive(l)));
   assert.equal(CNEconomy.profile(l).tier,'镇区');
   const urban={...l,town:null};

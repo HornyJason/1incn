@@ -61,7 +61,7 @@
 
   function moveWithFamily(l) {
     const f=l.villageFamily,d=f.destination;
-    if (!f.away.some(k=>l.fam[k].alive)) return '家里的安排有了变化，你先跟照护自己的亲人商量下一步。';
+    if (!f.away.some(k=>l.fam[k].alive)) return '家里的安排有了变化，你先跟平时带你的家人商量。';
     f.route='moved';l.pref=d.pref;l.city=d.city;l.rural=false;l.flags.livesWithParents=true;
     l.trail.push({age:l.age,pref:d.pref,city:d.city,rural:false});
     if (l.edu.stage==='elem') l.edu.school=d.city+'某小学';
@@ -75,12 +75,12 @@
     const away=f.away.filter(k=>l.fam[k].alive);
     if (away.length && l.age===5 && !l.done.villageBeforeSchool) {
       const city=f.destination.city, worker=away.map(k=>parentName[k]).join('和');
-      return [dec(l,'villageBeforeSchool','开学以后，在哪儿叫你起床？',
-        worker+'从'+city+'打来电话。大人们把当地入学和老家的照护都打听清楚，问你想跟谁过日子。',[
+      return [dec(l,'villageBeforeSchool','上小学，要不要搬去和爸妈住？',
+        worker+'从'+city+'打来电话。再过一年就要上小学了。你可以搬过去读书，也可以留在老家，继续跟'+carers(l)+'住。家里问你更想去哪儿。',[
         opt('想去一起生活，请大人安排搬家','随迁到'+city+'，入读当地学校，社交 +3',moveWithFamily),
         opt('先留在老家，放假去探亲','留在原学校片区，记下假期往返的约定，心情 +3',l=>{
           f.route='visits';l.stats.happy+=3;
-          return '家里把下次放假的日子圈起来。你画了张床放在哪里的小图，请'+city+'那头的人照着收拾。';
+          return '家里把下次放假的日子圈起来。你问能不能在那里也留一只枕头，下次去的时候用。';
         },2),
         opt('在熟悉的地方读书，固定时间通话','在老家上学，约好每周聊一件小事，社交 +3',l=>{
           f.route='calls';l.stats.social+=3;
@@ -97,7 +97,7 @@
           l.fam[key].job.title='镇上商店店员';l.flags.livesWithParents=true;l.stats.happy+=4;
           return who+'原本就在等镇上商店的回信。这回接下工作，留在老家。放学路过柜台，你可以探头打声招呼。';
         }),
-        opt('继续两头来往','维持现有照护和学校，社交 +3',l=>{
+        opt('继续两头来往','继续在老家上学，社交 +3',l=>{
           l.stats.social+=3;
           return '你说出了最舍不得的人，也听到了大人留下工作的理由。大家留了份彼此的时间表，下次有人换班就及时说。';
         },2)])];
