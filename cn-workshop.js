@@ -40,7 +40,7 @@
       function qualify() { w.practised = true; }
       let project;
       if (w.route === 'repair') {
-        project = opt('用周末整修一批旧自行车', '工钱 600 元，之后求职可应聘自行车维修技师', () => {
+        project = opt('用周末整修一批旧自行车', '工钱 600 元，之后求职可应聘镇上自行车维修工', () => {
           qualify(); l.savings += 600;
           if (l.finances?.year === l.year) { l.finances.sideJobs = (l.finances.sideJobs || 0) + 600; l.finances.balance += 600; }
           return '邻居托你把几辆旧车修好，准备给开学的孩子们骑。交走最后一辆时，你收到了 600 元。';
@@ -78,7 +78,7 @@
     if(!l.workshop?.practised)return null;
     if(l.rural&&!l.flags.campusJobCity)return {repair:['镇上自行车维修工',1.08],draw:['农机配件店店员',.95],listen:null}[l.workshop.route];
     if(l.town)return null;
-    return {repair:['自行车维修技师',1.08],draw:['技术图解制作员',1.20],listen:['口述访谈项目助理',1.10]}[l.workshop.route];
+    return {repair:null,draw:['技术图解制作员',1.20],listen:['口述访谈项目助理',1.10]}[l.workshop.route];
   }
   function valid(l) {
     const w = l.workshop;

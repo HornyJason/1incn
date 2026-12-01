@@ -33,7 +33,7 @@
   function enqueue(l,id,name,kind,text){const s=normalize(l);if(l.done['gift_'+id]||s.pendingGifts.some(p=>p.id===id))return;s.pendingGifts.push({id,name,kind,text});}
   const activities=[
     {interest:'动手制作',first:'用纸板做一架会转的风车',early:'试了三个大小的叶片，终于让风车在窗边转起来了',earlyEcho:'拿出去年剩下的纸板，这回自己给风车加了一个底座',
-      project:'想修好一辆旧自行车，已经列出要学的几件事',help:'陪孩子去修车铺问问师傅',later:'记下了师傅示范的步骤，回来先学会了给链条上油',laterEcho:'在车棚帮同学调好了车座，工具用完一件件放回了原处'},
+      project:'想做个能夹在床头的阅读灯，试了两次竹夹都往下掉',help:'给孩子找些废料，陪着试不同的夹法',later:'拿旧衣夹和软垫试了一遍，终于把灯夹稳了，合上书不用再摸黑下床',laterEcho:'把第一版歪掉的夹子也留着，后来做小书架时正好拿来固定木片'},
     {interest:'画画',first:'给常走的小路画一张地图',early:'把面馆、树和总在晒太阳的小猫都画进了地图',earlyEcho:'又画了一版地图，这回连雨天避开水坑的小路也标出来了',
       project:'想给校刊画一组插图，第一稿画完了，还没想好要不要投稿',help:'帮孩子找一位愿意看初稿的读者',later:'听过读者的意见，挑了自己最喜欢的一幅寄给校刊',laterEcho:'给你看新画的封面，纸上那扇窗户和家里的一模一样'},
     {interest:'自然观察',first:'去找屋檐下燕子衔来的泥',early:'在路对面看了一会儿鸟窝，回家凭记忆画出了它的位置',earlyEcho:'记住了去年见到燕子的日子，今年又在同一处张望了好几回',
@@ -138,7 +138,8 @@
       if(!choice)return;
       const activity=activities.find(a=>a.interest===child.interest);
       if(activity){
-        const follow=teen?activity.laterEcho:activity.earlyEcho;
+        const oldRepair=teen&&l.choices.some(c=>c.id==='childProject_'+child.id&&c.label==='陪孩子去修车铺问问师傅');
+        const follow=oldRepair?'把前一年用过的工具收进同一个盒子，借给同学时也没漏掉那把小扳手':teen?activity.laterEcho:activity.earlyEcho;
         log(l,'family',name+follow+'。','good');
       }else{
         const follow=early?'把一只装满小东西的铁盒递给你看：一张车票、半截彩绳，还有一片很薄的叶子。':'在散步时告诉你，最近原本排满的周末终于能和朋友见一面了。';
