@@ -7,17 +7,15 @@
   const opts = d => d.options.map(o => ({i:o.i,label:o.label,hint:o.hint || ''}));
   // 展示文案只读人生状态；不消耗模拟随机数，不改变下一年的结果。
   function describe(l, d) {
-    const parent = l.fam.mother.alive ? '妈妈' : l.fam.father.alive ? '爸爸' : '亲友',desk=G.CNSociety.friend(l),pal=G.CNSociety.friend(l,'friend');
+    const parent = l.fam.mother.alive ? '妈妈' : l.fam.father.alive ? '爸爸' : '亲友',pal=G.CNSociety.friend(l,'friend');
     const common = {id:d.id,title:d.title,text:d.text,age:l.age,year:l.year,name:name(l),surname:l.name.sei,options:opts(d)};
     const kinds = {
-      schoolLetter:l.seed%2===0?{kind:'notice',doc:'毕业同学录',from:`小学同桌 ${desk.name}`,msgs:[`${name(l)}同学：`,'最难忘的事：课间一起跑去操场，回教室时总是踩着铃声。','想对你说：希望你去新的学校，也能遇到聊得来的朋友。','我们的约定：以后见面，讲讲各自去过的地方。','这一页，留给你写下我们的故事。']}:{kind:'letter',from:`小学同桌 ${desk.name}`,msgs:[`${name(l)}：`,`毕业纪念册传到我这里的时候，我想了半天，不知道写什么。`,`还记得我们趁课间跑去操场吗？你说以后要去看看很远的地方。`,`上了初中，也别忘了给我写信。祝你暑假快乐！`]},
       interest:{kind:'notice',doc:d.title,from:'课桌上的活动单',msgs:[d.text]},
       schoolLife:{kind:'notice',doc:d.title,from:'班主任',msgs:[d.text]},
       zhongkao:{kind:'exam',doc:'中考志愿确认表',head:`${l.year} 年高中阶段学校招生`,sub:'升学意向'},
       further:{kind:'exam',doc:l.edu.stage==='hs'?'高考志愿确认表':'毕业去向意向表',head:`${l.year} 年毕业生去向登记`,sub:'下一步的选择'},
       major:{kind:'exam',doc:'专业志愿表',head:`${l.year} 年高校招生志愿`,sub:'专业意向'},
       postgrad:{kind:'exam',doc:'毕业去向登记表',head:`${l.year} 届毕业生`,sub:'继续深造 / 就业'},
-      jobEntry:{kind:'mail',from:'招聘与就业服务',msgs:['你的求职进度有了新消息。','校园招聘、岗位培训、技术服务，不同的方向已经摆在眼前。第一份工作，你想怎样开始？']},
       social:{kind:'line',from:pal.alive?G.CNSociety.personLabel(pal,l):'社区的朋友',msgs:[d.text]},
       festival:{kind:'call',from:parent,video:true,msgs:['喂，听得见吗？最近忙不忙？','快过年了，家里已经开始准备年夜饭了。','今年怎么安排呀？不管回不回来，都记得好好吃饭。']},
       marriage:{kind:'sign',doc:'共同生活意愿书',terms:[`当事人：${name(l)}、${l.partner?.name || '伴侣'}`,'认真讨论居住安排、家庭开支与彼此的生活期待。','尊重双方意愿，共同承担生活责任。','认真照顾彼此，也为未来留出余地。']},
@@ -26,15 +24,11 @@
       career:{kind:'sign',doc:'职业发展意向确认书',terms:[`当前岗位：${l.job?.title || '工作岗位'}`,'你可以继续投入职业发展，也可以学习新的技能。','请结合自己的健康、家庭与生活期待作决定。','把想清楚的选择写下来。']},
       housing:{kind:'sign',doc:'居住安排确认单',terms:[`居住城市：${l.city}`,'可选择租住、购买住房或回到家庭住处过渡。','购房支出、借款与后续还款以选项和账本为准。','留出应急资金，再决定接下来的住处。']},
       retirement:{kind:'sign',doc:'退休生活安排意向书',terms:[`姓名：${name(l)}　年龄：${l.age} 岁`,'决定接下来几年的工作与休息安排。','可以选择渐渐放慢，也可以继续当前的工作。','认真安排往后的收入、住处和陪伴。']},
-      later:{kind:'letter',from:'写给自己',msgs:[l.name.mei+'：',d.text,'哪些时刻想和人分享，哪些时间想留给自己？在这里记下一件吧。']},
-      laterReturn:{kind:'letter',from:'生活手记',msgs:[d.text,'把今天想做的事也记下来。']},
-      queerCrush:{kind:'letter',from:'写给自己的信',msgs:['有些心事，先写下来也好。',`我发现，自己会留意那个${l.sex==='M'?'男生':'女生'}的消息。想和对方多说两句话，见到时又会有点紧张。`,'这些感觉并不需要立刻向谁解释。什么时候说、向谁说，都可以慢慢决定。']},
       sameConfession:{kind:'line',from:pal.alive?pal.name:'一位信任你的朋友',msgs:['有件事想认真和你说。','我对你的喜欢，好像已经超出了朋友的感情。','你不用勉强自己，也不用急着回答。我会尊重你的感受。']}
     };
     const dynamic=d.id.startsWith('grandcare_')?{kind:'call',from:l.kinship.care.name,msgs:[`最近照顾${l.kinship.care.grandchild}有点忙不过来，想和你商量件事。`,`你愿不愿意搬到${l.kinship.care.city}，来我们家住一阵，帮忙带带孩子？`,'先看你的身体和安排，不方便也没关系。']}:d.id.startsWith('gift_')?{kind:'notice',doc:d.title,from:l.kinship.pendingGifts[0].name,msgs:[d.text]}:d.id.startsWith('adoption_')?{kind:'notice',doc:'领养申请回信',from:'领养服务窗口',msgs:[d.text]}:d.id==='collegeChoices'||d.id==='examRetry'||d.id.startsWith('examAgain_')?{kind:'exam',doc:d.title,head:`${l.year} 年升学安排`,sub:'确认志愿'}:d.id==='admission'?{kind:'notice',doc:'录取查询',from:'招生信息查询',msgs:[d.text]}:d.id.startsWith('civilResult_')?{kind:'notice',doc:'招录结果通知',from:'招录单位',msgs:[d.text]}:d.id.startsWith('relationship_')?{kind:'line',from:l.romance.candidate.role?G.CNSociety.personLabel(l.romance.candidate,l):l.romance.candidate.name,msgs:l.romance.candidate.confession?['有件事一直想亲口告诉你。','我喜欢的是同性，也一直对你有超出朋友的感情。','你不用勉强自己，我会尊重你的回答。']:['和你在一起的时候，我总觉得很自在。','我想认真问问你，愿不愿意和我试着交往？','不用急着回答，告诉我你真实的想法就好。']}:d.id.startsWith('proposal_')?{kind:'letter',from:l.partner.name,msgs:['这几年一起经历的事，我一直记在心里。','我想和你商量往后的日子，住在哪里，怎样照顾彼此。','你愿意和我一起，把这个家慢慢安顿好吗？']}:null;
-    const special = d.id.startsWith('severance_')?{kind:'notice',doc:'裁员通知',from:'原单位人事部',msgs:[`${name(l)}：`,d.text,'请确认接下来的结算安排。']}:d.id.startsWith('jobSearch_')?{kind:'mail',from:'招聘与就业服务',msgs:[d.text,'选一份适合现在的工作，也可以先休整一阵。']}:d.id.startsWith('out_') ? {kind:'line',from:d.id==='out_family'?parent:d.id==='out_friends'?'信任的朋友':'信任的同事',msgs:['你说有件重要的事想聊，我在听。','如果现在还没准备好，也可以以后再说。']} : null;
+    const special = d.id.startsWith('severance_')?{kind:'notice',doc:'裁员通知',from:'原单位人事部',msgs:[`${name(l)}：`,d.text,'请确认接下来的结算安排。']}:d.id.startsWith('jobSearch_')?{kind:'sheet'}:d.id.startsWith('out_') ? {kind:'line',from:d.id==='out_family'?parent:d.id==='out_friends'?'信任的朋友':'信任的同事',msgs:['你说有件重要的事想聊，我在听。','如果现在还没准备好，也可以以后再说。']} : null;
     const replies={
-      schoolLetter:[{say:'信收到啦！等我到了新学校，就给你写信。',reply:'那就说好了。下次见面，要告诉我新学校是什么样的。'},{say:'谢谢你的信。我会好好收着的！',reply:'暑假快乐，我们开学再见。'}],
       festival:[{say:'我回去，留着肚子吃家里的饭。',reply:'好，路上慢点，我们等你。'},{say:'今年想和朋友一起过，到时候给家里打视频。',reply:'也好，记得把饭吃热乎，别一个人凑合。'},{say:'这阵子先忙工作，过了年再回去多住几天。',reply:'行，什么时候回来都给你留着房间。'}],
       children:[{say:'我们一起做好准备，也一起分担照料。',reply:'嗯，不是一个人的事，我们一起慢慢来。'},{say:'先把现在的日子过好，过阵子再认真聊。',reply:'好，不急，我们都想清楚再说。'},{say:'我想把心力留给彼此和现在的生活。',reply:'谢谢你认真说出来，我们一起把日子过好。'}],
       sameConfession:[{say:'谢谢你愿意告诉我。但我没有同样的感情，不能勉强答应。',reply:'谢谢你认真回答。我明白了，也会照顾好自己的感受。'},{say:'我没有同样的心动。我们先留一点空间，好吗？',reply:'好，我尊重你的边界。'}]

@@ -47,7 +47,7 @@
     const localHospital=village?.county?.endsWith('县')?'县城的综合医院产科':village?.county?.endsWith('区')?'区里的综合医院产科':'附近的综合医院产科';
     const facilities=rural?[localHospital,'当地妇幼保健院产科','市里的综合医院产科','有产科的中心卫生院']:['当地妇幼保健院产科','附近的综合医院产科','市妇幼保健院产科'];
     const facility=base.R(l.seed ^ 0x42495254).pick(facilities);
-    const date=new Date(o.date||Date.now()),parentIncome=G.CNHousehold.income({rural,province:p.name,wealth});
+    const date=new Date(o.date||Date.now()),parentIncome=G.CNHousehold.birthIncome({rural,province:p.name,wealth});
     const initialKnowledge=base.R(l.seed^0x4b4e4f57).int(5,50);
     const initialSocial=base.R(l.seed^0x534f4349).int(5,50);
     l.learningStart=initialKnowledge;
@@ -65,9 +65,13 @@
     G.CNLocal.normalize(l);
     if(rural) l.origin.settlement='乡村';
     G.CNVillageFamily?.create(l);
+    if(l.villageFamily){
+      l.fam.parentHH=G.CNHousehold.birthIncome({rural,province:p.name,wealth,livelihood:l.villageFamily.kind});
+      l.fam.estate.cash=Math.round(l.fam.estate.cash*l.fam.parentHH/Math.max(1,parentIncome));
+    }
     log(l,'birth',`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日，你出生在${birthplace(l)}的一个家庭。${sex==='M'?'男孩':'女孩'}，${Math.round(l.born.weight*1000).toLocaleString('zh-CN')} 克。`,'good','出生省份按估算出生数加权，省内城乡参考乡村常住人口占比，具体家庭随机生成。');
     if (o.opening === 'workshop') l.flags.workshopOpening = true;
-    if (!G.CNCareStory?.birth(l,log,o.opening)) log(l,'family',(G.CNVillageFamily?.birthText(l)||`你和父母住在${l.fam.home}里。`)+`这个家庭的年可支配收入约为${money(parentIncome)}。`,'neutral','家庭年可支配收入参考本省城乡居民统计，以三口之家近似折算，并抽取家庭间差异。');
+    if (!G.CNCareStory?.birth(l,log,o.opening)) log(l,'family',(G.CNVillageFamily?.birthText(l)||`你和父母住在${l.fam.home}里。`)+`这个家庭的年可支配收入约为${money(l.fam.parentHH)}。`,'neutral','家庭年可支配收入参考本省城乡居民统计，按家庭成员与生计近似折算。');
     if(r.chance(.33)) l.fam.siblings.push({name:r.pick(D.given[r.chance(.5)?'M':'F']),age:r.int(2,7)});
     G.CNLocal.init(l);
     if(rural) l.origin.settlement='乡村';
@@ -77,17 +81,17 @@
   const socialFactor=l=>l.age<18||['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||22)?1.35:.45;
   const progressRate=.6;
   function integerStats(text){
-    return text.replace(/(健康|心情|知识|社交) ([+−-])(\d+\.\d+)/g,(_,label,sign,n)=>
-      Number(n)<1?label+(sign==='+'?'小幅提升':'小幅下降'):label+' '+sign+Math.round(Number(n)));
+    return text.replaceAll('知识小幅提升','知识 +1').replace(/(健康|心情|知识|社交) ([+−-])(\d+\.\d+)/g,(_,label,sign,n)=>
+      label+' '+sign+Math.round(Number(n)));
   }
   function choiceGain(key,raw,social){
     const prior=Math.max(1,Math.round(raw*(key==='know'?.4:social)));
-    return prior*progressRate;
+    return Math.max(1,Math.round(prior*progressRate));
   }
-  function slowProgress(l,before,social=null){
+  function slowProgress(l,before,social=null,explicit=false){
     for(const key of ['know','social']){
       const delta=l.stats[key]-before[key];
-      if(delta>0)l.stats[key]=before[key]+(social==null?delta*progressRate:choiceGain(key,delta,social));
+      if(delta>0)l.stats[key]=before[key]+(social==null?(explicit?Math.max(1,Math.round(delta*progressRate)):delta*progressRate):choiceGain(key,delta,social));
     }
   }
   const opt=(label,hint,apply,w=1)=>({label,hint,apply,w});
@@ -102,11 +106,11 @@
     log(l,'work',`你成为一名${title}，第一年的收入约为${money(l.income)}。`,'good');
   }
   function dec(l,id,title,text,options) {
-    return {id,title,text,options:options.map((o,i)=>({...o,i,hint:integerStats(o.hint.replace(/(知识|社交) \+(\d+(?:\.\d+)?)/g,(_,label,n)=>label+' +'+choiceGain(label==='知识'?'know':'social',Number(n),socialFactor(l)).toFixed(2)))}))};
+    return {id,title,text,options:options.map((o,i)=>({...o,i,hint:integerStats(o.hint.replace(/(知识|社交) \+(\d+(?:\.\d+)?)/g,(_,label,n)=>label+' +'+Math.min(Math.round(100)-Math.round(l.stats[label==='知识'?'know':'social']),choiceGain(label==='知识'?'know':'social',Number(n),socialFactor(l)))))}))};
   }
   function earlySchoolExit(l){
     if(l.sex!=='F'||l.origin.settlement==='城区'||!G.CNSociety.parentsAlive(l))return false;
-    const median=G.CNHousehold.income({province:l.birthPref,rural:true,wealth:0});
+    const median=G.CNHousehold.birthIncome({province:l.birthPref,rural:true,wealth:0});
     return G.CNHousehold.currentIncome(l)<=median*.6&&G.CNQueer.draw(l.seed,0x44524f50)<.45;
   }
   function schoolExitDecision(l){
@@ -220,7 +224,7 @@
           l.flags.laterPlan='solo';l.flags.memoir=true;s.happy+=6;
           return '你决定把清静的上午留给自己。纸上头一行，是今天早饭吃了什么。写完抬头，阳光刚好照到桌角。';
         }));
-        return [dec(l,'later','往后的日子，想怎么过？','在日历上翻到下个月，你想给自己留下一件愿意常做的事。',options)];
+        return [dec(l,'later','下星期空出一个下午','你把下星期的日历翻了一遍。星期三下午没事，想先约点什么？',options)];
       }
       const first=l.flags.laterPlan&&!l.done.laterReturn&&l.choices.find(c=>c.id==='later');
       if(first&&a>=first.age+4){
@@ -249,6 +253,8 @@
     }
     const tutoring=G.CNEducation.tutoring(l,kit);if(tutoring)return [tutoring];
     const workshop=G.CNWorkshop?.decisions(l,kit);if(workshop)return workshop;
+    const world=G.CNWorld?.choices(l,kit);if(world)return world;
+    const transport=G.CNAssets?.mobilityDecision(l,kit);if(transport)return transport;
     const campus=G.CNStudy.decisions(l,kit);
     if(campus&&(!l.edu.funding||campus[0]?.id==='campusRetry'))return campus;
     const homeStory=G.CNHomeStories?.decisions(l,kit);if(homeStory)return homeStory;
@@ -257,6 +263,7 @@
     if(campus)return campus;
     const social=25+Math.floor(G.CNQueer.draw(l.seed,0x534f4332)*6);
     if(a>=social&&a<=29&&!l.done.social)return socialDecision(l);
+    const laterFamily=G.CNRaising?.laterDecisions(l,kit);if(laterFamily)return laterFamily;
     const story=G.CNLifeStories?.decisions(l,kit);if(story)return story;
     return [];
   }
@@ -314,6 +321,7 @@
     G.CNEducation.sitSchoolExam(l,log);
     if(a>=25&&l.focus!=='学习'&&!l.flags.furtherStudy)s.know-=.04+(s.know>60?.04:0);
     if(!l.edu.funding&&a===(l.flags.gradAge||-1))log(l,'school',`你完成了${l.flags.degree||'技能'}学习，站在新的起点。`,'good');
+    G.CNFamilyChanges?.year(l,log);
     G.CNWorld.year(l,log);
     if(l.job&&!l.retired){G.CNCareer?.year(l,log);if(r.chance(.045)){const cost=r.int(1000,7000);l.savings-=cost;log(l,'money',`计划外的支出让你花了${money(cost)}，你重新调整了这一年的预算。`,'neutral');}}
     if(l.flags.retireAt&&a>=l.flags.retireAt&&!l.retired){G.CNPension.retire(l);log(l,'work','你结束了全职工作。第一次不用定闹钟的周一，还是醒得很早。','good');}
@@ -402,6 +410,19 @@
     if(x.fam.funeral&&!list(x.fam.funeral,2,f=>f&&['father','mother'].includes(f.key)&&finite(f.age,0,x.age)&&text(f.name)))fail();
     if(x.romance&&(x.romance.candidate&&!person(x.romance.candidate)||x.romance.count!=null&&!finite(x.romance.count,0,500)))fail();
     const location=p=>p&&province(p.pref)?.cities.includes(p.city);
+    const yearAge=n=>Number.isInteger(n)&&finite(n,0,x.age);
+    if(x.fam.address&&(!location(x.fam.address)||!yearAge(x.fam.address.age)||typeof x.fam.address.rural!=='boolean'))fail();
+    if(x.fam.incomeChange&&(!yearAge(x.fam.incomeChange.age)||!finite(x.fam.incomeChange.factor,.4,2)))fail();
+    if(x.fam.separation&&(!yearAge(x.fam.separation.age)||!['mother','father'].includes(x.fam.separation.primary)))fail();
+    const childcare=x.kinship?.childcare;
+    if(childcare&&(!yearAge(childcare.since)||!x.kids.some(k=>k.id===childcare.id)||
+      !['self','spouse','grandparent','nanny','refused'].includes(childcare.mode)||
+      childcare.mode==='spouse'&&!text(childcare.name)||childcare.mode==='grandparent'&&!['father','mother'].includes(childcare.key)))fail();
+    if(x.kids.some(k=>k.atParents&&(!yearAge(k.atParents.age)||typeof k.atParents.extraRent!=='boolean')))fail();
+    if(x.flags.retiredAge!=null&&!yearAge(x.flags.retiredAge))fail();
+    const world=x.flags.worldPrices;
+    if(world&&(!yearAge(world.age)||!finite(world.daily,0,.2)||!finite(world.car,0,.3)))fail();
+    if(x.flags.worldSeen&&!list(x.flags.worldSeen,7,text))fail();
     const trip=x.edu.trip,distance=x.partner?.distance;
     if(trip&&(!location(trip)||!Number.isInteger(trip.age)||!finite(trip.age,18,x.age)||!Number.isInteger(trip.scene)||!finite(trip.scene,0,11)||!text(trip.detail)))fail();
     if(distance&&(!location(distance)||[distance.reviewAge,distance.visitAge].some(n=>n!=null&&(!Number.isInteger(n)||!finite(n,x.partner.sinceAge,x.age)))))fail();
@@ -438,8 +459,8 @@
     if (x.log.some(e => e.effect != null && (!text(e.effect) || e.effect.length > 500))) fail();
     x.version=D.version;G.CNLocal.normalize(x);return attachR(x);
   }
-  function act(l,id){const before={...l.stats};const ok=G.CNLocal.act(l,id,log);if(ok){slowProgress(l,before);clampStats(l);snapshot(l);}return ok;}
-  function transact(l,action,args){const before={...l.stats};const result=['marketStart','marketBuy','marketSell','marketClose'].includes(action)?G.CNMarket.transact(l,action,args,log):['invest','redeem'].includes(action)?G.CNFinance.transact(l,action,args,log):['adopt','gift'].includes(action)?G.CNFamily.request(l,action,args,log):action==='jobSearch'?G.CNCareer.requestSearch(l):action==='resign'?G.CNCareer.requestResign(l):['study','moveCity','wellbeing','exploreInterest'].includes(action)?G.CNLocal.spend(l,action,args,log):G.CNAssets.transact(l,action,args,log);if(result.ok){G.CNAssets.clearAffordableDebt(l,log);slowProgress(l,before);clampStats(l);snapshot(l);}return result;}
+  function act(l,id){const before={...l.stats};const ok=G.CNLocal.act(l,id,log);if(ok){slowProgress(l,before,null,true);clampStats(l);snapshot(l);}return ok;}
+  function transact(l,action,args){const before={...l.stats};const result=['marketStart','marketBuy','marketSell','marketClose'].includes(action)?G.CNMarket.transact(l,action,args,log):['invest','redeem'].includes(action)?G.CNFinance.transact(l,action,args,log):['adopt','gift'].includes(action)?G.CNFamily.request(l,action,args,log):action==='jobSearch'?G.CNCareer.requestSearch(l):action==='resign'?G.CNCareer.requestResign(l):['study','moveCity','wellbeing','exploreInterest'].includes(action)?G.CNLocal.spend(l,action,args,log):G.CNAssets.transact(l,action,args,log);if(result.ok){G.CNAssets.clearAffordableDebt(l,log);slowProgress(l,before,null,true);clampStats(l);snapshot(l);}return result;}
   function peers(l,maxAge=120){return Array.from({length:5},(_,i)=>{const date=`${l.born.y}-${String(l.born.m).padStart(2,'0')}-${String(l.born.d).padStart(2,'0')}T12:00:00+08:00`;return runAuto(createLife({seed:(l.seed+Math.imul(i+1,2654435761))>>>0,date}),maxAge);});}
   function settleDebts(l){const ok=G.CNAssets.clearAffordableDebt(l,log);if(ok){clampStats(l);snapshot(l);}return ok;}
   G.CNEngine={integerStats,birthplace,trailPlace,sameHome,settleDebts,transact,assetOptions:G.CNAssets.options,assetTotals:G.CNAssets.totals,privateOptions:G.CNQueer.options,requestPrivate:G.CNQueer.request,createLife,step,pendingDecisions,resolve,autoChoice,runAuto,serialize,hydrate,statusLabel,money,nameOf,province,place,qx,act,peers,actionOptions:G.CNLocal.actionOptions,achievements:G.CNLocal.achievements,cityProfile:G.CNLocal.cityProfile,supportedVersions:['cn-0.1.0','cn-0.2.0',D.version],version:D.version};

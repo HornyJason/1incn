@@ -21,7 +21,7 @@ function student(seed,sex='F',household=240000){
   l.fam.parentHH=household;l.flags.livesWithParents=false;l.queer.enabled=false;
   return l;
 }
-assert.equal(E.integerStats('知识 +0.6 · 心情 +1.3'),'知识小幅提升 · 心情 +1');
+assert.equal(E.integerStats('知识 +0.6 · 心情 +1.3'),'知识 +1 · 心情 +1');
 const options=CNViews.assetSections(student(7))[0].render();
 assert.doesNotMatch(options,/[+−]\d+\.\d+/);
 const poor=student(7,'F',22000);

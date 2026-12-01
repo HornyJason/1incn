@@ -14,7 +14,7 @@
       const text=`你拿出 ${G.CNEngine.money(amount)} 安排为${product.name}，其余资金留作日常开支。`;l.investmentHistory.push({age:l.age,kind:'invest',amount,text});log(l,'money',text);return {ok:true,message:'资金安排已记下。'};
     }
     if(action==='redeem'){
-      const p=positions.find(p=>p.id===args.id);if(!p)return fail('这笔资金已取回。');l.investments=positions.filter(x=>x!==p);cashflow(l,p.value,'investmentIn');const product=products.find(x=>x.id===p.product),text=`你取回了${product.name}的 ${G.CNEngine.money(p.value)}，${p.value>=p.principal?'累计收益':'累计亏损'} ${G.CNEngine.money(Math.abs(p.value-p.principal))}。`;l.investmentHistory.push({age:l.age,kind:'redeem',amount:p.value,text});log(l,'money',text,p.value>=p.principal?'good':'bad');return {ok:true,message:'资金已回到可用结余。'};
+      const p=positions.find(p=>p.id===args.id);if(!p)return fail('这笔资金已取回。');l.investments=positions.filter(x=>x!==p);cashflow(l,p.value,'investmentIn');const product=products.find(x=>x.id===p.product),text=`你取回了${product.name}的 ${G.CNEngine.money(p.value)}，${p.value>=p.principal?'累计收益':'累计亏损'} ${G.CNEngine.money(Math.abs(p.value-p.principal))}。`;l.investmentHistory.push({age:l.age,kind:'redeem',amount:p.value,text});log(l,'money',text,p.value>=p.principal?'good':'bad');return {ok:true,message:'资金已回到存款。'};
     }return fail('未知的资金安排。');
   }
   function year(l,log){

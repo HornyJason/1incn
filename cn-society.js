@@ -90,7 +90,7 @@
   function estate(l,log){
     if(parentsAlive(l)||l.fam.funeral?.length)return;const e=l.fam.estate,heirs=1+l.fam.siblings.filter(p=>p.alive).length;
     if(!e.cashSettled){const share=Math.round(e.cash/heirs);e.cashSettled=true;book(l,share);log(l,'family',`父母留下的存款按家人商定的份额分配，你继承了 ${G.CNEngine.money(share)}。`);}
-    if (l.origin.settlement !== '城区' && /自建房|村里与家人合住的老屋/.test(l.fam.home) && e.homeValue > 0 && !e.homeSettled) {
+    if (l.origin.settlement !== '城区' && /自建房|村里与家人合住的老屋/.test(l.fam.birthHome||l.fam.home) && e.homeValue > 0 && !e.homeSettled) {
       if (!e.keptVillageHome) log(l,'family','家人把村里老屋的钥匙收好，商量由谁看顾。老屋保留作家里人回乡的住处。');
       e.keptVillageHome=true;
       return;

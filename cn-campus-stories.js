@@ -111,7 +111,7 @@
       ['换一段行程','老板领你去了另一个路口。你在那里吃到了计划上没有的第一顿饭。']
     ][scene%4];
     return [dec(l,'campusTrip',title+'临时改了行程',detail+'。离回住处还早，你是继续赶原来的行程，还是绕去看看？',[
-      opt(alternate[0],'知识小幅提升',()=>{l.stats.know+=4;return alternate[1];},2),
+      opt(alternate[0],'知识 +4',()=>{l.stats.know+=4;return alternate[1];},2),
       opt('回住处，明早再出门','心情 +3',()=>{l.stats.happy+=3;return '你没再赶路。买点吃的回去，倒头睡到第二天。';})
     ])];
   }

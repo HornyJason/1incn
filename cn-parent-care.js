@@ -51,7 +51,7 @@
     if(sib)return sib.name+'愿意接其中几天';
     if(neighbor)return neighbor+'记得这家人的情况，愿意先搭一把手';
     if(G.CNHomeStories?.parentKnowsCity(l)&&l.fam[other].alive)return parent(other)+'还认得上次试住时走过的路，愿意过来接手几天';
-    if(l.fam[other].alive&&l.fam[other].health>=(c.heard?62:70))return parent(other)+'愿意把自己能做的时段写下来';
+    if(!l.fam.separation&&l.fam[other].alive&&l.fam[other].health>=(c.heard?62:70))return parent(other)+'愿意把自己能做的时段写下来';
     return '';
   }
   function intro(l,c,{dec,opt}){

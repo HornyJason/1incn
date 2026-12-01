@@ -15,8 +15,8 @@ function pick(l,d,matcher){
 for(const rural of [true,false]){
   const l=elderly(rural),d=E.pendingDecisions(l)[0];assert.equal(d.id,'later');
   assert.ok(!d.options.some(o=>o.label.includes('相处的时间')));
-  const card=CNInteractions.describe(l,d);assert.equal(card.from,'写给自己');
-  assert.ok(!card.msgs.some(m=>m.includes('一起吃顿饭')));
+  const card=CNInteractions.describe(l,d);assert.equal(card.kind,'sheet');
+  assert.ok(!card.text.includes('一起吃顿饭'));
   pick(l,d,rural?/村口晒谷场/:/小区活动室/);
   const restored=E.hydrate(E.serialize(l)),friend=restored.friends.find(f=>f.id==='later-walker');assert.ok(friend.alive);
   restored.age=75;restored.year=restored.born.y+75;assert.ok(!E.pendingDecisions(restored).some(d=>d.id==='laterReturn'));

@@ -5,6 +5,20 @@
   const central=new Set(['山西省','安徽省','江西省','河南省','湖北省','湖南省']);
   const northeast=new Set(['辽宁省','吉林省','黑龙江省']);
   const metro=new Set(['北京','上海','广州','深圳']),hub=new Set(['南京','苏州','无锡','杭州','宁波','福州','厦门','济南','青岛','郑州','武汉','长沙','成都','西安','天津','重庆','合肥','佛山','东莞']);
+  const cityCosts={
+    北京:[3400,2380],上海:[3800,2480],深圳:[3400,2430],广州:[2600,2100],
+    杭州:[2300,2050],南京:[2050,1880],苏州:[1880,1850],厦门:[2140,1890],
+    天津:[1680,1640],成都:[1610,1690],重庆:[1440,1550],武汉:[1620,1620],
+    长沙:[1500,1580],郑州:[1400,1430],西安:[1500,1510],青岛:[1790,1750],
+    宁波:[1820,1760],福州:[1720,1670],昆明:[1450,1510],三亚:[2000,1780],
+    大连:[1500,1510],哈尔滨:[1250,1400],乌鲁木齐:[1300,1430]
+  };
+  function parentAddress(l){
+    if(l.fam?.address)return l.fam.address;
+    const f=l.villageFamily;
+    if(f?.route==='moved'&&f.destination)return {...f.destination,rural:false};
+    return {pref:l.birthPref,city:l.birthCity,rural:l.origin?.settlement!=='城区'};
+  }
   function validCountySeat(p){
     if(p.countySeat==null)return true;
     return !p.rural&&typeof p.countySeat==='string'&&/[县市]$/.test(p.countySeat)
@@ -34,7 +48,7 @@
     if(sameLocation(l,dest)||(onCampus&&!localCountyMove(l,dest)))return null;
     return dest;
   }
-  const moveCost=(l,to)=>Math.round((localCountyMove(l,to)?600:1800)+profile(to).rent*2+(to.returnHome&&l.pref!==to.pref?600:0));
+  const moveCost=(l,to)=>Math.round((localCountyMove(l,to)?600:1800)+profile(to).rent*2+(to.returnHome&&l.pref!==to.pref?600:0)-((l.car||l.spouse?.maritalCar)?(localCountyMove(l,to)?250:650):0));
   function moveSupport(l,to,cost){
     if(!to.returnHome||!(l.fam.father.alive||l.fam.mother.alive))return 0;
     return Math.min(Math.max(0,cost-Math.max(0,l.savings)),Math.floor((l.fam.estate?.cash||0)*.1));
@@ -47,10 +61,11 @@
     const urbanWage=({上海:113914,深圳:99220}[l.city])||regional*(big?1.18:center?1.03:.92);
     const county=!!l.countySeat&&!rural;
     const wage=Math.round(urbanWage*(rural?.9:county?.94:1));
+    const [rent,food]=cityCosts[l.city]||(center?[east.has(l.pref)?1750:1450,1560]:[east.has(l.pref)?1180:920,1280]);
     const prices=county
-      ? {rent:big?1050:center?780:550,food:big?980:center?860:750,tier:l.countySeat.endsWith('市')?'县级市城区':'县城',homePrice:big?1380000:center?890000:560000}:rural
-      ? {rent:big?850:center?620:450,food:big?880:center?770:700,tier:big||center?'城市周边乡村':'乡村',homePrice:big?890000:center?610000:420000}
-      : {rent:big?1500:center?1000:650,food:big?1150:center?950:800,tier:big?'大城市':center?'区域中心城市':'普通城市',homePrice:big?3200000:center?1400000:780000};
+      ? {rent:big?1360:center?900:710,food:big?1540:center?1370:1160,tier:l.countySeat.endsWith('市')?'县级市城区':'县城',homePrice:big?1380000:center?890000:560000}
+      : rural?{rent:big?1070:center?690:490,food:big?1340:center?1130:975,tier:big||center?'城市周边乡村':'乡村',homePrice:big?890000:center?610000:420000}
+      : {rent,food,tier:big?'大城市':center?'区域中心城市':'普通城市',homePrice:big?3200000:center?1400000:780000};
     return {minMonthly,wage,averageMonthly:Math.round(wage*1.8/12),...prices};
   }
   function startingPay(l,kind,k=1.2,random=l.r){
@@ -62,8 +77,8 @@
   function earned(l){
     if(!l.job||l.retired)return Math.round(l.income);
     const studyFactor=G.CNStudy.active(l)?.7:1;
-    return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1));
+    return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1));
   }
   const takeHome=l=>Math.round(earned(l)*(l.job&&!l.retired?.9:1));
-  G.CNEconomy={profile,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
+  G.CNEconomy={profile,parentAddress,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
 })(typeof window!=='undefined'?window:globalThis);

@@ -101,7 +101,7 @@
     $('#lAge').textContent=l.age;$('#lYear').textContent=l.year+'年';$('#sbAge').textContent=l.age;$('#sbYear').textContent=l.year+'年';$('#sbChar').innerHTML=CN_PIXEL.pixelChar(l);
     selectWidgets.get('selFocus').update(l.focus);CNAnimation.update({...l,log:l.log.filter((e,i)=>CNPlayback.visible(l,i))});
     $('#stats').innerHTML=stats.map(([k,n,c])=>`<div class="stat"><span class="lbl">${n}</span><b>${Math.round(l.stats[k])}</b><div class="bar"><i style="width:${l.stats[k]}%;background:${c}"></i></div></div>`).join('');
-    $('#money').innerHTML=CNLocal.isDependent(l)?'<div>日常开支由家庭承担</div>':`<div>${l.retired?'年养老金':'年收入'}<b>${esc(E.money(CNEconomy.earned(l)))}</b></div><div>${l.retired?'每月养老金':'折合每月'}<b>${esc(E.money(CNEconomy.earned(l)/12))}</b></div><div>${l.savings>=0?'结余':'债务'}<b>${esc(E.money(Math.abs(l.savings)))}</b></div>${l.debt?`<div>借款<b>${esc(E.money(l.debt))}</b></div>`:''}`;
+    $('#money').innerHTML=CNLocal.isDependent(l)?'<div>日常开支由家庭承担</div>':`<div>${l.retired?'年养老金':'年收入'}<b>${esc(E.money(CNEconomy.earned(l)))}</b></div><div>${l.retired?'每月养老金':'折合每月'}<b>${esc(E.money(CNEconomy.earned(l)/12))}</b></div><div>${l.savings>=0?'存款':'现金缺口'}<b>${esc(E.money(Math.abs(l.savings)))}</b></div>${l.debt?`<div>借款<b>${esc(E.money(l.debt))}</b></div>`:''}`;
     renderFeed();renderSide();renderPrivate();renderControls();
   }
   const iconFor={birth:'baby',family:'family',school:'school',work:'work',choice:'turn',money:'coin',health:'hospital',death:'candle',story:'leaf',note:'book',action:'leaf'};
@@ -140,7 +140,7 @@
     const data=CNHousehold.provinces[l.birthPref];
     if(l.fam.incomeModel!=='province2025' || !data) return '';
     const rural=l.origin.settlement!=='城区', mean=rural?data.rural:data.urban;
-    return `<details class="cn-income-context"><summary>这个数怎么算的？</summary><p>2025 年${esc(l.birthPref)}${rural?'农村':'城镇'}居民人均年可支配收入为 ${mean.toLocaleString('zh-CN')} 元。游戏按三口之家折算，再抽取这一户的收入差异。这家人的收入折合全家每月约 ${Math.round(l.fam.parentHH/12).toLocaleString('zh-CN')} 元。</p><a href="${esc(data.url)}" target="_blank" rel="noopener">查看本省数据来源</a></details>`;
+    return `<details class="cn-income-context"><summary>这个数怎么算的？</summary><p>2025 年${esc(l.birthPref)}${rural?'农村':'城镇'}居民人均年可支配收入为 ${mean.toLocaleString('zh-CN')} 元。游戏按城镇三份、农村两份半人均收入折算，再考虑家里的生计和收入差异。这家人的收入折合全家每月约 ${Math.round(l.fam.parentHH/12).toLocaleString('zh-CN')} 元。</p><a href="${esc(data.url)}" target="_blank" rel="noopener">查看本省数据来源</a></details>`;
   }
   function familyRows(l,birth=false){const f=l.fam,parentCare=window.CNParentCare?.summary(l);
     const parent=p=>p?`${esc((p.sei||'')+p.name)} · ${p.alive?(p.age0+l.age)+' 岁 · '+esc(p.job.title)+' · 健康 '+Math.round(p.health??75):'享年 '+(p.deathAge??p.age0+l.age)+' 岁'}`:'暂无记录';
@@ -170,7 +170,7 @@
     const selected=sections.find(s=>s.id===section)||sections[0];
     assetSection=selected.id;
     const balance=CNLocal.isDependent(life)?'<span>日常开支由家庭承担</span>':
-      `<span>可用结余</span><b>${esc(E.money(life.savings))}</b>`;
+      `<span>存款</span><b>${esc(E.money(life.savings))}</b>`;
     $('#assetSummary').innerHTML=balance;
     if(reset||!tabs.children.length){
       tabs.hidden=sections.length===1;
@@ -209,7 +209,7 @@
   function openDocuments(){
     if(!S.life)return;S.paused=true;$('#lifeMenu').open=false;renderControls();const l=S.life;
     const records=l.choices.filter(c=>c.presentation&&c.presentation.kind!=='sheet').slice().reverse();
-    $('#correspondenceBody').innerHTML=(l.finances?'<button type="button" id="readPayslip">年度收入与到账单<small>查看当前账本生成的文书</small></button>':'')+(records.map((c,i)=>`<button type="button" data-record="${i}">${esc(c.presentation.title)}<small>${c.age} 岁 · ${esc(c.presentation.from || c.presentation.doc || '人生中的决定')}</small></button>`).join('')||'<p class="small muted">收到的第一封信还在路上。小学毕业时，会有人在纪念册里给你留下一封信。</p>');
+    $('#correspondenceBody').innerHTML=(l.finances?'<button type="button" id="readPayslip">年度收入与到账单<small>查看当前账本生成的文书</small></button>':'')+(records.map((c,i)=>`<button type="button" data-record="${i}">${esc(c.presentation.title)}<small>${c.age} 岁 · ${esc(c.presentation.from || c.presentation.doc || '人生中的决定')}</small></button>`).join('')||'<p class="small muted">这段人生的来信、消息和文书会留在这里。</p>');
     $('#correspondenceDialog').showModal();
     $$('[data-record]').forEach(b=>b.onclick=()=>{
       const c=records[Number(b.dataset.record)],p=c.presentation;$('#correspondenceDialog').close();
@@ -247,11 +247,16 @@
 
   function drawScene(now){if(S.life&&S.view==='life')CNAnimation.draw(S.life,now);}
   let last=performance.now(),drawAt=0;
-  function tick(now){const dt=Math.min(500,now-last);last=now;if(S.view==='life'&&S.life&&(S.life.alive||S.life.playback)&&!S.paused&&!document.hidden&&!document.querySelector('dialog[open]')){S.progress=Math.min(1,S.progress+dt/(10000/S.speed));const changed=CNPlayback.update(S.life,S.progress);renderControls();if(changed){renderFeed();CNAnimation.update({...S.life,log:S.life.log.filter((e,i)=>CNPlayback.visible(S.life,i))});save();}if(S.progress>=1)advance();}if(now-drawAt>100&&document.visibilityState==='visible'){drawAt=now;drawScene(now);}requestAnimationFrame(tick);}
+  function tick(now){const dt=Math.min(500,now-last);last=now;if(S.view==='life'&&S.life&&(S.life.alive||S.life.playback)&&!S.paused&&!window.CNFeedback?.selecting&&!document.hidden&&!document.querySelector('dialog[open]')){S.progress=Math.min(1,S.progress+dt/(10000/S.speed));const changed=CNPlayback.update(S.life,S.progress);renderControls();if(changed){renderFeed();CNAnimation.update({...S.life,log:S.life.log.filter((e,i)=>CNPlayback.visible(S.life,i))});save();}if(S.progress>=1)advance();}if(now-drawAt>100&&document.visibilityState==='visible'){drawAt=now;drawScene(now);}requestAnimationFrame(tick);}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
   window.addEventListener('pagehide',save);
   window.addEventListener('keydown',e=>{if(e.code==='Space'&&S.view==='life'&&!/INPUT|SELECT|TEXTAREA|BUTTON|A/.test(e.target.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();$('#btnPlay').click();}});
   // 便于本地验证，与上游保留的调试入口一致；不参与随机抽样或存档。
   window.__life=()=>S.life;window.__advance=()=>advance(true);
+  window.CNFeedback?.setup(()=>{
+    const l=S.life,d=S.choice;
+    return {view:S.view,age:l?.age??null,year:l?.year??null,seed:l?.seed??null,city:l?.city??null,
+      eventId:d?.id??null,eventTitle:d?.title??null};
+  });
   showResume();requestAnimationFrame(tick);
 })();

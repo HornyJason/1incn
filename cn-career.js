@@ -34,7 +34,7 @@
     else if(l.employment?.search){delete l.employment.search.offers;delete l.employment.search.offersAge;}
     delete l.flags.livingWithChild;delete l.countySeat;
     Object.assign(l,target);delete l.flags.campusJobCity;
-    l.flags.livesWithParents=G.CNEngine.sameHome(l)&&G.CNSociety.parentsAlive(l);
+    l.flags.livesWithParents=G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))&&G.CNSociety.parentsAlive(l);
     l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');
     l.trail.push({age:l.age,...target});G.CNAssets.sync(l);return true;
   }

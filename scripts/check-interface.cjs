@@ -24,7 +24,7 @@ click('#btnPlay');tick(10);assert.equal(window.__life().playback.progress,progre
 click('.cn-home-button');assert.equal(window.document.body.dataset.view,'home');assert.equal($('#topPlayback').hidden,true);
 click('#btnResume');assert.equal(window.__life().playback.progress,progress,'返回首页后恢复同一月份');assert.equal(window.CNPlayback.limit(window.__life()),visible);
 click('#btnAssets');assert.ok($('#assetDialog').open);assert.ok($('#assetBody').textContent.includes('读书与深造'));assert.ok(!$('#assetBody').textContent.includes('全款购买'));
-const know=window.__life().stats.know;click('[data-asset="study"]');assert.equal(window.__life().stats.know,know);assert.equal($('#assetConfirm'),null);assert.ok($('#assetInlineHint'));click('[data-asset="study"]');assert.equal(window.__life().stats.know,know+0.6);assert.equal(window.__life().flags.studyYear,6);
+const know=window.__life().stats.know;click('[data-asset="study"]');assert.equal(window.__life().stats.know,know);assert.equal($('#assetConfirm'),null);assert.ok($('#assetInlineHint'));click('[data-asset="study"]');assert.equal(window.__life().stats.know,know+1);assert.equal(window.__life().flags.studyYear,6);
 $('#interestName').value='  画一本<鸟类>图鉴  ';
 $('#interestPlan').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
 assert.equal($('#interestPlan'),null);

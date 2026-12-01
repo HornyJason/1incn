@@ -27,7 +27,7 @@
   }
   function retire(l){
     const p=normalize(l),q=quote(l);p.monthly=q.monthly;p.breakdown={...q};delete p.breakdown.monthly;p.calculated=true;
-    l.retired=true;l.job=null;l.income=q.monthly*12;l.flags.pensionCalculated=true;
+    l.flags.retiredAge??=l.age;l.retired=true;l.job=null;l.income=q.monthly*12;l.flags.pensionCalculated=true;
     return q;
   }
   G.CNPension={normalize,record,quote,retire};

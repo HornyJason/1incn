@@ -23,7 +23,7 @@ for(const p of CN_DATA.provinces){
 const make=settlement=>E.createLife({pref:'甘肃省',seed:138,date:'2026-03-08T12:00:00',settlement});
 const urban=make('urban'),rural=make('rural');
 for(const l of [urban,rural]){
-  assert.equal(l.fam.parentHH,H.income({rural:l.rural,province:l.birthPref,wealth:l.wealth}));
+  assert.equal(l.fam.parentHH,H.birthIncome({rural:l.rural,province:l.birthPref,wealth:l.wealth}));
   l.age=19;l.year=l.born.y+19;
   l.edu.stage='univ';l.flags.gradAge=22;l.flags.livesWithParents=false;
   CNLocal.year(l,{log(){}});

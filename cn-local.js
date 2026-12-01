@@ -433,9 +433,24 @@
     if(ownPlan)return [ownPlan];
     const growing=a<18&&growingUp(l,{dec,opt});
     if(growing)return [growing];
-    if(a>=11&&a<=12&&a>=childhoodPick(l,3601,[11,12,12,Infinity])&&!done.schoolLetter&&G.CNSociety.friend(l).alive){const album=l.seed%2===0;return [dec(l,'schoolLetter',album?'毕业同学录，轮到你写了':'毕业纪念册里的一封信',album?'小学毕业前，同桌把一本同学录递到你手上，给你留了一页。':'小学毕业前，同桌把一封信夹进了你的纪念册。',[
-      opt(album?'认真写下毕业留言':'认真回一封信，约好以后联系','社交 +4，心情 +3',l=>{s.social+=4;s.happy+=3;return album?'你在同学录上写下最难忘的一件事，又画了一幅小小的画。许多年后，那一页仍让人想起当年的教室。':'你写满了两页信纸，把地址也工工整整地写在最后。那封回信，和毕业照一起留在了对方的抽屉里。';},2),
-      opt(album?'留下联系方式，约好以后再见':'把信收好，当面说一声谢谢','心情 +4',l=>{s.happy+=4;return album?'你工整地填好同学录，认真写下“以后常联系”。合影时，你们又往彼此身边挤了一点。':'放学时，你追上同桌说了一声谢谢。回家以后，把那封信放进了最喜欢的一本书。';})])];}
+    if(a>=11&&a<=12&&a>=childhoodPick(l,3601,[11,12])&&!done.schoolLetter&&
+       G.CNQueer.draw(l.seed,0x53434831)<.32&&G.CNSociety.friend(l).alive){
+      const scenes=[
+        ['还剩一把教室钥匙','最后一个放学日。门卫问班里谁还没还钥匙，你想起同桌前两天借过一次。','跟同桌一起交还','你们把门锁上，在门口等了一会儿才下楼。','让门卫先登记','你把名字和班级写上。锁门前又回去看了一眼。'],
+        ['墙上还留着你们的身高','搬桌子时，同桌发现墙角两道铅笔线。最矮的那道还是三年级画的。','拿纸描下两道线','你把纸折了两折。隔了几年拿出来，才看出来两道线差多少。','给这面墙拍张照','你先拍了墙。同桌举手比了比，还差一点才够到最高那道。'],
+        ['照片里少了值日的同学','老师准备拍完最后一张合照就锁门。你发现两个同学还在楼上收清洁工具。','跑上楼叫他们','拖把靠回墙角。拍照的人没等，人齐了又补拍了一次。','请拍照的人等两分钟','你们让出前排。下楼来的两个人刚好站在中间。'],
+        ['下学期不坐同一辆车了','你俩本来一起坐公交。今天才知道，同桌的新学校往反方向走。','约好周末在哪站碰头','你们对着车站牌找了一个都到得了的地方。','一起走到车站再分开','你们在车站分开。隔着车窗还说了一遍，别坐过站。'],
+        ['还有一本书没还','同桌从书包里抽出你那本书。里头夹着一本很薄的练习册，一张页也没写。','把练习册留给对方','过了两天，对方用第一页画了一张新学校的路。','一起去还班里的书','老师说已经清点完了。桌角那几本，只要送回图书角就行。'],
+        ['讲台下面有个忘拿的饭盒','值日结束，教室里只剩一个饭盒。你认得盖子上那道刮痕。','帮忙送到车站','你带着饭盒走了两条街。失主接过去，才想起里面还有一只筷子。','拿去门卫室等失主','第二天传达室只有空塑料袋，饭盒已经被拿走了。'],
+        ['两盆花得有人带走','窗台上的米兰和吊兰都没人拿。保洁阿姨问，这两盆还要留吗？','和同桌各领一盆','你带那盆坐了半小时车。到家抖掉路上的碎叶，先找了只旧碟子。','问老师放暑假能不能代管','你们把花搬到传达室窗下。开学时可以回来看看。'],
+        ['储物柜里一双小球鞋','整理储物柜时，老师翻出一双写着你名字的鞋。比你脚小了好几码。','送给还穿得上的同学','你把鞋带系好交过去。对方回教室试了一下，正好合脚。','带回家，把原来写的名字留下','你回去让家里人看了一眼鞋底。洗的时候，名字已经差点掉光了。']
+      ];
+      const [title,text,first,aText,second,bText]=childhoodPick(l,0x53434832,scenes);
+      return [dec(l,'schoolLetter',title,text,[
+        opt(first,'社交 +4',()=>{s.social+=4;return aText;},2),
+        opt(second,'心情 +3',()=>{s.happy+=3;return bText;})
+      ])];
+    }
     const studying=['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22);
     const enrolled=l.edu.funding?.startAge??18;
     if(studying&&a>=enrolled+1&&a<=enrolled+3&&!done.campusSocial){
@@ -476,19 +491,22 @@
     }
     if(a===35&&G.CNSociety.parentsAlive(l)&&G.CNEngine.sameHome(l)&&!l.done.festival){l.done.festival=true;log(l,'family',l.rural?'村里陆续响起招呼声。你和父母约好年夜饭的时间，回家前顺路给他们捎上镇上买的年货。':'春节前，你和父母约好了年夜饭的时间。就在同一座城里，不用赶车，带上他们爱吃的东西就能回家。');}
     G.CNStudy.year(l,log);
-    if(l.job&&!l.retired){l.income=Math.max(G.CNCareer.floor(l),l.income);G.CNPension.record(l);l.careerYears++;l.careerIncome+=l.income;}
+    G.CNRaising?.year(l);
+    if(l.job&&!l.retired){l.income=Math.max(G.CNCareer.floor(l),l.income);G.CNPension.record(l);l.careerYears++;l.careerIncome+=G.CNEconomy.earned(l);}
     if(l.retired&&!l.pension.calculated)G.CNPension.retire(l);
     if(l.spouse)l.spouse.income=Math.round((l.spouse.income||40000)*1.015);
     let support=0,tuition=0,pay=G.CNEconomy.takeHome(l);
-    const spousePay=l.spouse?Math.round(l.spouse.income*(a<62?.84:.5)*.65):0;
+    const spousePay=l.spouse?Math.round(l.spouse.income*(a<62?.84:.5)*.65*(G.CNRaising?.wage(l,'spouse')??1)):0;
     // 年满一岁后结算刚读完的学年；录取在当年的账本之后，毕业年仍有最后一学年费用。
     const studying=a>=18&&['univ','college','grad'].includes(l.edu.stage)&&a<=(l.flags.gradAge||22)&&!l.job;
     const dependent=isDependent(l)||a===18&&!l.done.further;
     const independent=!dependent&&!l.flags.livesWithParents&&!l.flags.livingWithChild;
     const campus=studying?G.CNStudy.studentBudget(l):null;
-    const rent=campus?campus.rent:l.house||G.CNFamily.spouseHome(l)||!independent?0:Math.round(p.rent*12*(G.CNHomeStories?.rentFactor(l)??1));
-    const daily=campus?campus.daily:dependent?0:Math.round(p.food*12*(l.spouse?1.6:1)*(l.flags.livesWithParents?.65:l.flags.livingWithChild?.7:l.retired?.8:1));
-    const children=G.CNFamily.childExpenses(l);
+    const cohab=G.CNRaising?.cohabitation(l,log)||{extra:0,food:0,pay:0};
+    const rent=campus?campus.rent:l.house||G.CNFamily.spouseHome(l)||!independent?0:Math.round(p.rent*12*(l.spouse?1.16:1)*(G.CNHomeStories?.rentFactor(l)??1))+cohab.extra;
+    const daily=campus?campus.daily:dependent?0:Math.round(p.food*12*(l.spouse?1.6:1)*(l.flags.livesWithParents?.65:l.flags.livingWithChild?.74:l.retired?.87:1))+cohab.food;
+    const children=G.CNFamily.childExpenses(l,!G.CNRaising);
+    const childcare=G.CNRaising?.careExpense(l)||0;
     const previousCare=(l.fam.father.alive||l.fam.mother.alive)?(l.flags.care==='service'?4800:l.flags.care==='time'?1800:0):0;
     const care=G.CNParentCare?.annualCost(l)??previousCare;
     const studyFunding=studying&&l.edu.funding;
@@ -506,11 +524,16 @@
     l.studentDebt+=loanFunding;
     const investmentChange=G.CNFinance.year(l,log),assets=G.CNAssets.year(l,log),{principal,interest,mortgagePay,rentalIncome,propertyCost,carCost,valueChange}=assets;
     let studentPay=0;if(!studying&&l.income>0&&l.studentDebt>0){studentPay=Math.min(l.studentDebt,Math.round(l.income*.08));l.studentDebt-=studentPay;}
-    const expense=daily+rent+children+care+tuition+mortgagePay+studentPay+propertyCost+carCost;
-    const balance=!dependent?pay+spousePay+support+tuitionSupport+campusPay+campusGrant+studentWork+loanFunding+rentalIncome-expense:0;
+    const worldCost=G.CNWorld.costs(l,daily,carCost);
+    const costs=daily+rent+children+childcare+care+tuition+mortgagePay+studentPay+propertyCost+carCost+worldCost;
+    const received=pay+spousePay+support+tuitionSupport+campusPay+campusGrant+studentWork+loanFunding+rentalIncome+cohab.pay;
+    const childAllowance=G.CNRaising?.settle(l,l.savings+received-costs,log)||0;
+    const expense=costs+childAllowance;
+    const balance=dependent?0:received-expense;
+    const savedRent=!campus&&independent&&(l.house||G.CNFamily.spouseHome(l))?Math.round(p.rent*12*(l.spouse?1.16:1)):0;
     l.savings+=balance;G.CNAssets.sync(l);
-    l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,children,care,tuition,mortgagePay,principal,interest,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
-    if(!dependent&&(a===18||a%5===0))log(l,'money',`${l.year} 年的家庭账本：到账约${G.CNEngine.money(pay+spousePay+support+tuitionSupport+campusPay+campusGrant+studentWork+rentalIncome)}，生活和还款约${G.CNEngine.money(expense)}。${balance>=0?'本年结余':'本年超支'}约${G.CNEngine.money(Math.abs(balance))}。`,'neutral','薪酬扣除、伴侣共同生活投入、租金、学费、照护和借款均为游戏估算，不对应真实政策或金融合同。');
+    l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,children,childcare,childAllowance,cohabPay:cohab.pay,worldCost,savedRent,care,tuition,mortgagePay,principal,interest,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
+    if(!dependent&&(a===18||a%5===0))log(l,'money',`${l.year} 年的家庭账本：到账约${G.CNEngine.money(received-loanFunding)}，生活和还款约${G.CNEngine.money(expense)}。${balance>=0?'本年存下':'本年超支'}约${G.CNEngine.money(Math.abs(balance))}。`,'neutral','薪酬扣除、伴侣共同生活投入、租金、学费、照护和借款均为游戏估算，不对应真实政策或金融合同。');
     const scheduledFinish=studying&&a===(l.flags.gradAge||22);
     if(scheduledFinish&&studyFunding)G.CNEducation.finishDegree(l,log);
     if(studying&&loanFunding>0&&scheduledFinish)log(l,'school',support>0?'家里分担了一部分求学费用，剩下的记为教育借款。你打算工作后慢慢还。':'你把这一学年尚未补足的求学费用记为教育借款，准备工作后慢慢还。','neutral');
@@ -571,17 +594,17 @@
     }
     const record=(text,cost)=>{l.savings-=cost;if(l.finances?.year===l.year){l.finances.other=(l.finances.other||0)+cost;l.finances.expense+=cost;l.finances.balance-=cost;}log(l,'money',text,'good','课程、迁居费用与学历变化均为游戏设定。');};
     if(action==='study'){
-      const classes={reading:{name:'读书与兴趣课程',cost:l.age<18?0:300,know:1},skill:{name:'职业技能课程',cost:4000,know:2},degree:{name:'继续教育深造',cost:20000,know:1}},course=classes[args.id];
+      const classes={reading:{name:'读书与兴趣课程',cost:l.age<18?0:300,know:1},skill:{name:'职业技能课程',cost:4000,know:3},degree:{name:'继续教育深造',cost:20000,know:1}},course=classes[args.id];
       if(!course||l.age<18&&args.id!=='reading')return fail('这个阶段还不能报名该课程。');
       if(l.flags.studyYear===l.age)return fail('这一年的课程已经安排好了。');
       if(args.id==='degree'&&(!l.job||l.retired||l.flags.furtherStudy||['univ','college','grad'].includes(l.edu.stage)&&!l.job))return fail('目前已有学习安排，或暂不适合报名。');
       if(args.id==='degree'&&/博士/.test(l.eduDone||''))return fail('已经完成较高学历，可以继续选择读书或技能课程。');
-      if(l.savings<course.cost)return fail('结余不足，先为生活留一些余地。');
+      if(l.savings<course.cost)return fail('存款不足，先为生活留一些余地。');
       l.flags.studyYear=l.age;l.stats.know+=course.know;
       if(args.id==='degree'){const target=G.CNStudy.begin(l);record(`你花费 20,000 元报名半工半读的${target}升学准备。从现在起工作收入按七成领取，明年查询考试结果；通过后再完成后续课程。`,course.cost);return {ok:true,message:'已开始半工半读，明年查询考试结果。'};}
       record(l.age<18?'家人给你报了一门读书与兴趣课程。你翻开新的书，也认识了新的朋友。':`你花费 ${G.CNEngine.money(course.cost)} 报名${course.name}${args.id==='degree'?'，接下来三年继续学习，学费已一次付清':'，开始认真学一点新东西'}。`,course.cost);
     }else if(action==='wellbeing'){
-      const services={gym:{name:'健身房月卡',cost:180,age:16,health:.8,happy:.5},checkup:{name:'年度体检',cost:600,age:18,health:.6,happy:.3},parents:{name:'父母体检',cost:600*[l.fam.father,l.fam.mother].filter(p=>p.alive).length,age:18},match:{name:'相亲见面',cost:300,age:20}};
+      const services={gym:{name:'健身房月卡',cost:180,age:16,health:1,happy:1},checkup:{name:'年度体检',cost:600,age:18,health:1,happy:0},parents:{name:'父母体检',cost:600*[l.fam.father,l.fam.mother].filter(p=>p.alive).length,age:18},match:{name:'相亲见面',cost:300,age:20}};
       const service=services[args.id];if(!service||l.age<service.age)return fail('现在还不能安排这项活动。');
       if(l.flags['service_'+args.id]===l.age)return fail('今年已经安排过这项活动。');
       if(args.id==='parents'&&!G.CNSociety.parentsAlive(l))return fail('父母已经离世，不能再安排体检。');
@@ -606,7 +629,7 @@
       if(economy.sameLocation(l,destination))return fail('你已经住在这里。');
       if(l.flags.moveYear===l.age)return fail('先在新住处安顿下来，明年再考虑搬家。');
       const cost=economy.moveCost(l,destination),support=economy.moveSupport(l,destination,cost);
-      if(l.savings+support<cost)return fail('结余不足以支付搬迁和安置费用。');
+      if(l.savings+support<cost)return fail('存款不足以支付搬迁和安置费用。');
       const local=economy.localCountyMove(l,destination);
       G.CNCareer.relocate(l,destination.pref,destination.city,destination.rural,destination.countySeat);
       if(!returning)l.flags.livesWithParents=false;

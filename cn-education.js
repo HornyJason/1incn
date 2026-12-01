@@ -307,5 +307,5 @@
     l.eduDone=l.flags.degree||l.eduDone;
     log(l,'school','你完成了'+l.edu.school+'的学业，取得'+l.eduDone+'学历。毕业后先留在'+l.city+'看当地岗位。','good');
   }
-  G.CNEducation={decisions,arrival,enterHighSchool,admissionChance,validCampus,annualDormFee,examScore,interests,moveToCampus,finishDegree,tutoring,sitSchoolExam};
+  G.CNEducation={decisions,arrival,enterHighSchool,admissionChance,validCampus,annualDormFee,examScore,interests,moveToCampus,campusOptions,finishDegree,tutoring,sitSchoolExam};
 })(typeof window!=='undefined'?window:globalThis);
