@@ -262,6 +262,6 @@
     return {view:S.view,age:event?.age??l?.age??null,year:event?.year??l?.year??null,seed:l?.seed??null,
       city:event&&event.age!==l.age?null:l?.city??null,
       eventId:event?pastChoice?.id??null:d?.id??null,eventTitle:event?null:d?.title??null};
-  });
+  },toast);
   showResume();requestAnimationFrame(tick);
 })();
