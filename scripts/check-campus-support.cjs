@@ -3,7 +3,7 @@ for(const f of ['data','engine','cn-data','cn-household','cn-economy','cn-pensio
 const E=CNEngine, restore=l=>E.hydrate(E.serialize(l));
 function student(seed=1){
   const l=E.createLife({seed,date:'2026-10-28T12:00:00+08:00'});
-  l.age=18;l.year=l.born.y+18;l.done.further=true;
+  l.age=18;l.year=l.born.y+18;l.done={further:true,homeLetter:true,campusSocial:true,queerCrush:true,sameConfession:true};
   l.edu={stage:'univ',admission:{phase:'done'}};l.flags.gradAge=22;
   l.fam.parentHH=0;l.savings=0;
   return l;

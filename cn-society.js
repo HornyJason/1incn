@@ -35,7 +35,7 @@
     return village?[place,village.county===h.city+'市'?'':village.county,village.town,village.village].filter(Boolean).join(' · '):place+'附近乡镇';
   }
   function normalize(l){
-    if(!l.friends?.length)l.friends=[['desk','小学同桌',0],['school','老同学',1],['friend','朋友',2]].map(([id,role,i])=>{const sex=draw(l,731+i)<.5?'M':'F';return {id,role,sex,name:full(l,sex,741+i*3),ageDiff:i===2?1:0,alive:true,lastContactAge:-1};});
+    if(!l.friends?.length)l.friends=[['desk','小学同桌',0],['school','初中同学',1],['friend','青年朋友',2]].map(([id,role,i])=>{const sex=draw(l,731+i)<.5?'M':'F';return {id,role,sex,name:full(l,sex,741+i*3),ageDiff:i===2?1:0,alive:true,lastContactAge:-1};});
     for(const p of [l.fam.father,l.fam.mother])if(p.health==null)p.health=75;
     for(const p of l.fam.siblings){if(p.alive==null)p.alive=true;if(p.atHome==null)p.atHome=l.age+p.age<30;}
     if(!l.fam.estate)l.fam.estate={cash:Math.round(l.fam.parentHH*(.6+draw(l,821))),homeValue:l.fam.home.includes('租')?0:Math.round(G.CNEconomy.profile({...l,pref:l.birthPref,city:l.birthCity,rural:l.origin.settlement!=='城区'}).homePrice*.8),cashSettled:false,homeSettled:false};
@@ -45,6 +45,35 @@
     l.fam.funeral=l.fam.funeral||[];return l;
   }
   function friend(l,id='desk'){normalize(l);return l.friends.find(p=>p.id===id)||l.friends[0];}
+  const firstSeen=p=>p.id==='desk'?6:p.id==='school'?12:p.id==='friend'?17:0;
+  function personLabel(p,l){
+    const role=p.role==='老同学'?'初中同学':p.role==='朋友'?'青年朋友':p.role;
+    if(p.id==='friend'&&l&&(l.edu.stage==='hs'||l.edu.highSchool||l.log.some(e=>/高中录取/.test(e.t))))return p.name+'（高中同学）';
+    return p.name+'（'+role+'）';
+  }
+  function addContact(l,id,role,person=null){
+    const old=l.friends.find(f=>f.id===id);
+    if(old)return old;
+    if(l.friends.length>=30)return null;
+    const salt=Array.from(id).reduce((n,ch)=>Math.imul(n,31)+ch.codePointAt(0),l.age);
+    const sex=person?.sex||(draw(l,salt)<.5?'M':'F');
+    const entry={id,role,sex,name:person?.name||full(l,sex,salt+1),ageDiff:person?.ageDiff||0,alive:true,lastContactAge:l.age};
+    l.friends.push(entry);return entry;
+  }
+  function rememberEx(l,p){
+    if(!p?.name)return;
+    const id='ex-'+(p.sinceAge??p.marriedAge??l.age)+'-'+p.name;
+    addContact(l,id,'前任',p);
+  }
+  function beginRelationship(l,p){
+    l.partner={...p,sinceAge:l.age,alive:true};
+    hometown(l,l.partner);
+    delete l.done.marriage;delete l.done.commitment;
+    l.flags.familyMilestoneAge=l.age;
+    l.romance=l.romance||{};
+    l.romance.candidate=null;l.romance.proposal=false;
+    l.stats.happy+=4;
+  }
   const parentsAlive=l=>l.fam.father.alive||l.fam.mother.alive;
   const hasFamily=l=>parentsAlive(l)||l.spouse&&l.spouse.alive!==false||l.partner&&l.partner.alive!==false||l.kids.some(k=>k.alive!==false||k.grandchild)||l.fam.siblings.some(k=>k.alive!==false);
   function companion(l){if(hasFamily(l))return '家人';return l.friends.some(p=>p.alive)?'朋友':'邻居';}
@@ -110,20 +139,20 @@
   }
   function meet(l,source='朋友聚会'){
     normalize(l);if(l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age||l.partner||l.spouse||l.romance?.candidate)return false;
-    const old=l.friends.find(p=>p.alive&&p.sex===l.sex);
+    const old=l.friends.find(p=>p.alive&&p.sex===l.sex&&l.age>=firstSeen(p));
     const confession=old&&l.r.chance(.05),sex=confession?l.sex:G.CNQueer.partnerSex(l);
-    l.romance=l.romance||{};l.romance.proposal=false;l.romance.candidate={name:confession?old.name:full(l,sex,1001+l.age*7+(l.romance.count||0)),sex,ageDiff:0,alive:true,source,confession:!!confession};
+    l.romance=l.romance||{};l.romance.proposal=false;l.romance.candidate={name:confession?old.name:full(l,sex,1001+l.age*7+(l.romance.count||0)),sex,ageDiff:0,alive:true,source,role:confession?old.role:undefined,confession:!!confession};
     hometown(l,l.romance.candidate);l.romance.count=(l.romance.count||0)+1;return true;
   }
   function year(l,log){
     normalize(l);const r=l.r;
     l.fam.estate.cash+=Math.round(G.CNHousehold.currentIncome(l)*.07);
     for(const s of l.fam.siblings){if(s.alive&&r.chance(G.CNEngine.qx(s.sex,l.age+s.age))){s.alive=false;s.deathAge=l.age+s.age;log(l,'family',`${s.sei||l.name.sei}${s.name}去世的消息传来，你想起了小时候一起生活的日子。`,'bad');}if(s.alive&&s.atHome&&l.age+s.age>=22&&r.chance(.08)){s.atHome=false;log(l,'family',`${s.sei||l.name.sei}${s.name}搬出了老家的房子，开始独立生活。`);}}
-    for(const f of l.friends){if(l.age<(f.id==='desk'?6:f.id==='school'?12:f.id==='friend'?17:0))continue;const age=l.age+f.ageDiff;if(f.alive&&r.chance(G.CNEngine.qx(f.sex,age))){f.alive=false;f.deathAge=age;log(l,'story',`你收到消息，${f.role}${f.name}去世了，享年 ${age} 岁。你翻出旧照片，想起你们相识的日子。`,'bad');}else if(f.alive&&l.age>=20&&r.chance(.012+l.stats.social*.00038)){f.lastContactAge=l.age;log(l,'story',`${f.role}${f.name}发来消息，问你最近过得怎样。你们聊起近况，也聊起从前。`);}}
+    for(const f of l.friends){if(l.age<firstSeen(f))continue;const age=l.age+f.ageDiff;if(f.alive&&r.chance(G.CNEngine.qx(f.sex,age))){f.alive=false;f.deathAge=age;log(l,'story',`你收到消息，${personLabel(f,l)}去世了，享年 ${age} 岁。你翻出旧照片，想起你们相识的日子。`,'bad');}else if(f.alive&&l.age>=20&&r.chance(.012+l.stats.social*.00038)){f.lastContactAge=l.age;log(l,'story',`${personLabel(f,l)}发来消息，问你最近过得怎样。你们聊起近况，也聊起从前。`);}}
     for(const p of [l.partner,l.spouse])if(p&&p.alive!==false&&r.chance(G.CNEngine.qx(p.sex,l.age+(p.ageDiff||0)))){l.flags.familyCrisisAge=l.age;p.alive=false;p.deathAge=l.age+(p.ageDiff||0);log(l,'family',`${p.name}离开了人世。那些一起过的日子，成了你舍不得翻完的回忆。`,'bad');if(p===l.partner)l.partner=null;else l.spouse=null;}
     for(const k of l.kids)if(k.alive!==false&&r.chance(G.CNEngine.qx(k.sex,l.age-k.birthAge))){l.flags.familyCrisisAge=l.age;k.alive=false;log(l,'family',`孩子${k.name}去世的消息传来，你久久没有说话。`,'bad');}
-    if(l.spouse&&l.age-l.spouse.marriedAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&r.chance(.008)){const name=l.spouse.name;l.spouse=null;l.flags.familyCrisisAge=l.age;delete l.done.marriage;delete l.done.commitment;l.stats.happy-=7;log(l,'family',`你和${name}经历了很长一段争执与沉默，最终决定分开生活。手续办完后，你开始重新整理日常。`,'bad');}
-    if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=1&&r.chance(.046-l.stats.social*.00023)){const name=l.partner.name;l.partner=null;l.flags.familyCrisisAge=l.age;l.stats.happy-=5;log(l,'family',`${name}约你认真谈了一次，提出结束交往。你们向彼此道别，生活还要慢慢继续。`,'bad');}
+    if(l.spouse&&l.age-l.spouse.marriedAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&r.chance(.008)){const name=l.spouse.name;rememberEx(l,l.spouse);l.spouse=null;l.flags.familyCrisisAge=l.age;delete l.done.marriage;delete l.done.commitment;l.stats.happy-=7;log(l,'family',`你和${name}经历了很长一段争执与沉默，最终决定分开生活。手续办完后，你开始重新整理日常。`,'bad');}
+    if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=1&&r.chance(.046-l.stats.social*.00023)){const name=l.partner.name;rememberEx(l,l.partner);l.partner=null;l.flags.familyCrisisAge=l.age;l.stats.happy-=5;log(l,'family',`${name}约你认真谈了一次，提出结束交往。你们向彼此道别，生活还要慢慢继续。`,'bad');}
     else if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=2&&r.chance(.12)){l.romance=l.romance||{};l.romance.proposal=true;}
     if(l.age>=18&&l.flags.familyCrisisAge!==l.age&&!l.partner&&!l.spouse&&!l.romance?.candidate&&r.chance(.006+l.stats.social*.00055)){if(meet(l,l.stats.social>=65?'朋友介绍':'日常相识'))log(l,'story',`${l.romance.candidate.name}说，想找个时间和你单独见面。`);}
     estate(l,log);
@@ -131,10 +160,10 @@
   function decisions(l,{dec,opt,log}){
     normalize(l);const f=l.fam.funeral[0];
     if(f)return [funeralDecision(l,f,{dec,opt,log})];
-    const remembrance=rememberParent(l,{dec,opt});if(remembrance)return [remembrance];
+    const remembrance=l.choices.some(c=>c.age===l.age)?null:rememberParent(l,{dec,opt});if(remembrance)return [remembrance];
     const c=l.romance?.candidate;
-    if(c){const can=c.sex===G.CNQueer.partnerSex(l);return [dec(l,'relationship_'+l.age+'_'+l.romance.count,c.confession?'旧相识说出了心事':'愿意和这个人更进一步吗？',c.confession?`${c.name}告诉你自己喜欢同性，也坦诚了对你的感情。`:`你和${c.name}慢慢熟悉起来。聊起在${hometownLabel(c.hometown)}长大的日子，对方问起你的童年，也说出了对你的好感。`,[
-      ...(can?[opt('试着认真交往','彼此了解，慢慢相处',l=>{l.partner={...c,sinceAge:l.age};delete l.done.marriage;delete l.done.commitment;l.flags.familyMilestoneAge=l.age;l.romance.candidate=null;l.stats.happy+=4;return `你答应和${c.name}交往。你们约好，有不舒服的事要坦诚地说。`;},2)]:[]),
+    if(c){const can=c.confession||c.sex===G.CNQueer.partnerSex(l);return [dec(l,'relationship_'+l.age+'_'+l.romance.count,c.confession?'旧相识说出了心事':'愿意和这个人更进一步吗？',c.confession?`${c.name}告诉你自己喜欢同性，也坦诚了对你的感情。`:`你和${c.name}慢慢熟悉起来。聊起在${hometownLabel(c.hometown)}长大的日子，对方问起你的童年，也说出了对你的好感。`,[
+      ...(can?[opt('试着认真交往','彼此了解，慢慢相处',l=>{if(c.confession)l.queer.openToBoth=true;beginRelationship(l,c);return `你答应和${c.name}交往。你们约好，有不舒服的事要坦诚地说。`;},2)]:[]),
       opt(can?'先做朋友，不开始交往':'谢谢信任，坦诚说明没有同样的感情','尊重彼此的感受',l=>{l.romance.candidate=null;return `你认真回应了${c.name}，说明自己的感受，没有勉强开始一段关系。`;},2)])];}
     if(l.partner&&l.age-l.partner.sinceAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&l.romance?.proposal){
       if(l.partner.sex!==l.sex)return G.CNFamily.marriage(l,{dec,opt,log},true);
@@ -143,5 +172,5 @@
       opt('还需要一点时间','继续交往',l=>{l.romance.proposal=false;return '你说出了自己的顾虑。对方听完以后，你们决定再相处一段时间。';},2)])];}
     return null;
   }
-  G.CNSociety={normalize,friend,companion,hasFamily,parentsAlive,onParentDeath,meet,year,estate,decisions,hometown,hometownLabel};
+  G.CNSociety={normalize,friend,companion,hasFamily,parentsAlive,onParentDeath,meet,year,estate,decisions,hometown,hometownLabel,personLabel,addContact,rememberEx,beginRelationship,firstSeen};
 })(typeof window!=='undefined'?window:globalThis);

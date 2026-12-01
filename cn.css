@@ -319,11 +319,6 @@ header.top { gap:8px; }
 .cn-openings select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: .35rem; padding: .5rem; }
 .cn-choice-effect { display: block; font-size: .77rem; line-height: 1.6; color: var(--muted); margin-top: .25rem; }
 
-.cn-crossroads { margin-block: .8rem; text-align: start; color: var(--ink); }
-.cn-crossroads summary { cursor: pointer; color: var(--accent); padding: .4rem 0; }
-.cn-crossroads ul { list-style: none; margin: 0; padding: 0; }
-.cn-crossroads li { padding: .6rem 0; border-top: 1px solid var(--line); }
-.cn-crossroads small { display: block; margin-top: .2rem; color: var(--muted); }
 
 .cn-income-context { font-size: .78rem; margin-top: .35rem; color: var(--muted); }
 .cn-income-context summary { cursor: pointer; }

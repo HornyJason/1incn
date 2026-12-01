@@ -19,6 +19,7 @@
     if(!l.alive||l.job||l.retired||l.age<18||l.age>=(l.flags.gradAge||22)||
        !['univ','college','grad'].includes(l.edu.stage)||
        l.edu.admission&&l.edu.admission.phase!=='done')return null;
+    if(l.edu.funding&&l.age<=l.edu.funding.startAge)return null;
     const retry=l.done.campusPlan;
     if(retry&&(!l.done.campusRetryAvailable||l.done.campusRetry))return null;
     const id=retry?'campusRetry':'campusPlan';
@@ -60,8 +61,8 @@
     }
     return result;
   }
-  function decisions(l,{dec,opt}){
-    const s=normalize(l);if(!s||s.phase!=='prep'||l.age<s.examAge)return campusDecision(l,{dec,opt});
+  function decisions(l,{dec,opt},includeCampus=true){
+    const s=normalize(l);if(!s||s.phase!=='prep'||l.age<s.examAge)return includeCampus?campusDecision(l,{dec,opt}):null;
     return [dec(l,'studyExam_'+s.startAge,'升学考试的结果出来了','你打开成绩和录取查询页面，手指在姓名旁停了一会儿。',[
       opt('查看结果','',l=>{const pass=l.r.chance(Math.min(.85,.25+l.stats.know*.006+rank(l)*.035));l.flags.studyReducedAge=l.age;if(!pass){delete l.flags.furtherStudy;return '这次没能进入录取名单。你收好复习资料，先把工作和生活安顿下来；以后还可以再试。';}s.phase='enrolled';s.finishAge=l.age+3;return `你被${s.target}阶段的非全日制学习项目录取了。接下来三年继续半工半读，完成课程和毕业要求后才能取得新的学历。期间工作收入按原岗位的七成领取。`;})
     ])];

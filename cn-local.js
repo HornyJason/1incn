@@ -33,7 +33,7 @@
   function cityProfile(l){
     return G.CNEconomy.profile(l);
   }
-  const isDependent=l=>l.age<18||!l.job&&!l.retired&&['baby','elem','jhs','hs','voc','training'].includes(l.edu.stage);
+  const isDependent=l=>(l.age<18&&!(l.age>=16&&l.flags.earlyWork&&l.job))||!l.job&&!l.retired&&['baby','elem','jhs','hs','voc','training'].includes(l.edu.stage);
   function familyLabel(l){return l.wealth>.65?'条件宽裕的家庭':l.wealth<-.6?'需要精打细算的家庭':(l.rural?'普通的农村家庭':'普通的工薪家庭');}
   function parentName(r,sex,born){
     const old=D.parentNames[sex],recent=sex==='M'?['宇','浩','俊杰','晨','子航','佳明','嘉诚','文博','志远','泽','阳','凯']:['欣怡','佳宁','晓雨','悦','婷','文静','思敏','嘉怡','晓彤','颖','璐','慧'];
@@ -67,7 +67,7 @@
   const preschoolScenes=[
     {title:'大纸箱能装下什么？',text:'拆完快递，地上留下一个大纸箱。你蹲进去正好能坐下，还能给自己留扇门。',options:[
       ['开一家纸箱小卖部','social','你撕碎纸当零钱，请路过的人来买空气做的糖。收摊时，你还坚持要清点今天的收入。'],
-      ['把它画成一艘船','happy','你给船画了两扇歪窗户，在纸箱里划了好久，直到有人问你什么时候靠岸。'],
+      ['试试怎么剪才不容易倒','know','你换了两次开门的位置，又在底下补了一条纸板。最后，纸箱门终于能立住了。'],
       ['留个安静的小角落','happy','你抱了个垫子钻进去。从纸门往外看，原来熟悉的屋子也能变得不一样。']]},
     {title:'这滩雨水会流到哪儿？',text:'雨停了，一片小小的水洼还没干。你蹲在边上，手里捏着一片落叶。',options:[
       ['让叶子当一回船','happy','你用手指轻轻拨水，看着叶子绕过石子，停在另一片叶子旁边。'],
@@ -76,8 +76,26 @@
     {title:'板凳后面有个小剧场',text:'两把板凳撑起一块旧床单，布帘前排着几只玩偶。今天演什么，全由你们定。',options:[
       ['给布偶编个故事','happy','你让布偶忘了回家的路，又派一只长袜子变的怪兽去给它带路。'],
       ['找人轮流当演员','social','轮到你上台时却忘了词。台下有人悄悄提了一句，你们都笑了起来。'],
-      ['坐在前排看看','happy','你给每个出场的玩偶都鼓了掌。散场时，有人把最喜欢的那个递到了你手里。']]}
+      ['用积木试着稳住舞台','know','布帘总让板凳歪向一边。你试了几块积木，终于找出最稳的垫法。']]}
   ];
+  preschoolScenes.push(
+    {title:'窗台上，影子自己动了',text:'光从窗户照进来。你发现同一个积木，上午的影子和下午居然不在一边。',options:[
+      ['在地上标出两个影子的位置','know','你画了两个小点，第二天又去找。积木一点没动，影子却回到了第一个点。'],
+      ['找个人用手和你拼一只小鸟','social','你先当翅膀，旁边的人当嘴。两个人挪了半天，总算让小鸟朝同一个方向飞。'],
+      ['蹲下来看看墙上的图案','happy','太阳慢慢往下落，影子却越来越长。你看到最后一个角也变暗了才起来。']]},
+    {title:'三粒豆子有什么不一样',text:'帮忙挑豆子时，你在碗沿看到三粒颜色不同的。大人给你腾出一张小纸巾。',options:[
+      ['用湿纸包起来，隔天看看','know','纸巾上的豆子有一粒裂出细缝。你每天摸摸纸，干了就添一点水。'],
+      ['摆成小摊和小伙伴交换','social','别人觉得绿色好看，你更喜欢带斑点的。点完数量以后，你们给各自的小摊取了名字。'],
+      ['给三粒豆子排成一张笑脸','happy','两粒当眼睛，一粒当嘴。家人端走碗前，特地来看你摆好的脸。']]},
+    {title:'纸风车怎么才肯转？',text:'你拿着小风车站在门口，怎么等都不动。跨出门槛以后，它只转了半圈。',options:[
+      ['试试把纸叶再弯一点','know','有一片折得太厚。你把它松开一点，那只风车终于连续转了好几圈。'],
+      ['和旁边的小朋友轮流跑','social','你们各选了一条路线，还约好到同一块地砖停下来，看看谁那边的风更大。'],
+      ['把风车扎在能看到风的地方','happy','你坐在旁边等。等风真的来了，风车响得像一小片薄薄的雨。']]},
+    {title:'一盒纽扣还能拼什么？',text:'整理衣服时翻出一小盒备用纽扣。它们有两个孔、四个孔，还有一颗像小小的方糖。',options:[
+      ['按孔数排出几列再数一遍','know','原来大纽扣的孔未必比小的多。你又按颜色排了一次，发现队伍完全变了。'],
+      ['请家里人各挑一颗，猜是哪件衣服','social','有人认出了从旧外套上掉下的一颗。聊着聊着，你听到那件衣服陪人搬过两次家。'],
+      ['在纸上拼出一张小图','happy','你把最大的一颗留给太阳，再用一串小扣子摆出弯弯的河。']]}
+  );
   const schoolScenes=[
     {title:'最后一页校刊还空着',text:'班里的小报只差一页。有人想画漫画，有人想登失物招领，你也能交一份自己的稿子。',options:[
       ['采访总是最早到校的人','social','你才知道，看门的人每天会把走廊里的伞排好。访问登出来，他特意来向你要了一份。'],
@@ -92,7 +110,17 @@
       ['给同学出一道谜题','know','谜面改了三遍才有人猜出来。听见答案那一刻，你比猜中的人还高兴。'],
       ['坐在窗边写雨声','happy','别人去准备下一轮游戏时，你在本子上记下了檐口、玻璃和水桶里三种不同的声音。']]}
   ];
-  const childhoodStats={know:'知识',happy:'心情',social:'关系',health:'健康'};
+  schoolScenes.push(
+    {title:'值日表怎么总有人撞在同一天',text:'班主任让你们看看这周的值日表。正好有两位同学同一天赶不上。',options:[
+      ['问清大家什么时候有空，再换一换','social','你替两个人找到了愿意换班的同学，把调整写在了原来那张纸上。'],
+      ['把最复杂的几项拆开写','know','你发现倒垃圾和擦黑板其实可以分开排。改完以后，值日表比以前好读多了。'],
+      ['挑一件自己能提前做完的事','health','你和愿意留下来的同学先把桌椅摆好。打扫结束以后，操场还亮着灯。']]},
+    {title:'谁先听到广播里的谜语',text:'午间广播念了道谜语，谜底要到第二节下课才公布。同学们已经在草稿本上写出好几个答案。',options:[
+      ['把不合条件的答案逐个划掉','know','你圈出了题目里最容易看漏的词。听到揭晓时，原来最后留下的答案确实猜对了。'],
+      ['找同学交换彼此的猜法','social','你坚持先听完每个人的理由。最后，最安静的同学说出了最接近谜底的答案。'],
+      ['只挑一个最好笑的答案记下来','happy','你没有猜对，却把全班笑得最响的那个猜法写到了那天的日记里。']]}
+  );
+  const childhoodStats={know:'知识',happy:'心情',social:'社交',health:'健康'};
   function sceneDecision(l,id,scene,{dec,opt}){
     const options=scene.options.map(([label,stat,result])=>opt(label,childhoodStats[stat]+' +3',l=>{
       l.stats[stat]+=3;
@@ -139,26 +167,33 @@
       });
     });
     options.push(opt('按自己的安排过周末','可以在「生活安排」里尝试自己的兴趣',l=>'你把体验活动单折起来。这个周末怎么过，你打算自己决定。'));
-    return dec(l,'interest','这个周末，有几件事可以试试',l.rural?'镇上的活动室贴出了周末体验单。可以选一件新鲜事，也可以照自己的安排过。':'周末活动的消息陆续发来。可以试一件以前没做过的事，也可以留点空闲。',options);
+    const stories=[
+      ['老师在黑板右下角留了一行字','放学前老师写下周末活动的地点。同桌看完正好问你，要不要一起去试一次。'],
+      ['书包里多了一张活动报名纸','值日结束，老师把活动报名纸挨个发下来。你可以挑一项，也可以把周末留给自己。'],
+      ['操场边贴出了周末活动','午休往回走时，你和同学在公告栏前站住了。上面还留着几张可以当场取走的报名条。'],
+      ['放学铃响前，大家在传报名本','有人已经把名字写在两项活动后面。报名本传到你桌上时，老师说想一想再交也来得及。']
+    ];
+    const [title,text]=childhoodPick(l,3532,stories);
+    return dec(l,'interest',title,text,options);
   }
   function youthDecision(l,{dec,opt}){
     const current=l.hobbies.at(-1);
     const club=clubs.find(item=>item.name===current);
     const options=[];
     if(current){
-      options.push(opt(club?.project||`继续探索「${current}」`,'给喜欢的事多留一点时间，心情 +4',l=>{
-        l.stats.happy+=4;
+      options.push(opt(club?.project||`继续探索「${current}」`,'给喜欢的事定个小目标，知识 +6',l=>{
+        l.stats.know+=6;
         return club?`你决定${club.project}，还在日历上圈出了第一次动手的日子。`:`你给「${current}」定了一个想亲自完成的小目标，试了一次，又把下一步记了下来。`;
       }));
     }
     const others=clubs.filter(item=>item.name!==current);
     const first=childhoodPick(l,3521,others);
     const second=childhoodPick(l,3522,others.filter(item=>item!==first));
-    for(const next of [first,second]){
-      options.push(opt(next.project,'尝试'+next.name+'，社交 +3',l=>{
+    for(const [i,next] of [first,second].entries()){
+      options.push(opt(next.project,'尝试'+next.name+(i===0?'，社交 +5':'，知识 +5'),l=>{
         if(current)l.hobbies=l.hobbies.filter(hobby=>hobby!==current);
         rememberHobby(l,next.name);
-        l.stats.social+=3;
+        if(i===0)l.stats.social+=5;else l.stats.know+=5;
         return `${current?'你把「'+current+'」暂时放在一边，腾出了时间。':''}你决定${next.project}。第一次做得还不熟练，但下个周末你还想再试一次。`;
       }));
     }
@@ -172,14 +207,15 @@
   }
   function growingUp(l,helpers){
     const {age,done}=l;
-    if(age>=3&&age<=5&&!done.preschoolPlay&&age>=childhoodPick(l,3500,[3,4,5,Infinity])){
-      return sceneDecision(l,'preschoolPlay',childhoodPick(l,3504,preschoolScenes),helpers);
+    if(age>=3&&age<=5&&!done.preschoolPlay&&age>=childhoodPick(l,3500,[3,4,5,Infinity,Infinity])){
+      const scenes=G.CNQueer.draw(l.seed,0x50415045)<.11?preschoolScenes:preschoolScenes.slice(1);
+      return sceneDecision(l,'preschoolPlay',childhoodPick(l,3504,scenes),helpers);
     }
-    if(age>=7&&age<=9&&!done.schoolLife&&age>=childhoodPick(l,3502,l.rural?[7,8]:[7,8,9])){
+    if(age>=7&&age<=9&&!done.schoolLife&&age>=childhoodPick(l,3502,[7,8,9,Infinity])){
       return sceneDecision(l,'schoolLife',childhoodPick(l,3505,schoolScenes),helpers);
     }
-    if(age>=10&&age<=11&&!done.interest&&age>=childhoodPick(l,3501,[10,11]))return interestDecision(l,helpers);
-    if([13,14,16].includes(age)&&!done.youthProject&&age>=childhoodPick(l,3503,[13,14,16]))return youthDecision(l,helpers);
+    if(age>=9&&age<=11&&!done.interest&&age>=childhoodPick(l,3501,[9,10,11,Infinity]))return interestDecision(l,helpers);
+    if([13,14,16].includes(age)&&!done.youthProject&&age>=childhoodPick(l,3503,[13,14,16,Infinity]))return youthDecision(l,helpers);
     return null;
   }
   function revisitOwnPlan(l,{dec,opt}){
@@ -219,8 +255,32 @@
         }),
         opt('只回一封近况，不收录口述','心情 +3',()=>{l.stats.happy+=3;return '你在信尾写了写近况，说这段经历还是想留给自己。对方回了句“收到”，又附了一声问候。';})]);
   }
-  function addDecisions(l,{dec,opt,log,getJob}){
+  function schoolContact(l,{dec,opt}){
+    const a=l.age,s=l.stats,done=l.done;
+    const parents=G.CNSociety.parentsAlive(l);
+    const studying=['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22);
+    const enrolled=l.edu.funding?.startAge??18;
+    if(studying&&a>=enrolled+1&&a<=enrolled+2&&!done.homeLetter&&parents&&G.CNQueer.draw(l.seed,0x484f4d45)<.10){
+      const d=dec(l,'homeLetter','爸妈发来一条消息','手机屏幕亮了起来，家里人想问问你最近过得怎么样。',[
+        opt('回消息，说说遇到的事','社交 +6，心情 +3',()=>{s.social+=6;s.happy+=3;return '你说起了最近遇到的难题。屏幕上显示了好几次“正在输入”，最后只发来一句：有难处就说。';},2),
+        opt('有空，给家里打个电话','社交 +5',()=>{s.social+=5;return '你们从吃饭聊到近况。挂断电话时，才发现已经过去了半个小时。';}),
+        opt('先报个平安，改天再聊','心情 +2',()=>{s.happy+=2;return '你回了条平安消息，把电话记在周末的安排里。';})]);
+      d.presentation={kind:'line',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[l.flags.livesWithParents?'今晚回家吃饭吗？锅里给你留了一份。':'这几天上课忙不忙？宿舍住得还习惯吗？','最近顺利的、不顺利的，都能跟家里说。']};
+      return [d];
+    }
+    return null;
+  }
+  function academicDecisions(l,{dec,opt}){
     const a=l.age,s=l.stats,r=l.r,done=l.done;
+    if(a>=18&&a<=25&&['univ','college'].includes(l.edu.stage)&&!l.edu.admission&&!done.major)return [dec(l,'major','补填专业意向','你重新确认了接下来想学的方向。',D.majors.filter(m=>l.edu.stage==='univ'||m.id!=='education').map(m=>opt(m.name,`${m.skill} · 影响第一份工作`,l=>{l.flags.major=m.id;l.edu.major=m.name;s.know+=4;return `你确认了${m.name}方向。`;},1)))];
+    if(a===(l.flags.gradAge||22)&&l.edu.stage==='univ'&&!done.postgrad)return [dec(l,'postgrad','毕业以后，继续读还是先工作？','图书馆里的座位、招聘会上的队伍、朋友的消息，都在提醒你：又到了一个路口。',[
+      opt('尝试考研','准备考试，通过后继续读三年',l=>{if(r.chance(cap(.2+s.know/150,.2,.8))){l.eduDone='本科';l.flags.degree='硕士';l.flags.gradAge=l.age+3;l.edu.stage='grad';l.edu.label='硕士在读';if(l.edu.funding)l.edu.funding={startAge:l.age,yearsWorked:0};s.know+=7;return '你收到了'+(l.edu.school||'原就读院校')+'的研究生录取通知。再见到熟悉的校园时，你换了一个新的身份。';}return '这次没有考上。你收好复习资料，决定先去工作，未来的路还很长。';}),
+      opt('先去工作，攒下自己的第一笔钱','进入求职选择',l=>'你把毕业照发给家人，然后认真改好了第一版简历。',3)])];
+    return null;
+  }
+  function addDecisions(l,{dec,opt,log,getJob}){
+    const a=l.age,s=l.stats,done=l.done;
+    const contact=schoolContact(l,{dec,opt});if(contact)return contact;
     if(l.edu.campus&&!done.campusHoliday&&a>=19&&a<(l.flags.gradAge||22)&&!l.job&&['univ','college','grad'].includes(l.edu.stage)){
       const home=l.birthVillage?.village||l.birthCity,far=l.pref!==l.birthPref;
       const commute=l.edu.campus.lodging==='commute'&&G.CNEngine.sameHome(l);
@@ -239,13 +299,28 @@
       }),opt(commute?'给自己放几天假，联系老同学':'留在学校休息，给熟人打个电话','心情 +3，社交 +2',l=>{
         s.happy+=3;s.social+=2;return '你把这个假期留给了自己。电话里聊的是天气和吃饭的小事，挂断以后，你绕着安静的操场走了两圈。';
       }));
+      const field=D.majors.find(m=>m.id===l.flags.major);
+      const placements={engineering:'软件测试实习',education:'课程助理实习',business:'电商运营实习',design:'设计助理实习',technical:'设备运维实习'};
+      const title=placements[field?.id]||'项目助理实习';
+      const internshipCity=l.edu.campus.city;
+      const stipend=2400;
+      options.push(opt('留在'+internshipCity+'，做'+title,'实习报酬 2,400 元，知识 +5，求职时可用这段经历',()=>{
+        s.know+=5;s.social+=3;
+        l.flags.internship={age:l.age,title,field:field?.id||'general',city:internshipCity,pref:l.edu.campus.pref};
+        l.savings+=stipend;
+        if(l.finances?.year===l.year){
+          l.finances.internshipPay=(l.finances.internshipPay||0)+stipend;
+          l.finances.balance+=stipend;
+        }
+        return '你在'+internshipCity+'做了一个假期的'+title+'，拿到 2,400 元报酬。离开前，带教把你独立完成的工作写进了实习证明。';
+      }));
       const costNote=fare>0&&l.savings<fare&&!help?'往返要 '+fare+' 元，眼下还凑不够车费。':'';
       return [dec(l,'campusHoliday','这次放假，怎么过？','期末收卷以后，宿管贴出了留校登记表。班群里，有人抢车票，也有人在问假期图书馆几点开门。'+costNote,options)];
     }
-    if(l.rural&&a===9&&!done.ruralMarket)return [dec(l,'ruralMarket','赶集日，想去哪儿逛？','你跟着家人去了镇上。卖菜的人忙着过秤，另一头的旧书摊刚把书摆出来。',[
+    if(l.rural&&a>=8&&a<=10&&a>=childhoodPick(l,3602,[8,9,10,Infinity])&&!done.ruralMarket)return [dec(l,'ruralMarket','赶集日，想去哪儿逛？','你跟着家人去了镇上。卖菜的人忙着过秤，另一头的旧书摊刚把书摆出来。',[
       opt('帮着看摊，学着招呼客人','社交 +4',l=>{s.social+=4;return '你帮家人递袋子、找零钱。熟客买完菜，还特意回头和你说了声谢谢。';}),
       opt('去旧书摊挑一本书','知识 +3，心情 +3',l=>{s.know+=3;s.happy+=3;return '你挑了一本翻旧的故事书。回家的车上有点颠，你还是忍不住先读了几页。';})])];
-    if(l.rural&&a===17&&!done.ruralSummer)return [dec(l,'ruralSummer','放暑假了，给自己找点事做','村里的合作社打算试着在网上卖农产品，镇上的活动室也缺暑期志愿者。你可以挑一件事去做。',[
+    if(l.rural&&a>=16&&a<=17&&a>=childhoodPick(l,3603,[16,17,Infinity])&&!done.ruralSummer)return [dec(l,'ruralSummer','放暑假了，给自己找点事做','村里的合作社打算试着在网上卖农产品，镇上的活动室也缺暑期志愿者。你可以挑一件事去做。',[
       opt('帮合作社拍照、打包','知识 +4，社交 +3',l=>{s.know+=4;s.social+=3;return '你拍好第一批照片，跟大家试了几种包装。第一单寄出去以后，群里有人发来一串笑脸。';}),
       opt('去活动室陪小孩阅读','社交 +5，心情 +3',l=>{s.social+=5;s.happy+=3;return '你带着小朋友轮流念一本书。后来每逢周末，总有人提前来帮你擦桌子。';}),
       opt('把这个暑假留给自己','心情 +4',l=>{s.happy+=4;return '你借了几本书，也约了同学到镇上打球。天气热起来时，你们就找个阴凉处聊天。';})])];
@@ -257,35 +332,22 @@
     if(ownPlan)return [ownPlan];
     const growing=a<18&&growingUp(l,{dec,opt});
     if(growing)return [growing];
-    if(a===12&&!done.schoolLetter&&G.CNSociety.friend(l).alive){const album=l.seed%2===0;return [dec(l,'schoolLetter',album?'毕业同学录，轮到你写了':'毕业纪念册里的一封信',album?'小学毕业前，同桌把一本同学录递到你手上，给你留了一页。':'小学毕业前，同桌把一封信夹进了你的纪念册。',[
+    if(a>=11&&a<=12&&a>=childhoodPick(l,3601,[11,12,12,Infinity])&&!done.schoolLetter&&G.CNSociety.friend(l).alive){const album=l.seed%2===0;return [dec(l,'schoolLetter',album?'毕业同学录，轮到你写了':'毕业纪念册里的一封信',album?'小学毕业前，同桌把一本同学录递到你手上，给你留了一页。':'小学毕业前，同桌把一封信夹进了你的纪念册。',[
       opt(album?'认真写下毕业留言':'认真回一封信，约好以后联系','社交 +4，心情 +3',l=>{s.social+=4;s.happy+=3;return album?'你在同学录上写下最难忘的一件事，又画了一幅小小的画。许多年后，那一页仍让人想起当年的教室。':'你写满了两页信纸，把地址也工工整整地写在最后。那封回信，和毕业照一起留在了对方的抽屉里。';},2),
       opt(album?'留下联系方式，约好以后再见':'把信收好，当面说一声谢谢','心情 +4',l=>{s.happy+=4;return album?'你工整地填好同学录，认真写下“以后常联系”。合影时，你们又往彼此身边挤了一点。':'放学时，你追上同桌说了一声谢谢。回家以后，把那封信放进了最喜欢的一本书。';})])];}
-    const parents=G.CNSociety.parentsAlive(l);
     const studying=['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22);
     const enrolled=l.edu.funding?.startAge??18;
-    if(studying&&a===enrolled+1&&!done.homeLetter&&parents&&G.CNQueer.draw(l.seed,0x484f4d45)<.10){
-      const d=dec(l,'homeLetter','爸妈发来一条消息','手机屏幕亮了起来，家里人想问问你最近过得怎么样。',[
-        opt('回消息，说说遇到的事','社交 +6，心情 +3',()=>{s.social+=6;s.happy+=3;return '你说起了最近遇到的难题。屏幕上显示了好几次“正在输入”，最后只发来一句：有难处就说。';},2),
-        opt('有空，给家里打个电话','社交 +5',()=>{s.social+=5;return '你们从吃饭聊到近况。挂断电话时，才发现已经过去了半个小时。';}),
-        opt('先报个平安，改天再聊','心情 +2',()=>{s.happy+=2;return '你回了条平安消息，把电话记在周末的安排里。';})]);
-      d.presentation={kind:'line',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[l.flags.livesWithParents?'今晚回家吃饭吗？锅里给你留了一份。':'这几天上课忙不忙？宿舍住得还习惯吗？','最近顺利的、不顺利的，都能跟家里说。']};
-      return [d];
-    }
-    if(studying&&a===enrolled&&!done.campusSocial){
+    if(studying&&a>=enrolled+1&&a<=enrolled+3&&!done.campusSocial){
       return [dec(l,'campusSocial','第一次自己选校园生活','新生群里有人找队友，有人约着一起参加社团。你打算怎么安排课外时间？',[
         opt('参加社团，负责一次活动','社交 +12',()=>{s.social+=12;return '你从在群里发第一条消息开始，练着分工、借场地，也学会了听完反对意见再开口。';}),
         opt('和同学组一个小项目','社交 +8，知识 +2',()=>{s.social+=8;s.know+=5;return '你和几位同学约定每周碰头。一次进度没跟上，你们重新分了工，项目最后交了出去。';},2),
         opt('先把课内和自己的节奏找回来','心情 +4',()=>{s.happy+=4;return '你把课表和常去的地方记熟了，再慢慢认识身边的人。';},2)])];
     }
-    if(a>=18&&a<=25&&['univ','college'].includes(l.edu.stage)&&!l.edu.admission&&!done.major)return [dec(l,'major','补填专业意向','你重新确认了接下来想学的方向。',D.majors.filter(m=>l.edu.stage==='univ'||m.id!=='education').map(m=>opt(m.name,`${m.skill} · 影响第一份工作`,l=>{l.flags.major=m.id;l.edu.major=m.name;s.know+=4;return `你确认了${m.name}方向。`;},1)))];
-    if(a===(l.flags.gradAge||22)&&l.edu.stage==='univ'&&!done.postgrad)return [dec(l,'postgrad','毕业以后，继续读还是先工作？','图书馆里的座位、招聘会上的队伍、朋友的消息，都在提醒你：又到了一个路口。',[
-      opt('尝试考研','准备考试，通过后继续读三年',l=>{if(r.chance(cap(.2+s.know/150,.2,.8))){l.eduDone='本科';l.flags.degree='硕士';l.flags.gradAge=l.age+3;l.edu.stage='grad';l.edu.label='硕士在读';if(l.edu.funding)l.edu.funding={startAge:l.age,yearsWorked:0};s.know+=7;return '你收到了'+(l.edu.school||'原就读院校')+'的研究生录取通知。再见到熟悉的校园时，你换了一个新的身份。';}return '这次没有考上。你收好复习资料，决定先去工作，未来的路还很长。';}),
-      opt('先去工作，攒下自己的第一笔钱','进入求职选择',l=>'你把毕业照发给家人，然后认真改好了第一版简历。',3)])];
     if(a===35&&G.CNSociety.parentsAlive(l)&&!G.CNEngine.sameHome(l)&&!done.festival)return [dec(l,'festival','春节快到了，今年怎么过？',l.pref===l.birthPref?'家人开始张罗年夜饭。':'家里问你，回程车票买好了没有。',[
       opt('回家吃一顿团圆饭','花费 1,200 元，社交 +8',l=>{l.savings-=1200;s.social+=8;s.happy+=4;return '你把行李放在门口，熟悉的饭菜已经摆上桌。饭后，家人又往你的包里塞了很多东西。';},3),
       opt('留在现在的城市，和朋友一起过','花费 600 元，心情 +6',l=>{l.savings-=600;s.happy+=6;return '你和朋友一起包饺子、做年夜饭，也给家人打了一个长长的视频电话。';}),
       opt('安排工作，把团聚放在错峰假期','社交 +2',l=>{s.social+=2;return '你选择错峰回家。人少一点，陪家人说话的时间反而多了一点。';})])];
-    if(a>=46&&a<=55&&(l.fam.father.alive||l.fam.mother.alive)&&!done.care)return [dec(l,'care','父母老了，怎么安排照应？','一次普通的检查之后，你们开始认真谈论以后谁来陪诊、日常怎么联系。',[
+    if(a>=childhoodPick(l,3604,[46,47,48,49,50,51])&&a<=55&&(l.fam.father.alive||l.fam.mother.alive)&&!done.care)return [dec(l,'care','父母老了，怎么安排照应？','一次普通的检查之后，你们开始认真谈论以后谁来陪诊、日常怎么联系。',[
       opt('多留一些时间陪伴','社交 +10，减少照护支出',l=>{l.flags.care='time';s.social+=10;return '你把家人的号码设在快捷拨号里，也尽量给陪诊和探望留出时间。';},2),
       opt('和家人一起分担照护费用','每年预留 4,800 元，社交 +5',l=>{l.flags.care='service';s.social+=5;return '你们商量好分工，安排定期探望，也预留了一笔照护费用。';}),
       opt('保持联系，先建立应急安排','社交 +3，保留工作节奏',l=>{l.flags.care='contact';s.social+=3;return '你和家人写下了应急联系人，也约好每周好好通一次电话。';})])];
@@ -367,15 +429,18 @@
   }
   function contextualStory(l,group,pool){
     const c=culture[l.pref]||culture[l.birthPref],a=l.age;
-    if(l.rural){
-      const local=ruralStories[group].filter(t=>!l.log.some(e=>e.t===t&&a-e.age<=4));
-      return l.r.pick(local.length?local:ruralStories[group]);
-    }
-    if(a>=6&&a%7===0)return `放假的早晨，你和${G.CNSociety.companion(l)}去了${c[0]}。${c[1]}端上来时，你觉得这就是熟悉的生活。`;
-    if(a>=22&&l.job&&a%6===0)return l.flags.flexible?'你接到一位老客户的新订单。忙完以后，你给自己留了半天休息。':'下班后的路上，你顺手买了点菜。到家开灯的那一刻，忙碌的一天慢慢落下来了。';
-    if(a>=18&&!l.job&&!l.retired&&['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22)&&a%2===0)return '期末周，图书馆很早就坐满了人。你和'+(l.edu.campus?.lodging==='commute'?'同学':'室友')+'约好，交完最后一份作业后一起吃顿好的。';
-    if(a<18&&!['hs','univ','college'].includes(l.edu.stage)&&group==='teen')pool=pool.filter(t=>!t.includes('晚自习')&&!t.includes('毕业'));
-    const text=l.r.pick(pool),who=G.CNSociety.companion(l);return text.replaceAll('家人',who).replaceAll('家里人',who).replaceAll('家庭群',G.CNSociety.hasFamily(l)?'家庭群':'朋友群').replaceAll('老朋友',l.friends.some(f=>f.alive)?'老朋友':'邻居');
+    const who=G.CNSociety.companion(l);
+    const candidates=pool
+      .filter(t=>a>=18||!['work'].includes(l.edu.stage)||!t.includes('晚自习'))
+      .filter(t=>group!=='teen'||l.edu.stage==='hs'||!t.includes('晚自习'))
+      .map(t=>t.replaceAll('家里人',who).replaceAll('家人',who).replaceAll('家庭群',G.CNSociety.hasFamily(l)?'家庭群':'朋友群').replaceAll('老朋友',l.friends.some(f=>f.alive)?'老朋友':'邻居'));
+    if(l.rural)candidates.push(...ruralStories[group]);
+    if(a>=6)candidates.push('放假的早晨，你和'+who+'去了'+c[0]+'。'+c[1]+'端上来时，你觉得这就是熟悉的生活。');
+    if(a>=22&&l.job)candidates.push(l.flags.flexible?'你接到一位老客户的新订单。忙完以后，你给自己留了半天休息。':'下班后的路上，你顺手买了点菜。到家开灯的那一刻，忙碌的一天慢慢落下来了。');
+    if(a>=18&&!l.job&&!l.retired&&['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22))candidates.push('期末周，图书馆很早就坐满了人。你和'+(l.edu.campus?.lodging==='commute'?'同学':'室友')+'约好，交完最后一份作业后一起吃顿好的。');
+    const used=new Set(l.log.map(e=>e.t));
+    const options=candidates.filter(t=>!used.has(t));
+    return options.length?l.r.pick(options):'';
   }
   function actionOptions(l){
     if(!l.alive)return [];
@@ -466,5 +531,5 @@
     ['hobby','日子有自己的味道','发展了至少两种兴趣',l.hobbies.length>=2],['memoir','留一页给后来的人','整理了自己的回忆',!!l.flags.memoir],
     ['note','记住这一刻','为人生写下便签',l.notes.length>0],['long','和日子慢慢相处','活到 80 岁',l.age>=80]
     ];return all.map(([id,title,text,unlocked])=>({id,title,text,unlocked}));}
-  G.CNLocal={isDependent,init,normalize,addDecisions,housing,year,contextualStory,cityProfile,familyLabel,culture,actionOptions,act,spend,achievements};
+  G.CNLocal={isDependent,init,normalize,addDecisions,housing,year,contextualStory,schoolContact,academicDecisions,cityProfile,familyLabel,culture,actionOptions,act,spend,achievements};
 })(typeof window!=='undefined'?window:globalThis);

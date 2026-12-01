@@ -35,7 +35,7 @@ assert.equal(CNQueer.partnerSex(gay),'M');assert.ok(E.requestPrivate(gay,'friend
 assert.ok(E.requestPrivate(gay,'family'));d=E.pendingDecisions(gay)[0];E.resolve(gay,d,1);assert.equal(gay.queer.out.family,undefined);assert.ok(E.requestPrivate(gay,'family'),'暂不公开后以后仍可选择');gay.queer.pending=null;
 gay.job={title:'基层公共服务岗位',kind:'college',sector:'civil'};assert.ok(E.requestPrivate(gay,'work'));d=E.pendingDecisions(gay)[0];E.resolve(gay,d,0);assert.equal(CNQueer.blocked(gay),true);d=E.pendingDecisions(gay)[0];assert.equal(d.id,'workBias');E.resolve(gay,d,0);
 gay.age=38;gay.year=gay.born.y+38;gay.done.marriage=true;gay.done.children=true;const promotion=E.pendingDecisions(gay)[0];assert.equal(promotion.id,'career');const income=gay.income;E.resolve(gay,promotion,0);assert.equal(gay.income,income);
-const straight=queerLife('admirer');d=E.pendingDecisions(straight)[0];assert.equal(d.id,'sameConfession');E.resolve(straight,d,0);assert.equal(straight.queer.orientation,'straight');assert.equal(E.privateOptions(straight).length,0);
+const straight=queerLife('admirer');d=E.pendingDecisions(straight)[0];assert.equal(d.id,'sameConfession');E.resolve(straight,d,d.options.find(o=>o.label.includes('明确地拒绝')).i);assert.equal(straight.queer.orientation,'straight');assert.equal(E.privateOptions(straight).length,0);
 const couple=queerLife();
 couple.done.queerCrush=true;
 couple.partner={name:'模拟男友',sex:'M',sinceAge:couple.age-2};

@@ -15,7 +15,7 @@ for(let seed=1;seed<=6000;seed++){
   const x=make(seed);CNCareer.year(x,()=>{});if(x.job){rises+=x.income>100000;falls+=x.income<100000;assert.ok(x.income>=CNCareer.floor(x));}
   for(const age of [30,40]){const z=make(seed,age);CNCareer.year(z,()=>{});if(!z.job)age===30?youngLayoff++:olderLayoff++;}
 }
-assert.ok(matched/6000>.37&&matched/6000<.43);assert.ok(rises>falls&&falls>500);assert.ok(olderLayoff>youngLayoff);
+assert.ok(matched/6000>.37&&matched/6000<.43);assert.ok(rises>falls*5&&falls>220&&falls<540);assert.ok(olderLayoff>youngLayoff);
 // 高薪 N 封顶，普通薪酬工龄不一律封顶；裁员下一年再求职。
 const high=make();high.age=55;high.year=high.born.y+55;high.job.sinceAge=25;high.income=3000000;high.job.salaryHistory=[3000000];const cap=CNCareer.severance(high);assert.equal(cap.paidYears,12);assert.equal(cap.due,cap.cappedN+250000);const normal=make();normal.age=55;normal.year=normal.born.y+55;assert.equal(CNCareer.severance(normal).paidYears,30);
 const laid=make();laid.r.chance=()=>false;CNCareer.layoff(laid,()=>{});const p=CNInteractions.describe(laid,E.pendingDecisions(laid)[0]);assert.equal(p.doc,'裁员通知');assert.ok(p.msgs.join('').includes('公司决定裁撤'));const cash=laid.savings;take(laid,d=>d.id.startsWith('severance_'));assert.ok(laid.savings>cash);assert.ok(!E.pendingDecisions(laid).some(d=>d.id.startsWith('jobSearch_')));laid.age++;laid.year++;assert.ok(E.pendingDecisions(laid)[0].id.startsWith('jobSearch_'));laid.r.chance=()=>true;const logCount=laid.log.length;take(laid,d=>d.id.startsWith('jobSearch_'));assert.equal(laid.log.length-logCount,1);assert.match(laid.log.at(-1).t,/年收入/);

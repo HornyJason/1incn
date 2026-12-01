@@ -60,9 +60,9 @@ assert.equal(CNEducation.interests(major).major.id,'technical');
 major.actions.push({id:'exploreInterest',age:16,label:'画画和插画'});
 assert.equal(CNEducation.interests(major).major.id,'design');
 assert.match(get(major,'major').text,/设计与艺术/);
-for(const [age,stage,id] of [[13,'jhs','juniorTutoring'],[16,'hs','highTutoring']]){
+for(const [age,stage,id] of [[14,'jhs','juniorTutoring'],[17,'hs','highTutoring']]){
   const l=make(1,age);l.edu.stage=stage;l.fam.estate.cash=5000;
-  const tuition=CNEducation.decisions(l,direct)[0];
+  const tuition=CNEducation.tutoring(l,direct);
   assert.equal(tuition.id,id);tuition.options[0].apply();assert.ok(l.fam.estate.cash<5000);
 }
 const distant=make(1,35);

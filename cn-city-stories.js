@@ -115,6 +115,36 @@
         ['帮排队的人登记和回访','你的表格里多了一栏「修不好也请联系」。后来有位阿姨特意回来，说那通电话让她少白跑了一趟。','修理会准备固定下来，想找个熟悉借用场地和回访流程的人。','社区活动组织','社区活动运营助理']]
     }
   };
+  const variedProjects={
+    bookSale:{since:2010,title:'旧书摊在找会整理的人',urban:'附近的旧书交换活动收到一批没人分过类的书。组织者说，还缺人做索引和摊位登记。',rural:'镇上要办一次旧书交换。书放满了两张长桌，亲子读物、工具书和闲书全混在一起。',routes:[
+      ['编一份借阅索引','你把相近的书放到一起，还留出一格收读者的推荐。','社区书店来问你，愿不愿意协助管理活动和库存。','图书整理','书店活动助理'],
+      ['和摊主一起安排交换','你先听清各家愿意换什么，再把规则画成一页贴到桌上。','组织者请你参加下回的活动排班。','社区活动组织','社区活动运营助理']]},
+    foodMap:{since:2016,title:'摊主们想画一张便民地图',urban:'周末市集换了场地，原来熟悉的摊位一下子很难找。几位摊主希望把新路标清楚。',rural:'赶集路口挪了几个摊子。骑车来的乡亲找不到修车的人，摆菜摊的也想给老熟客留条路。',routes:[
+      ['把公交站和入口画清楚','你拿草稿试着带人走了一遍，发现入口旁的箭头需要掉个方向。','市集下月还要换位置，希望你接手摊位指引。','社区导览','市集导览助理'],
+      ['走一圈，核对大家的开摊时间','你从最早出摊的人问起，把夏天和冬天的不同营业时间都留在表里。','有人邀请你做商户联络。','摊位联络','商户联络专员']]},
+    sportsDay:{since:2015,title:'一场球赛还缺人排赛程',urban:'几个小区凑了支队伍。有人下夜班才能来，有人下午得接孩子，赛程迟迟定不下来。',rural:'几个村约在周末打球。大家平时上工时间各不相同，老有人赶到时已经散场。',routes:[
+      ['做一份人人看得懂的赛程','你先问清大家能来的时段，再把候补也排进表里。','这次赛程很顺，有场馆请你协助办下一轮比赛。','赛事安排','场馆活动助理'],
+      ['负责联络报名和替补','你给临时缺人的队伍找到替补，也让第一次上场的人知道该去哪里集合。','办活动的人记住了你，问你要不要负责赛事联络。','活动联络','赛事联络助理']]}
+  };
+  const careerProjects={
+    engineering:{since:2012,title:'一张图解释不清积水点',task:'社区在整理雨天积水的记录，想让会用表格和画图的人把零散记录汇总。',routes:[
+      ['写一个整理数据的小工具','你把重复填报的同一处路口合并，再用一张图标出哪几段路值得优先看。','项目的人邀请你把这段作品带去参加技术面试。','数据制图','数据工程助理'],
+      ['跟着复查现场和设备','你把现场标记与表格逐一核对，补全了几处丢失的时间。','团队想找人负责复查和技术支持。','设备巡检','技术支持专员']]},
+    education:{since:2010,title:'一页说明怎么写得让人看懂',task:'图书室想把旧照片整理成讲给孩子听的故事，需要有人试讲，也需要有人写稿。',routes:[
+      ['给照片配一段容易听懂的讲稿','你把几位老人的不同说法都保留在稿子里，讲给第一次到这里的孩子听。','志愿团队请你把稿件作为作品，参加讲解岗位的面谈。','口述整理','教育内容助理'],
+      ['边试讲边记录大家的问题','你发现在场的人先问的是照片里那条路现在去哪了，于是调换了讲稿顺序。','活动方想找人协助课程和志愿者联络。','社区讲解','社区教育助理']]},
+    business:{since:2014,title:'同一批货，两份账对不上',task:'周末小集换了登记方式。摊主各有一套记法，找一个能把两边账本对起来的人。',routes:[
+      ['把进货、退换和实际到账分开','你查出两次退货记到了新的进货栏，把改动写进了一页清楚的说明。','一位摊主来问，你愿不愿意看看他们团队的运营岗位。','小店运营','门店运营助理'],
+      ['采访摊主，找出流程哪里卡住','你先听店主说清最容易漏记的一步，再把交接时间往前挪了十分钟。','有人希望你负责协调日常经营。','经营协调','运营协调专员']]},
+    design:{since:2012,title:'把一块看不懂的指示牌重做一遍',task:'活动室要换指示牌。老人嫌字小，小孩指着箭头往反方向走，组织者想看看新的草图。',routes:[
+      ['画两版，找人走一次试试','你给文字多让了一点位置，也改掉了远看像装饰的那支箭头。','组织者想把你的草图介绍给本地设计团队。','公共导视','视觉设计助理'],
+      ['给指示牌做一份图案和颜色样板','你试着用同一组图标替换几种不同颜色，有人说这次一眼就看见了入口。','策展团队邀请你带作品去聊设计岗位。','图标设计','展陈设计助理']]},
+    technical:{since:2010,title:'这回要修的是一块活动展板',task:'几组展架用了很多年，扣件已经松了。负责人想找人清点规格，看看还能换哪些配件。',routes:[
+      ['从松脱的连接件找原因','你列好规格再试装，发现之前有人把两种看起来相同的扣件混在了一起。','活动方把你推荐给日常承接维修的小团队。','设备维修','设备维护技师'],
+      ['做一张领用和归还的核对单','你把最容易丢的小扣件放进带格子的盒里，写明借出时怎么确认。','团队想请你参与设备台账和维护协调。','设备管理','设备管理专员']]}
+  };
+  for(const [id,entry] of Object.entries(careerProjects))projects['career-'+id]={...entry,urban:entry.task,rural:entry.task,career:true};
+  Object.assign(projects,variedProjects);
   const entries=Object.entries(projects);
   const prefix='placeProject_';
   function followUp(l,entry,key,city,{dec,opt}){
@@ -156,16 +186,26 @@
       if(l.age-last.age<8)return null;
     }
     if(l.age<20||l.age>68||entered.length>=2)return null;
-    const local=!l.countySeat&&entries.find(([,p])=>p.city===l.city&&p.since<=l.year);
-    const [key,p]=local||(l.rural?['parcel',projects.parcel]:['repairs',projects.repairs]);
-    if(l.year<p.since||entered.some(c=>c.id.startsWith(prefix+key+'_')))return null;
-    if(G.CNQueer.draw(l.seed,92019+l.age*7919)>=.16)return null;
+    if(G.CNQueer.draw(l.seed,92019+l.age*7919)>=.13)return null;
+    const available=(key,project)=>l.year>=project.since&&!entered.some(c=>c.id.startsWith(prefix+key+'_'));
+    const interest=G.CNEducation.interests(l);
+    const majorId=l.flags.major||interest?.major.id;
+    const careerKey='career-'+majorId;
+    const careerProject=projects[careerKey];
+    const personal=careerProject&&available(careerKey,careerProject)&&G.CNQueer.draw(l.seed,0x50524a34+l.age*7717)<.4;
+    const regional=!l.countySeat&&entries.find(([key,p])=>p.city===l.city&&available(key,p));
+    const general=Object.keys(variedProjects).concat(l.rural?'parcel':'repairs').filter(key=>available(key,projects[key]));
+    const generic=general[Math.floor(G.CNQueer.draw(l.seed,0x56415259+l.age)*general.length)];
+    const key=personal?careerKey:regional?.[0]||generic;
+    if(!key)return null;
+    const p=projects[key];
     const options=p.routes.map(([label,result],i)=>kit.opt(label,i===0?'知识 +5，来年可能接到新的邀请':'社交 +3，来年可能接到新的邀请',l=>{
       if(i===0)l.stats.know+=5;else l.stats.social+=3;
+      if(p.career)l.flags.projectExperience={title:p.routes[i][4],field:majorId,age:l.age,city:l.city,pref:l.pref};
       return result;
     }));
     options.push(kit.opt('这次只看看','留一点空闲，心情 +2',l=>{l.stats.happy+=2;return '你看了一会儿，打过招呼便先回家，把剩下的空闲留给自己。';}));
-    return [kit.dec(l,prefix+key+'_'+(l.countySeat||l.city),p.title,l.rural?p.rural:p.urban,options)];
+    return [kit.dec(l,prefix+key+'_'+(l.countySeat||l.city),p.title,(l.rural?p.rural:p.urban)+(personal?' 你想起自己'+(l.flags.major?'学过的专业。':'喜欢的事。'):''),options)];
   }
   G.CNCityStories={year,decisions,sources};
 })(typeof window!=='undefined'?window:globalThis);

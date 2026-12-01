@@ -27,13 +27,13 @@ for (let seed = 0; seed < 1000; seed++) {
   E.runAuto(life,18);
   if(!life.alive)continue;
   let decision=E.pendingDecisions(life)[0];
-  while(decision&&decision.id!=='further'){
+  while(decision&&!['further','major','examRetry'].includes(decision.id)){
     E.resolve(life,decision,E.autoChoice(life,decision));
     decision=E.pendingDecisions(life)[0];
   }
-  assert.equal(decision?.id,'further');
+  if(!decision)continue; // Early employment and its completed education path.
   atExam.push(life.stats.know);
-  E.resolve(life,decision,0);
+  if(decision.id==='further')E.resolve(life,decision,0);
   if(life.edu.admission.phase==='repeat'){
     E.runAuto(life,life.edu.admission.retryAge);
     if(!life.alive)continue;

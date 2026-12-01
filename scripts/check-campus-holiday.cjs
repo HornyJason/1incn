@@ -4,7 +4,7 @@ const E=CNEngine,e=CNEconomy;
 function enrolled(settlement='rural',commute=false){
   const l=E.createLife({pref:'河北省',settlement,seed:20,date:'2026-11-01T12:00:00+08:00'});
   if(!commute){l.pref='广东省';l.city='广州';l.rural=false;l.flags.livesWithParents=false;l.trail.push({age:18,pref:l.pref,city:l.city,rural:false});}
-  l.done.campusPlan=true;l.age=19;l.year=l.born.y+19;l.flags.gradAge=22;
+  l.done={campusPlan:true,major:true,homeLetter:true};l.age=19;l.year=l.born.y+19;l.flags.gradAge=22;
   Object.assign(l.edu,{stage:'univ',label:'本科在读',campus:{pref:l.pref,city:l.city,lodging:commute?'commute':'dorm'}});
   l.finances={year:l.year,balance:0,expense:0};
   return l;

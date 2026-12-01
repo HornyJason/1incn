@@ -15,8 +15,11 @@ for(const stage of ['voc','training']){
 }
 const voc=at18('voc');voc.r.norm=()=>650;
 E.resolve(voc,E.pendingDecisions(voc)[0],0);
-assert.equal(voc.edu.admission.phase,'score');
-assert.deepEqual(E.pendingDecisions(voc)[0].options.map(o=>o.label),['专科院校','不填志愿，先去打工']);
+assert.equal(voc.edu.admission.phase,'major');
+E.resolve(voc,E.pendingDecisions(voc)[0],0);
+const colleges=E.pendingDecisions(voc)[0].options;
+assert.ok(colleges.length>1);
+assert.ok(colleges.slice(0,-1).every(o=>o.label.includes('专科')));
 const learner=at18('training');
 E.resolve(learner,E.pendingDecisions(learner)[0],0);
 assert.equal(learner.edu.admission.score,undefined);assert.equal(learner.edu.admission.retryAge,19);

@@ -5,9 +5,10 @@ for(const file of ['data','engine','cn-data','cn-household','cn-economy','cn-pen
 const E=CNEngine;
 const age=32;
 let seed=1;
-while(CNQueer.draw(seed,92019+age*7919)>=.16)seed++;
+while(CNQueer.draw(seed,92019+age*7919)>=.13)seed++;
 function life(city,rural=false,year=2026){
-  const l=E.createLife({seed,pref:CN_DATA.provinces.find(p=>p.cities.includes(city)).name,date:(year-age)+'-06-15T12:00:00'});
+  let start=seed;while(CNQueer.draw(start,92019+age*7919)>=.13||['武汉'].includes(city)&&CNQueer.draw(start,0x56415259+age)<.75)start++;
+  const l=E.createLife({seed:start,pref:CN_DATA.provinces.find(p=>p.cities.includes(city)).name,date:(year-age)+'-06-15T12:00:00'});
   Object.assign(l,{age,year,city,rural});
   l.edu.stage='work';
   l.done.jobEntry=true;

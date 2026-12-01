@@ -32,7 +32,7 @@
       ])];
     }
     if (!w) return null;
-    if (l.age === 19 && !l.done.workshopReturn) {
+    if (l.age >= 19 && l.age <= 23 && !l.done.workshopReturn) {
       const here = l.city === w.city && l.pref === w.pref;
       const text = here ? `${w.master}从柜台下拿出你当年的小本子。五年过去，墙上那只旧车铃还在。` :
         `${w.master}从${w.city}寄来你当年的小本子。包裹里还有张纸条：“走得再远，老本事也能带着。”`;
@@ -60,7 +60,7 @@
           s.happy += 3; return '你在扉页写下今天的日期。这段日子可以只属于你。';
         })])];
     }
-    if (w.practised && l.age === 48 && !l.done.workshopPass) {
+    if (w.practised && l.age >= 48 && l.age <= 52 && !l.done.workshopPass) {
       return [dec(l, 'workshopPass', '这回，轮到你坐在工作台另一头', `社区征集愿意教一堂课的街坊。翻到当年在${w.city}写的那本小册子，你已经知道自己能讲什么。`, [
         opt('带一个好奇的年轻人做完第一件作品', '社交 +6，知识 +3', () => {
           s.social += 6; s.know += 3; return '对方第一次也弄错了。你把东西摆回原处，说了当年听过的那句话：“不赶的话，自己试试？”';

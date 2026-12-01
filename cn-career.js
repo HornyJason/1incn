@@ -48,11 +48,26 @@
   function year(l,log){
     normalize(l);if(!l.job||l.retired)return;const r=l.r,old=l.income,knowledge=l.stats.know,stable=civil(l),ageRisk=l.age>=35?Math.min(.035,(l.age-34)*.002):0;
     if(!stable&&!l.flags.flexible&&r.chance(.012+ageRisk+(100-knowledge)*.00015)){layoff(l,log);return;}
-    const x=r(),down=stable?.07:.17+(100-knowledge)*.0005;let factor=x<down?r.norm(stable?.99:.94,stable?.005:.025):x<down+.24?r.norm(1,.006):r.norm(1.025+knowledge*.00012,.016);
-    factor=cap(factor,stable?.97:.85,stable?1.065:1.12);const typical=G.CNEconomy.profile(l).wage,catchup=old<typical*.65&&factor>1?1.008:1;
+    const change=r();
+    const recession=G.CNQueer.draw(l.seed,0x45434f4e+l.age*71)<(stable?.025:l.flags.flexible?.13:.065);
+    const stableYear=change<.24;
+    const typical=G.CNEconomy.profile(l).wage;
+    const experience=l.age-l.job.sinceAge;
+    const expectedGrowth=.022+knowledge*.00012+Math.min(experience,8)*.0006;
+    const factor=recession?cap(r.norm(stable?.985:.945,.015),.89,.997):stableYear?1:cap(r.norm(expectedGrowth,.009),1.004,old>typical*4?1.027:1.066);
+    const catchup=old<typical*.65&&factor>1?1.006:1;
     l.income=Math.round(Math.max(floor(l),old*factor*catchup*(l.flags.workShock?.age===l.age?l.flags.workShock.factor:1)));l.job.salaryHistory.push(G.CNEconomy.earned(l));if(l.job.salaryHistory.length>12)l.job.salaryHistory.shift();
-    if(l.income<old*.98)log(l,'work',`这一年${l.flags.flexible?'订单减少':'公司调整业务和奖金'}，年收入从 ${money(old)} 降至 ${money(l.income)}。`,'bad');
-    else if(l.income>old*1.025)log(l,'work',`这一年的工作考核和业务进展带来了薪酬调整，年收入从 ${money(old)} 增至 ${money(l.income)}。`,'good');
+    const comparison='年收入从 '+money(old)+' 调整为 '+money(l.income)+'。';
+    if(l.income<old*.98){
+      const reasons=l.flags.flexible?['订单少了，几位老客户也推迟了采购。','这一年有几次活谈到一半就停了，留下几个空闲月份。']:
+        ['市场转弱，单位调减了奖金和绩效。','几笔订单没能落实，年度奖金比原先预计的少。','单位重新核算项目成本，全年到账比预算低了一些。'];
+      const reason=reasons[Math.floor(G.CNQueer.draw(l.seed,0x57414700+l.age)*reasons.length)];
+      log(l,'work',reason+comparison,'bad');
+    }else if(l.income>old*1.035){
+      const reasons=['工作评估结束后，你在新工资单上看到了调整。','几项工作做完以后，单位重新核定了工资。','又积累了一年的经验，这次调薪比往常明显一些。'];
+      const reason=reasons[Math.floor(G.CNQueer.draw(l.seed,0x57414700+l.age)*reasons.length)];
+      log(l,'work',reason+comparison,'good');
+    }
   }
   function offers(l){
     const e=normalize(l),s=e.search;if(s.offersAge===l.age&&s.offers)return s.offers;
@@ -60,15 +75,21 @@
     const major=D.majors.find(m=>m.id===l.flags.major),matched=!!major&&educated(l)&&r()<cap(.4+(l.stats.social-50)*.006,.12,.72),degree=/本科|硕士|博士/.test(l.eduDone||l.flags.degree||''),kind=degree?'college':educated(l)?'skilled':'basic';
     const excluded=new Set(['中小学教师','医务人员',...(major?[major.job[0]]:[])]),pool=[...new Map([...D.jobs[kind],...D.jobs.basic].filter(j=>!excluded.has(j[0])).map(j=>[j[0],j])).values()];const rows=matched?[{job:major.job,kind,matched:true}]:[];
     while(rows.length<3){const job=pool.splice(Math.floor(Math.pow(r(),1+G.CNStudy.rank(l)*.12)*pool.length),1)[0];rows.push({job,kind:D.jobs.basic.some(j=>j[0]===job[0])?'basic':kind,matched:false});}
-    const referral=G.CNWorkshop?.referral(l);
-    if(referral && !rows.some(row=>row.job[0]===referral[0])) rows.push({job:referral,kind:'skilled',matched:false,workshop:true});
+    const practice=[l.flags.projectExperience,l.flags.internship].find(p=>p&&p.pref===l.pref&&p.city===l.city&&p.age<l.age);
+    const referral=practice?[practice===l.flags.internship?(major?.job[0]||'项目执行助理'):practice.title,major?.job[1]||1.35]:G.CNWorkshop?.referral(l);
+    if(referral){
+      const source=practice===l.flags.internship?'凭假期实习证明应聘':practice?'凭社区项目作品应聘':'凭早年的作品和推荐应聘';
+      const same=rows.find(row=>row.job[0]===referral[0]);
+      if(same)same.referral=source;
+      else rows.push({job:referral,kind:practice?kind:'skilled',matched:!!practice&&!!major,referral:source});
+    }
     if(!referral&&l.stats.social>=60&&r()<.35+(l.stats.social-60)*.012&&pool.length){
       const already=new Set(rows.map(row=>row.job[0]));
       const job=pool.find(candidate=>!already.has(candidate[0]));
       if(job)rows.push({job,kind,network:true});
     }
     const jobMarket=l.flags.campusJobCity?{...l,city:l.flags.campusJobCity,rural:false,countySeat:null}:l;
-    s.offers=rows.map(({job,kind,matched,workshop,network},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(jobMarket,kind,job[1],r),company:workshop?'凭早年的作品和推荐应聘':network?'熟人推荐的本地岗位':['本地企业','区域公司','社区门店'][i]}));s.offersAge=l.age;s.applied=[];return s.offers;
+    s.offers=rows.map(({job,kind,matched,referral,network},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(jobMarket,kind,job[1],r),company:referral|| (network?'熟人推荐的本地岗位':['本地企业','区域公司','社区门店'][i])}));s.offersAge=l.age;s.applied=[];return s.offers;
   }
   function prepareExam(l){const hadJob=!!l.job,e=normalize(l);l.savings-=3000;l.job=null;l.income=0;l.edu.stage='work';l.edu.label='全职备考';l.flags.flexible=false;e.search=null;e.gov={startAge:l.age,resultAge:l.age+1};return `${hadJob?'你办好离职手续，':''}你花了 3,000 元准备资料与课程，开始全职备考。这一年没有工作收入，考试结果明年公布。`;}
   function decisions(l,{dec,opt,log}){

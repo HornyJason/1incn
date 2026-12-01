@@ -341,7 +341,7 @@
     f.expense+=out+ceremony;f.balance+=income-out-ceremony;
   }
   function breakUp(l,name,text){
-    l.partner=null;if(l.romance)l.romance.proposal=false;
+    G.CNSociety.rememberEx(l,l.partner);l.partner=null;if(l.romance)l.romance.proposal=false;
     l.flags.familyCrisisAge=l.age;l.stats.happy-=7;
     return `${text}你和${name}最终选择了分手。`;
   }

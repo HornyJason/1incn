@@ -55,6 +55,8 @@
     },
     focus: {'平衡':{},'学习':{know:.3,happy:-.25},'健康':{health:1.4,happy:.3},'事业':{know:0,health:-.6,happy:-.3},'家人':{social:1.4,happy:.8},'兴趣':{happy:1.3,know:.1}},
     sources: [
+      {title:'国务院关于调整城市规模划分标准的通知',url:'https://www.ndrc.gov.cn/xwdt/ztzl/xxczhjs/ghzc/201605/t20160509_971910.html',use:'异省志愿只从设有样本高校的大城市、特大城市和超大城市中抽取。'},
+      {title:'中华人民共和国劳动法',url:'https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_d9aa750028b14b99a776cb93726a360d.html',use:'从未升入高中的角色年满 16 岁起，可在游戏中入职。'},
       {title:'教育部 · 全国高等学校名单（截至 2026 年 6 月 17 日）',url:'https://www.moe.gov.cn/jyb_xxgk/s5743/s5744/A03/202606/t20260618_1441074.html',use:'从普通高校中选取游戏院校。各校投档线、模拟录取层次和专业大类属于游戏设定。'},
       {title:'中共中央办公厅、国务院办公厅 · 双减意见',url:'https://www.moe.gov.cn/jyb_xxgk/moe_1777/moe_1778/202107/t20210724_546576.html',use:'学校可开展课后辅导与答疑，游戏提供校内答疑和同学互助路径。'},
       {title:'江西理工大学 2026–2027 学年学生缴费通知',url:'https://tmgc.jxust.edu.cn/info/1064/2029.htm',use:'六人间 800 元、四人间 1,000 元，每人每学年。游戏取这些档位作为普通宿舍的参考。'},
