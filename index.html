@@ -8,7 +8,7 @@
 <meta name="description" content="随机出生在中国的一个家庭，从童年、升学、工作到晚年，体验另一种人生。基于 1injp 的开源中国模式。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23c0392b'/%3E%3Ctext x='20' y='29' text-anchor='middle' fill='white' font-size='30'%3E1%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="cn.css?v=0.10.0">
+<link rel="stylesheet" href="cn.css?v=0.10.1">
 </head>
 <body>
 <header class="top">
@@ -37,19 +37,17 @@
       <div class="starts">
         <button class="cta secondary" id="btnResume" hidden>继续这一生</button>
         <button class="cta" id="btnBorn">随机出生</button>
-        <button class="cta secondary" id="btnRural">出生在农村</button>
       </div>
       <p id="resumeInfo" class="small muted" hidden></p><div class="cn-home-links"><button class="cn-link" id="btnImport">导入人生记录</button><span>·</span><button class="cn-link" data-go="past">翻翻我的人生簿</button></div>
       <details class="cn-openings">
         <summary>挑一个人生开局</summary>
         <form id="openingForm">
           <label>出生地<select id="openingProvince"><option value="">随机出生地</option></select></label>
-          <label>出生环境<select id="openingSettlement"><option value="">随机城乡</option><option value="rural">农村</option><option value="urban">城区</option></select></label>
           <label>故事起点<select id="openingStory"><option value="">随缘遇见</option><option value="workshop">校门外的修车铺</option><option value="adopted">在收养家庭长大</option><option value="familyMemory">听母亲讲她的来处</option></select></label>
           <button class="ghost small" type="submit">从这里出生</button>
         </form>
       </details>
-      <p class="cn-meta">中国模式 0.10.0 · 浏览器自动保存 · <button class="cn-link" data-go="data">数据说明</button></p>
+      <p class="cn-meta">中国模式 0.10.1 · 浏览器自动保存 · <button class="cn-link" data-go="data">数据说明</button></p>
       <p class="warn">虚构人生包含疾病、离别与死亡，适合 15 岁及以上体验。<br>出生地参考人口与出生率，人生事件含游戏设定。</p>
     </div>
   </section>
@@ -125,7 +123,7 @@
   <section id="past" class="view" aria-label="过去的人生"><div id="pastBody" class="doc"></div></section>
 </main>
 <footer class="foot">
-  <span>十四亿分之一 · 中国模式 0.10.0</span><br>
+  <span>十四亿分之一 · 中国模式 0.10.1</span><br>
   基于 <a href="https://github.com/satorunet/1injp" target="_blank" rel="noopener">satorunet / 1injp</a>（MIT）改编，保留原项目的视觉样式、像素人物和随机数实现。<br>
   灵感来自 <a href="https://1in8b.life" target="_blank" rel="noopener">1in8b.life</a> · <a href="https://github.com/HornyJason/1incn" target="_blank" rel="noopener">中国版源码</a> · <a href="#data" data-go="data">数据来源</a>
 </footer>
@@ -137,12 +135,12 @@
 <input id="importFile" type="file" accept="application/json,.json" hidden aria-label="选择人生 JSON 文件">
 <div id="toast" class="cn-toast" role="status" hidden></div>
 <script src="data.js"></script><script src="engine.js"></script>
-<script src="cn-economy.js?v=0.10.0"></script>
-<script src="cn-pension.js?v=0.10.0"></script>
-<script src="cn-study.js?v=0.10.0"></script><script src="cn-finance.js?v=0.10.0"></script><script src="cn-world.js?v=0.10.0"></script><script src="cn-education.js?v=0.10.0"></script><script src="cn-society.js?v=0.10.0"></script><script src="cn-family.js?v=0.10.0"></script><script src="cn-city-stories.js?v=0.10.0"></script><script src="cn-career.js?v=0.10.0"></script><script src="cn-playback.js?v=0.10.0"></script>
+<script src="cn-economy.js?v=0.10.1"></script>
+<script src="cn-pension.js?v=0.10.1"></script>
+<script src="cn-study.js?v=0.10.1"></script><script src="cn-finance.js?v=0.10.1"></script><script src="cn-world.js?v=0.10.1"></script><script src="cn-education.js?v=0.10.1"></script><script src="cn-society.js?v=0.10.1"></script><script src="cn-family.js?v=0.10.1"></script><script src="cn-city-stories.js?v=0.10.1"></script><script src="cn-career.js?v=0.10.1"></script><script src="cn-playback.js?v=0.10.1"></script>
 <script src="illust.js"></script><script src="pxscenes.js"></script><script src="audio.js"></script><script src="clair.js"></script>
-<script src="cn-household.js?v=0.10.0"></script><script src="cn-villages.js?v=0.10.0"></script><script src="cn-village-family.js?v=0.10.0"></script><script src="cn-market.js?v=0.10.0"></script>
-<script src="cn-life-stories.js?v=0.10.0"></script><script src="cn-care-story.js?v=0.10.0"></script><script src="cn-workshop.js?v=0.10.0"></script>
-<script src="cn-data.js?v=0.10.0"></script><script src="cn-assets.js?v=0.10.0"></script><script src="cn-queer.js?v=0.10.0"></script><script src="cn-local.js?v=0.10.0"></script><script src="cn-engine.js?v=0.10.0"></script><script src="cn-visuals.js?v=0.10.0"></script><script src="cn-animation.js?v=0.10.0"></script><script src="cn-views.js?v=0.10.0"></script><script src="cn-interactions.js?v=0.10.0"></script><script src="cn-app.js?v=0.10.0"></script>
+<script src="cn-household.js?v=0.10.1"></script><script src="cn-villages.js?v=0.10.1"></script><script src="cn-village-family.js?v=0.10.1"></script><script src="cn-market.js?v=0.10.1"></script>
+<script src="cn-life-stories.js?v=0.10.1"></script><script src="cn-care-story.js?v=0.10.1"></script><script src="cn-workshop.js?v=0.10.1"></script>
+<script src="cn-data.js?v=0.10.1"></script><script src="cn-assets.js?v=0.10.1"></script><script src="cn-queer.js?v=0.10.1"></script><script src="cn-local.js?v=0.10.1"></script><script src="cn-engine.js?v=0.10.1"></script><script src="cn-visuals.js?v=0.10.1"></script><script src="cn-animation.js?v=0.10.1"></script><script src="cn-views.js?v=0.10.1"></script><script src="cn-interactions.js?v=0.10.1"></script><script src="cn-app.js?v=0.10.1"></script>
 </body>
 </html>

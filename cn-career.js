@@ -69,10 +69,48 @@
       log(l,'work',reason+comparison,'good');
     }
   }
+  const villageOpenings=[
+    {job:['村镇商店店员',.82],kind:'basic',company:'附近村镇商店'},
+    {job:['快递代收点店员',.86],kind:'basic',company:'镇上寄递网点'},
+    {job:['农产品分拣员',.87],kind:'basic',company:'乡镇收购点'},
+    {job:['乡镇工厂操作工',1.03],kind:'basic',company:'乡镇工厂'},
+    {job:['农机维修学徒',1.02],kind:'basic',company:'镇上农机维修铺',fields:['technical']},
+    {job:['农资门店记账员',1.04],kind:'basic',company:'镇上农资门店',fields:['business']},
+    {job:['设备巡检员',1.25],kind:'skilled',company:'乡镇加工厂',fields:['engineering','technical']},
+    {job:['包装厂制版员',1.11],kind:'skilled',company:'乡镇包装厂',fields:['design']},
+    {job:['农产品网店打单员',1.13],kind:'skilled',company:'镇上农产品网店',fields:['business','engineering']},
+    {job:['镇上文印店店员',.87],kind:'basic',company:'镇上文印店',fields:['education','design']}
+  ];
+  function villageOffers(l,r,major,matched,social){
+    const openings=villageOpenings.slice();
+    const rows=[];
+    if(matched){
+      const i=openings.findIndex(o=>o.fields?.includes(major.id));
+      if(i>=0)rows.push({...openings.splice(i,1)[0],matched:true});
+    }
+    while(rows.length<3)rows.push(openings.splice(Math.floor(r()*openings.length),1)[0]);
+    const project=l.flags.projectExperience;
+    const localProject=project?.village&&project.pref===l.pref&&project.city===l.city&&project.age<l.age;
+    const referral=localProject?[project.title,1.12]:G.CNWorkshop?.referral(l);
+    if(referral&&!rows.some(o=>o.job[0]===referral[0])){
+      rows.push({job:referral,kind:'skilled',company:localProject?'农忙或村镇项目推荐':'修车师傅推荐的镇上岗位'});
+    }else if(social&&openings.length){
+      rows.push({...openings[0],company:'熟人推荐 · '+openings[0].company});
+    }
+    return rows.map((row,id)=>({id,title:row.job[0],kind:row.kind,matched:!!row.matched,
+      income:G.CNEconomy.startingPay(l,row.kind,row.job[1],r),company:row.company}));
+  }
   function offers(l){
-    const e=normalize(l),s=e.search;if(s.offersAge===l.age&&s.offers)return s.offers;
+    const e=normalize(l),s=e.search,village=l.rural&&!l.flags.campusJobCity;
+    const market=village?'village':'city';
+    if(s.offersAge===l.age&&s.offers&&(s.market===market||!village&&!s.market))return s.offers;
     const D=G.CN_DATA,r=G.LifeEngine.R((l.seed+Math.imul(l.age+1,9013)+Math.imul(s.round||0,7981))>>>0);r.norm=(m=0,sd=1)=>m+sd*Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
     const major=D.majors.find(m=>m.id===l.flags.major),matched=!!major&&educated(l)&&r()<cap(.4+(l.stats.social-50)*.006,.12,.72),degree=/本科|硕士|博士/.test(l.eduDone||l.flags.degree||''),kind=degree?'college':educated(l)?'skilled':'basic';
+    if(village){
+      const social=l.stats.social>=60&&r()<.35+(l.stats.social-60)*.012;
+      s.offers=villageOffers(l,r,major,matched,social);s.offersAge=l.age;s.applied=[];s.market=market;
+      return s.offers;
+    }
     const excluded=new Set(['中小学教师','医务人员',...(major?[major.job[0]]:[])]),pool=[...new Map([...D.jobs[kind],...D.jobs.basic].filter(j=>!excluded.has(j[0])).map(j=>[j[0],j])).values()];const rows=matched?[{job:major.job,kind,matched:true}]:[];
     while(rows.length<3){const job=pool.splice(Math.floor(Math.pow(r(),1+G.CNStudy.rank(l)*.12)*pool.length),1)[0];rows.push({job,kind:D.jobs.basic.some(j=>j[0]===job[0])?'basic':kind,matched:false});}
     const practice=[l.flags.projectExperience,l.flags.internship].find(p=>p&&p.pref===l.pref&&p.city===l.city&&p.age<l.age);
@@ -89,7 +127,7 @@
       if(job)rows.push({job,kind,network:true});
     }
     const jobMarket=l.flags.campusJobCity?{...l,city:l.flags.campusJobCity,rural:false,countySeat:null}:l;
-    s.offers=rows.map(({job,kind,matched,referral,network},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(jobMarket,kind,job[1],r),company:referral|| (network?'熟人推荐的本地岗位':['本地企业','区域公司','社区门店'][i])}));s.offersAge=l.age;s.applied=[];return s.offers;
+    s.offers=rows.map(({job,kind,matched,referral,network},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(jobMarket,kind,job[1],r),company:referral|| (network?'熟人推荐的本地岗位':['本地企业','区域公司','社区门店'][i])}));s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
   }
   function prepareExam(l){const hadJob=!!l.job,e=normalize(l);l.savings-=3000;l.job=null;l.income=0;l.edu.stage='work';l.edu.label='全职备考';l.flags.flexible=false;e.search=null;e.gov={startAge:l.age,resultAge:l.age+1};return `${hadJob?'你办好离职手续，':''}你花了 3,000 元准备资料与课程，开始全职备考。这一年没有工作收入，考试结果明年公布。`;}
   function decisions(l,{dec,opt,log}){
@@ -139,7 +177,7 @@
       return [d];
     }
     const jobs=offers(l).filter(o=>!s.applied.includes(o.id)),id=`jobSearch_${l.age}_${s.uid||0}_${s.round||0}_${s.applied.length}`;if(l.done[id])return null;
-    const workCity=l.flags.campusJobCity?G.CNEngine.place(l.pref,l.flags.campusJobCity)+'（可通勤）':G.CNEconomy.locationName(l);
+    const workCity=l.flags.campusJobCity?G.CNEngine.place(l.pref,l.flags.campusJobCity)+'（可通勤）':l.rural?'本村和周边乡镇':G.CNEconomy.locationName(l);
     const options=jobs.map(o=>opt(`入职 ${o.title}`,`${o.company} · ${workCity} · 月薪 ${money(o.income/12)}${o.matched?' · 专业相关':''}`,l=>{hire(l,o);return `你接受了${o.title}这份工作，约定月薪 ${money(o.income/12)}，年收入 ${money(l.income)}。办好入职手续后，你开始熟悉新的同事和工作。`;},3));
     if(l.age<=35&&educated(l))options.push(opt('全职准备考公','花费 3,000 元；停止工作，明年公布结果',l=>prepareExam(l)));
     if(!l.done['jobMove_'+l.age])options.push(opt('换去大城市，重新找工作','搬迁安置费 3,000 元；到当地后继续应聘',l=>{l.done['jobMove_'+l.age]=true;const choices=[['北京市','北京'],['上海市','上海'],['广东省','深圳']].filter(p=>p[1]!==l.city),p=l.r.pick(choices);l.savings-=3000;relocate(l,...p);return `你拖着行李来到${p[1]}，先找到住处。工作还没有着落，需要在这里重新应聘。`;}));

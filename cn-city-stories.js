@@ -15,6 +15,8 @@
   }
   // 场景取材于下列地方资料。具体人物、单位、录用及薪酬均为虚构。
   const sources=[
+    ['农业农村部 · 丘陵小地块的农机统筹','https://hzjjs.moa.gov.cn/gzdt/202605/t20260517_6484238.htm','农户可以选择由服务组织统一调度农机、代售收成，游戏据此设计农机排单和农忙支线。'],
+    ['交通运输部 · 农村客货邮融合发展','https://xxgk.mot.gov.cn/jigou/ysfws/202607/t20260703_4208739.html','参考送货进村、乡镇中转、村级代收等场景，岗位及薪资为游戏设定。'],
     ['中国非物质文化遗产网 · 竹刻（江安竹簧）','https://www.ihchina.cn/project_details/14036/','宜宾江安县的竹簧工艺。'],
     ['联合国教科文组织 · 都江堰水利工程','https://whc.unesco.org/en/list/1001/','都江堰在成都平原的分水灌溉背景。'],
     ['中国非物质文化遗产网 · 灯彩（湟源排灯）','https://www.ihchina.cn/project_details/14061.html','西宁湟源县排灯的木框与相连的分格画面。'],
@@ -45,7 +47,7 @@
         ['跟着带队的人走一趟','你试着给第一次来的人解释，站在栈道上也能好好看鸟。一个小朋友听完把脚收了回来。','周末活动开始接待亲子小组，带队的人请你一起安排路线。','自然导赏','自然教育活动助理']]
     },
     orchard:{
-      city:'烟台',since:2015,title:'这一筐苹果怎么分',
+      city:'烟台',villageWork:true,villageSeasonal:true,since:2015,title:'这一筐苹果怎么分',
       urban:'周末去了栖霞的果园。收购车还在路上，果农剖开一只表皮不太好看的苹果递给你，一口咬下去倒是很甜。',
       rural:'果季到了，栖霞一处合作社请相熟的人来看看分选。好几个筐排在过道上，果子大小相近，收货条件却各不相同。',
       routes:[
@@ -101,7 +103,7 @@
         ['陪第一次看灯的人按顺序认画','你发现孩子总是从亮的那一格看起，便从那一格开讲，讲完刚好又走回开头。','展览又要开放，组织者想让你给新来的志愿者示范怎样带人看灯。','灯会讲解','民俗展览活动助理']]
     },
     parcel:{
-      since:2018,title:'最后一班车能不能顺便带件',
+      villageWork:true,since:2018,title:'最后一班车能不能顺便带件',
       rural:'镇上的快递点收了几个地址不像门牌的包裹。村民知道「老桥往前第二排」是哪户，可外地来的司机只好停下打电话。',
       routes:[
         ['跟车核对几个交接点','你把重复的地名和要绕路的桥标在纸上，只记公共交接点。再跑一趟，新来的司机也找得到地方了。','镇上的站点要调整线路，想请参与试跑的人来一起排班。','路线规划','乡镇配送调度员'],
@@ -145,6 +147,24 @@
   };
   for(const [id,entry] of Object.entries(careerProjects))projects['career-'+id]={...entry,urban:entry.task,rural:entry.task,career:true};
   Object.assign(projects,variedProjects);
+  const villageProjects={
+    machineQueue:{villageWork:true,since:2000,title:'收割机还没排上，雨已经快到了',
+      rural:'几家地隔得不远，可谁都想赶在下雨前收完。开农机的人今晚得定下先去哪些地块。',
+      routes:[
+        ['逐户问清面积和能进车的路','你和师傅跑了一趟，发现有块地要先把小桥旁的路口腾出来。重新排完，少走了好几段回头路。','农忙过后，镇上的农机服务队问你愿不愿意来排工单。','农机调度','农机服务队调度员'],
+        ['跟师傅清点容易磨损的零件','你等机器停好，跟师傅核对易损件规格，再跑了一趟配件店拿备货。','镇上的农机维修铺缺一个能看懂配件编号的人，师傅愿意介绍你去。','农机配件','农机维修铺店员']]},
+    produceGrade:{villageWork:true,since:2005,title:'同一筐菜，这两家买主分法不一样',
+      rural:'镇上的收购点来了两批买主。一家要个头齐，另一家只挑新鲜。伙计们临时拿了几张空纸箱做样本。',
+      routes:[
+        ['把分级要求写在秤边','你给两种要求各摆了一小筐样品。后来新来帮忙的人照着样品分，一问就知道该往哪边放。','镇上的收购点缺熟悉分拣和称重的人，让你带着这几天的记录来谈。','农产品分级','收购点分拣员'],
+        ['跟一批货从入库点到装车','你在筐牌上加了过秤时间，装车前清点时，终于对上了好几筐容易混的货。','镇上包装点要招人记进出货，老板记得你那张账单。','进出货记账','农产品包装点记账员']]},
+    sharedOrders:{villageWork:true,since:2014,title:'小卖部的代买单越攒越长',
+      rural:'几位赶不上班车的邻居托小卖部帮着带东西。店主想把要去不同店里买的货先分开，再约同一趟车去镇上。',
+      routes:[
+        ['把代买单按店和取货时间分开','你问清哪几样今天就要，也把暂缺的货写在定金旁边。大家取东西时少来回翻了好几次本子。','店主说自己忙不过来，想请你来做柜台和代买登记。','代买登记','村镇商店店员'],
+        ['帮店主对一次定金和找零','你对照发票查出一笔重记的钱。店主把零钱退给人家，也把你的核对办法留了下来。','附近农资店想找会记进货和零售账的人，店主问你要不要去看看。','门店对账','镇上农资店记账员']]}
+  };
+  Object.assign(projects,villageProjects);
   const entries=Object.entries(projects);
   const prefix='placeProject_';
   function followUp(l,entry,key,city,{dec,opt}){
@@ -154,7 +174,16 @@
     if(!route||l.done[id]||l.age<=entry.age)return null;
     const [,,invitation,hobby,title]=route;
     const options=[];
-    if(!moved&&!l.retired&&l.edu.stage==='work'&&!l.employment?.gov&&!l.employment?.pending&&l.age>=(l.employment?.search?.availableAge??0)){
+    const available=!moved&&(!l.rural||project.villageWork)&&!l.retired&&l.edu.stage==='work'&&
+      !l.employment?.gov&&!l.employment?.pending&&l.age>=(l.employment?.search?.availableAge??0);
+    if(available&&l.rural&&project.villageSeasonal){
+      const pay=1800;
+      options.push(opt('接这个果季的一段活','结算 '+G.CNEngine.money(pay)+'，保留现在的工作',()=>{
+        l.savings+=pay;
+        if(l.finances?.year===l.year){l.finances.sideJobs=(l.finances.sideJobs||0)+pay;l.finances.balance+=pay;}
+        return '你跟完了约好的几批货。收购点最后一辆车开走时，你领到了这个果季的工钱。';
+      }));
+    }else if(available){
       const pay=G.CNEconomy.startingPay(l,'skilled',1.12,G.LifeEngine.R(l.seed^Math.imul(entry.age,3907)^entry.option));
       options.push(opt('接受'+title+'的岗位',`全职年薪 ${G.CNEngine.money(pay)}${l.job?'，离开目前的工作':''}`,l=>{
         G.CNCareer.hire(l,{title,kind:'skilled',income:pay});
@@ -170,7 +199,8 @@
       l.stats.social+=3;
       return `你把做${hobby}时记下的细节交给接手的人。对方回了一句「这下我就知道从哪儿开始了」。`;
     }));
-    const text=moved?`搬到${l.countySeat||l.city}以后，你收到${city}旧伙伴的问候。以前留下的${hobby}笔记，对方还在用。`:invitation;
+    const text=moved?`搬到${l.countySeat||l.city}以后，你收到${city}旧伙伴的问候。以前留下的${hobby}笔记，对方还在用。`:
+      l.rural&&!project.villageWork?`老伙伴提起你们做过的${hobby}，说空下来时还想跟你聊聊。`:invitation;
     return [dec(l,id,`${hobby}，还想继续吗？`,text,options)];
   }
   function decisions(l,kit){
@@ -190,18 +220,22 @@
     const available=(key,project)=>l.year>=project.since&&!entered.some(c=>c.id.startsWith(prefix+key+'_'));
     const interest=G.CNEducation.interests(l);
     const majorId=l.flags.major||interest?.major.id;
-    const careerKey='career-'+majorId;
+    const villageCareer={engineering:'machineQueue',technical:'machineQueue',business:'sharedOrders',design:'produceGrade',education:'parcel'};
+    const careerKey=l.rural?villageCareer[majorId]:'career-'+majorId;
     const careerProject=projects[careerKey];
     const personal=careerProject&&available(careerKey,careerProject)&&G.CNQueer.draw(l.seed,0x50524a34+l.age*7717)<.4;
-    const regional=!l.countySeat&&entries.find(([key,p])=>p.city===l.city&&available(key,p));
-    const general=Object.keys(variedProjects).concat(l.rural?'parcel':'repairs').filter(key=>available(key,projects[key]));
+    const regional=!l.countySeat&&entries.find(([key,p])=>p.city===l.city&&(!l.rural||p.villageWork)&&available(key,p));
+    const pool=l.rural?Object.keys(villageProjects).concat('parcel'):Object.keys(variedProjects).concat('repairs');
+    const general=pool.filter(key=>available(key,projects[key]));
     const generic=general[Math.floor(G.CNQueer.draw(l.seed,0x56415259+l.age)*general.length)];
     const key=personal?careerKey:regional?.[0]||generic;
     if(!key)return null;
     const p=projects[key];
     const options=p.routes.map(([label,result],i)=>kit.opt(label,i===0?'知识 +5，来年可能接到新的邀请':'社交 +3，来年可能接到新的邀请',l=>{
       if(i===0)l.stats.know+=5;else l.stats.social+=3;
-      if(p.career)l.flags.projectExperience={title:p.routes[i][4],field:majorId,age:l.age,city:l.city,pref:l.pref};
+      if(p.career||personal&&p.villageWork&&!p.villageSeasonal){
+        l.flags.projectExperience={title:p.routes[i][4],field:majorId,age:l.age,city:l.city,pref:l.pref,village:l.rural};
+      }
       return result;
     }));
     options.push(kit.opt('这次只看看','留一点空闲，心情 +2',l=>{l.stats.happy+=2;return '你看了一会儿，打过招呼便先回家，把剩下的空闲留给自己。';}));

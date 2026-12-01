@@ -42,16 +42,18 @@
         project = opt('用周末整修一批旧自行车', '工钱 600 元，之后求职可应聘自行车维修技师', () => {
           qualify(); l.savings += 600;
           if (l.finances?.year === l.year) { l.finances.sideJobs = (l.finances.sideJobs || 0) + 600; l.finances.balance += 600; }
-          return '你在现居地的骑行社找到了活，把六辆闲置的车整修到能安全上路。交车时收到 600 元工钱，还得到一张日后找工作用得上的推荐条。';
+          return l.rural?'邻居托你把几辆旧车修好，准备给开学的孩子们骑。最后一辆交回去时，你收到 600 元工钱，镇上修车铺也记下了你的名字。':
+            '你在现居地的骑行社找到了活，把六辆闲置的车整修到能安全上路。交车时收到 600 元工钱，还得到一张日后找工作用得上的推荐条。';
         });
       } else if (w.route === 'draw') {
-        project = opt('重画一份谁都看得懂的修车手册', '知识 +5，求职时可投递技术图解岗位', () => {
+        project = opt('重画一份谁都看得懂的修车手册', l.rural?'知识 +5，镇上修车铺愿意把这本册子当作你的作品':'知识 +5，求职时可投递技术图解岗位', () => {
           qualify(); s.know += 5;
           return '你找来没修过车的朋友试读，才发现自己漏画了一个垫圈。几次返工后，这本小册子成了你的第一件作品。';
         });
       } else {
-        project = opt('征得同意，把店里几代人的故事录下来', '社交 +5，求职时可应聘口述访谈助理', () => {
+        project = opt('征得同意，把店里几代人的故事录下来', l.rural?'社交 +5，留一份街坊的记忆':'社交 +5，留下可用于求职的访谈样本', () => {
           qualify(); s.social += 5;
+          if (l.rural) return '你先把录音给愿意参加的街坊听。师傅说听着就像还坐在那张旧工作台旁，想留一份给家里的孩子。';
           return '有人愿意留下名字，有人只愿留声音。你把每一段剪好的录音先送回给说话的人听，做成了一套有授权的访谈样本。';
         });
       }
@@ -75,6 +77,9 @@
 
   function referral(l) {
     if (!l.workshop?.practised) return null;
+    if (l.rural && !l.flags.campusJobCity) {
+      return {repair:['镇上自行车维修工',1.08], draw:['农机配件店店员',.95], listen:null}[l.workshop.route];
+    }
     return {repair:['自行车维修技师',1.08], draw:['技术图解制作员',1.20], listen:['口述访谈项目助理',1.10]}[l.workshop.route];
   }
   function valid(l) {
