@@ -32,13 +32,13 @@
     const button=assetButton,economy=G.CNEconomy;
     const seat=economy.homeCounty(l);
     const destinations=D.provinces.map(p=>({pref:p.name,city:p.cities[0]}));
-    if((l.rural||l.countySeat)&&!destinations.some(p=>p.pref===l.pref&&p.city===l.city))destinations.unshift({pref:l.pref,city:l.city});
-    if(seat&&(l.rural||l.countySeat)){
+    if((l.rural||l.countySeat||l.town)&&!destinations.some(p=>p.pref===l.pref&&p.city===l.city))destinations.unshift({pref:l.pref,city:l.city});
+    if(seat&&(l.rural||l.town||l.countySeat)){
       if(seat.countySeat===l.city+'市'){
         const index=destinations.findIndex(d=>d.pref===l.pref&&d.city===l.city);
         if(index>=0)destinations.splice(index,1);
       }
-      if(l.rural)destinations.unshift(seat);
+      if(l.rural||l.town)destinations.unshift(seat);
     }
     const home=economy.returnHome(l);
     if(home){
@@ -48,7 +48,7 @@
     }
     const cities=destinations.map(p=>{
       const cost=economy.moveCost(l,p),support=economy.moveSupport(l,p,cost),local=economy.localCountyMove(l,p);
-      const label=p.returnHome?'回'+(p.rural?(l.birthVillage?.village||p.city+'附近的乡村'):economy.locationName(p)):p.countySeat?'搬到'+economy.locationName(p):p.city+((l.rural||l.countySeat)&&p.city===l.city?'城区':'');
+      const label=p.returnHome?'回'+(p.rural?(l.birthVillage?.village||p.city+'附近的乡村'):economy.locationName(p)):p.countySeat?'搬到'+economy.locationName(p):p.city+((l.rural||l.countySeat||l.town)&&p.city===l.city?'城区':'');
       const hint=(p.returnHome?'回家乡生活':('搬到'+p.pref+economy.locationName(p)))+'，搬迁安置费 '+E.money(cost)+'。'+(support?'家人愿从存款中帮付 '+E.money(support)+'。':'')
         +(local?'在本县域内通勤，已有的工作和学业可以继续。':l.retired?'退休安排照旧。':'原有工作结束，需在当地重新求职。');
       return button(esc(label)+' · '+E.money(cost),'moveCity',p,hint,!l.alive||l.savings+support<cost||l.flags.moveYear===l.age||economy.sameLocation(l,p));

@@ -102,7 +102,7 @@
       const cost=G.CNEconomy.moveCost(l,home);
       if(l.savings>=cost)options.push(opt('搬回老家，住近一点',
         '安置费 '+money(cost)+'，此后每年预计 '+money(plans.return.annual)+(l.job&&!G.CNEconomy.localCountyMove(l,home)?'，重新在当地求职':''),()=>{
-          G.CNCareer.relocate(l,home.pref,home.city,home.rural,home.countySeat);
+          G.CNCareer.relocate(l,home.pref,home.city,home.rural,home.countySeat,home.town);
           charge(l,cost);set('return');
           return '你把一件件东西搬回老家，先找到了常放来回车票的地方。'+who+'把家里最安静的一间留给了你。';
         }));

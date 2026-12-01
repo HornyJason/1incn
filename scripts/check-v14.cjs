@@ -126,7 +126,9 @@ for(let seed=0;seed<100&&!found;seed++){
   const premium=CNCareer.offers(l).find(o=>o.company==='凭专业实习作品应聘');
   const usual=CNCareer.offers(control).find(o=>o.company==='凭假期实习证明应聘');
   assert.equal(premium.title,usual.title);
-  assert.equal(premium.income,Math.round(usual.income*1.12));
+  const base=usual.income-usual.internshipBonus;
+  assert.equal(premium.income,base+Math.min(18000,Math.round(base*.12)));
+  assert.equal(usual.income,base+Math.min(12000,Math.round(base*.08)));
   found=true;
 }
 assert.ok(found);

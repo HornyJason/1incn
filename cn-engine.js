@@ -18,6 +18,10 @@
   const province=n=>D.provinces.find(p=>p.name===n);
   function birthplace(l) {
     const city = place(l.birthPref,l.birthCity), v = l.birthVillage;
+    if(l.birthTown){
+      const town=l.birthTown, cityName=l.birthCity+'市';
+      return [city,town.county===cityName?'':town.county,town.name+'（镇区）'].filter(Boolean).join(' · ');
+    }
     if (v) {
       const cityName=l.birthCity+'市';
       return [l.birthPref,l.birthPref===cityName?'':cityName,v.county===cityName?'':v.county,v.town,v.village].filter(Boolean).join(' · ');
@@ -26,51 +30,68 @@
   }
   function trailPlace(l,entry) {
     if(entry.age === 0 || (entry.rural && entry.pref === l.birthPref && entry.city === l.birthCity && l.birthVillage)) return birthplace(l);
+    if(entry.town) return [place(entry.pref,entry.city),entry.town.county===entry.city+'市'?'':entry.town.county,entry.town.name].filter(Boolean).join(' · ');
     if(entry.countySeat) return G.CNEconomy.locationName(entry);
     return place(entry.pref,entry.city) + (entry.rural === true ? ' · 乡村' : entry.rural === false ? ' · 城区' : '');
   }
   function sameHome(l) {
-    return !l.countySeat && l.pref === l.birthPref && l.city === l.birthCity && !!l.rural === (l.origin.settlement !== '城区');
+    return G.CNEconomy.sameLocation(l,G.CNEconomy.birthAddress(l));
   }
   function createLife(o={}) {
     const l=attachR({version:D.version,seed:o.seed>>>0,rngCount:0});const r=l.r;
-    const p=province(o.pref)||r.wpick(D.provinces,p=>p.estimatedBirths*(o.settlement==='rural'?p.ruralShare:o.settlement==='urban'?1-p.ruralShare:1));
+    const p=province(o.pref)||r.wpick(D.provinces,p=>p.estimatedBirths*(o.settlement==='rural'?p.ruralShare:['urban','town'].includes(o.settlement)?1-p.ruralShare:1));
     const sex=o.sex||(r()<.515?'M':'F');
     let city=r.pick(p.cities);
-    const drawnRural=r.chance(p.ruralShare),rural=o.settlement==='rural'||(o.settlement!=='urban'&&drawnRural),wealth=r.norm(0,.65);
+    const drawnRural=r.chance(p.ruralShare),rural=o.settlement==='rural'||(!o.settlement&&drawnRural),wealth=r.norm(0,.65);
     const geo=G.LifeEngine.R(l.seed ^ 0x56494c4c), villages=G.CNVillages?.byCity;
     if(rural && villages && !villages[city]?.length) {
       const available=p.cities.filter(c=>villages[c]?.length);
       if(available.length) city=geo.pick(available);
     }
     const candidates=rural && villages?.[city], village=candidates?.length ? {...geo.pick(candidates)} : null;
+    let town=null;
+    if(!rural&&(o.settlement==='town'||!o.settlement&&G.CNQueer.draw(l.seed,0x544f574e)<.22)){
+      const towns=G.CNVillages?.townsByCity;
+      const cities=p.cities.filter(c=>towns?.[c]?.length);
+      if(towns?.[city]?.length||cities.length){
+        if(!towns[city]?.length)city=geo.pick(cities);
+        town={...geo.pick(towns[city])};
+      }
+    }
     const localHospital=village?.county?.endsWith('县')?'县城的综合医院产科':village?.county?.endsWith('区')?'区里的综合医院产科':'附近的综合医院产科';
     const facilities=rural?[localHospital,'当地妇幼保健院产科','市里的综合医院产科','有产科的中心卫生院']:['当地妇幼保健院产科','附近的综合医院产科','市妇幼保健院产科'];
-    const facility=base.R(l.seed ^ 0x42495254).pick(facilities);
-    const date=new Date(o.date||Date.now()),parentIncome=G.CNHousehold.birthIncome({rural,province:p.name,wealth});
+    const facility=base.R(l.seed ^ 0x42495254).pick(town?['县里的妇幼保健院产科','县里的综合医院产科','有产科的中心卫生院']:facilities);
+    const date=new Date(o.date||Date.now()),parentIncome=G.CNHousehold.birthIncome({rural,town,province:p.name,wealth});
     const initialKnowledge=base.R(l.seed^0x4b4e4f57).int(5,50);
     const initialSocial=base.R(l.seed^0x534f4349).int(5,50);
     l.learningStart=initialKnowledge;
     l.startingAbilities=2;
     Object.assign(l,{
-      name:{sei:r.pick(D.surnames),mei:r.pick(D.given[sex])},birthVillage:village,sex,pref:p.name,city,birthPref:p.name,birthCity:city,
+      name:{sei:r.pick(D.surnames),mei:r.pick(D.given[sex])},birthVillage:village,...(town?{town,birthTown:{...town}}:{}),sex,pref:p.name,city,birthPref:p.name,birthCity:city,
       born:{y:date.getFullYear(),m:date.getMonth()+1,d:date.getDate(),weight:clamp(r.norm(3.2,.4),1.8,4.5),place:facility},
       year:date.getFullYear(),age:0,alive:true,era:'modern',rural,wealth,
       stats:{health:clamp(r.norm(85,6)),happy:clamp(r.norm(74,8)),know:initialKnowledge,social:initialSocial},
-      fam:{father:{name:r.pick(D.parentNames.M),age0:r.int(26,36),alive:true,job:{title:r.pick(['技术工人','企业职员','个体经营者','物流从业者'])}},mother:{name:r.pick(D.parentNames.F),age0:r.int(24,34),alive:true,job:{title:r.pick(['企业职员','社区工作人员','商店经营者','医护人员'])}},parentHH:parentIncome,incomeModel:'province2025',home:rural?geo.pick(['村里的自建房','村里的自建房','村里与家人合住的老屋','村里租住的小院']):r.pick(['城市租住房','普通商品房','老小区住房']),siblings:[]},
+      fam:{father:{name:r.pick(D.parentNames.M),age0:r.int(26,36),alive:true,job:{title:r.pick(['技术工人','企业职员','个体经营者','物流从业者'])}},mother:{name:r.pick(D.parentNames.F),age0:r.int(24,34),alive:true,job:{title:r.pick(['企业职员','社区工作人员','商店经营者','医护人员'])}},parentHH:parentIncome,incomeModel:'province2025',home:rural?geo.pick(['村里的自建房','村里的自建房','村里与家人合住的老屋','村里租住的小院']):r.pick(town?['镇街上租住的房子','镇上的自建房','镇上单位的旧家属楼']:['城市租住房','普通商品房','老小区住房']),siblings:[]},
       edu:{stage:'baby',school:'',label:'婴儿',level:''},eduDone:'',job:null,jobHist:[],income:0,savings:0,debt:0,
       focus:'平衡',flags:{},done:{},log:[],snaps:[],notes:[],kids:[],spouse:null,partner:null,retired:false,
-      house:null,healthCondition:null,hobbies:[],peak:{income:0,savings:0},nisa:0,choices:[],trail:[{age:0,pref:p.name,city,rural}]
+      house:null,healthCondition:null,hobbies:[],peak:{income:0,savings:0},nisa:0,choices:[],trail:[{age:0,pref:p.name,city,rural,...(town?{town}:{})}]
     });
     G.CNLocal.normalize(l);
     if(rural) l.origin.settlement='乡村';
+    if(town){
+      l.origin.settlement='镇区';
+      if(l.wealth>=-.6&&l.wealth<=.65)l.origin.family='镇上的普通家庭';
+      l.fam.father.job.title=geo.pick(['食品厂包装工','镇上五金店老板','县城客运司机','镇里供电所维修工']);
+      l.fam.mother.job.title=geo.pick(['镇上药房店员','早点店经营者','中心小学后勤','就近工厂质检员']);
+    }
     G.CNVillageFamily?.create(l);
     if(l.villageFamily){
       l.fam.parentHH=G.CNHousehold.birthIncome({rural,province:p.name,wealth,livelihood:l.villageFamily.kind});
       l.fam.estate.cash=Math.round(l.fam.estate.cash*l.fam.parentHH/Math.max(1,parentIncome));
     }
-    log(l,'birth',`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日，你出生在${birthplace(l)}的一个家庭。${sex==='M'?'男孩':'女孩'}，${Math.round(l.born.weight*1000).toLocaleString('zh-CN')} 克。`,'good','出生省份按估算出生数加权，省内城乡参考乡村常住人口占比，具体家庭随机生成。');
-    if (o.opening === 'workshop') l.flags.workshopOpening = true;
+    log(l,'birth',`${l.born.y} 年 ${l.born.m} 月 ${l.born.d} 日，你出生在${birthplace(l)}的一个家庭。${sex==='M'?'男孩':'女孩'}，${Math.round(l.born.weight*1000).toLocaleString('zh-CN')} 克。`,'good','出生省份按估算出生数加权，乡村占比参考地区常住人口，镇区用游戏抽样，具体家庭随机生成。');
+    if(o.opening==='workshop'&&rural)l.flags.workshopOpening=true;
+    if(o.opening==='afterSchool'||o.opening==='workshop'&&!rural)l.flags.afterSchoolOpening=true;
     if (!G.CNCareStory?.birth(l,log,o.opening)) log(l,'family',(G.CNVillageFamily?.birthText(l)||`你和父母住在${l.fam.home}里。`)+`这个家庭的年可支配收入约为${money(l.fam.parentHH)}。`,'neutral','家庭年可支配收入参考本省城乡居民统计，按家庭成员与生计近似折算。');
     if(r.chance(.33)) l.fam.siblings.push({name:r.pick(D.given[r.chance(.5)?'M':'F']),age:r.int(2,7)});
     G.CNLocal.init(l);
@@ -109,7 +130,7 @@
     return {id,title,text,options:options.map((o,i)=>({...o,i,hint:integerStats(o.hint.replace(/(知识|社交) \+(\d+(?:\.\d+)?)/g,(_,label,n)=>label+' +'+Math.min(Math.round(100)-Math.round(l.stats[label==='知识'?'know':'social']),choiceGain(label==='知识'?'know':'social',Number(n),socialFactor(l)))))}))};
   }
   function earlySchoolExit(l){
-    if(l.sex!=='F'||l.origin.settlement==='城区'||!G.CNSociety.parentsAlive(l))return false;
+    if(l.sex!=='F'||l.birthTown||l.origin.settlement==='城区'||!G.CNSociety.parentsAlive(l))return false;
     const median=G.CNHousehold.birthIncome({province:l.birthPref,rural:true,wealth:0});
     return G.CNHousehold.currentIncome(l)<=median*.6&&G.CNQueer.draw(l.seed,0x44524f50)<.45;
   }
@@ -259,6 +280,7 @@
     }
     const tutoring=G.CNEducation.tutoring(l,kit);if(tutoring)return [tutoring];
     const workshop=G.CNWorkshop?.decisions(l,kit);if(workshop)return workshop;
+    const youth=G.CNYouthStories?.decisions(l,kit);if(youth)return youth;
     const world=G.CNWorld?.choices(l,kit);if(world)return world;
     const transport=G.CNAssets?.mobilityDecision(l,kit);if(transport)return transport;
     const campus=G.CNStudy.decisions(l,kit);
@@ -320,8 +342,8 @@
     if(!l.alive||pendingDecisions(l).length)return false;
     const r=l.r,s=l.stats;l.age++;l.year=l.born.y+l.age;const a=l.age,openingSavings=l.savings,beforeAbility={...s};
     if(a===3||a===4)G.CNLocal.kindergartenYear(l,log);
-    if(a===6){l.edu={stage:'elem',label:'小学',school:l.rural?(l.birthVillage?.town||'乡镇')+'中心小学':l.city+'某小学'};log(l,'school',l.rural?'你背着新书包，沿着熟悉的小路走到乡镇小学。开学第一天，有同学在门口等你一起进去。':'你背着新书包走进小学，开始了自己的学生时代。','good');}
-    if(a===12){l.edu={stage:'jhs',label:'初中',school:l.rural?(l.birthVillage?.town||'乡镇')+'中学':l.city+'某中学'};log(l,'school',l.rural?'你开始去镇上读初中。放学后，还得算着末班车的时间。':'你进入初中，科目变多了，也开始有自己的小秘密。','good');}
+    if(a===6){l.edu={stage:'elem',label:'小学',school:l.town?l.town.name+'中心小学':l.rural?(l.birthVillage?.town||'乡镇')+'中心小学':l.city+'某小学'};log(l,'school',l.town?'你从镇街走到中心小学。门口卖包子的刚揭开蒸笼，家人让你下午放学在老地方等。':l.rural?'你背着新书包，沿着熟悉的小路走到乡镇小学。开学第一天，有同学在门口等你一起进去。':'你背着新书包走进小学，开始了自己的学生时代。','good');}
+    if(a===12){l.edu={stage:'jhs',label:'初中',school:l.town?l.town.name+'中学':l.rural?(l.birthVillage?.town||'乡镇')+'中学':l.city+'某中学'};log(l,'school',l.town?'你开始在镇上读初中。放学比小学时晚了，有同学得赶回村的车，你可以走路回家。':l.rural?'你开始去镇上读初中。放学后，还得算着末班车的时间。':'你进入初中，科目变多了，也开始有自己的小秘密。','good');}
     if(a>=6&&a<18&&!l.job)s.know+=Math.max(0,r.norm(l.focus==='学习'?1.25:.85,.3))*clamp(1-s.know/130,.25,1);
     if(['univ','college','grad'].includes(l.edu.stage)&&a<=(l.flags.gradAge||22))s.know+=Math.max(0,r.norm(1.1,.35));
     G.CNEducation.sitSchoolExam(l,log);
@@ -381,6 +403,7 @@
     const finite=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
     if(x.edu.campus!=null&&!G.CNEducation.validCampus(x.edu.campus))fail();
     if(G.CNAcademics&&!G.CNAcademics.valid(x))fail();
+    if(G.CNHomeStories?.valid&&!G.CNHomeStories.valid(x))fail();
     const funding=x.edu.funding;
     if(funding&&(!Number.isInteger(funding.startAge)||!finite(funding.startAge,18,x.age)||!Number.isInteger(funding.yearsWorked)||!finite(funding.yearsWorked,0,x.age-funding.startAge)||funding.delayed!=null&&funding.delayed!==true||funding.outcome!=null&&!['completed','unfinished'].includes(funding.outcome)))fail();
     if(G.CNParentCare&&!G.CNParentCare.valid(x))fail();
@@ -451,8 +474,9 @@
     if(x.car&&(typeof x.car.name!=='string'||!finite(x.car.value,0,1e9)||!finite(x.car.purchasePrice,1,1e9)))fail();
     if(x.assetHistory&&(!Array.isArray(x.assetHistory)||x.assetHistory.length>2000||x.assetHistory.some(a=>typeof a.text!=='string'||!finite(a.delta,-1e12,1e12))))fail();
     if(x.queer&&(typeof x.queer.enabled!=='boolean'||!['self','admirer'].includes(x.queer.type)||!['gay','straight'].includes(x.queer.orientation)||!x.queer.out||Object.entries(x.queer.out).some(([k,v])=>!['friends','family','work'].includes(k)||!['support','strained'].includes(v))||x.queer.openToBoth!=null&&typeof x.queer.openToBoth!=='boolean'||x.queer.pending!=null&&!['friends','family','work'].includes(x.queer.pending)))fail();
-    const locations=[x,...x.trail,...(x.properties||[]),x.spouse?.maritalHome].filter(place=>place?.countySeat!=null);
-    if(locations.some(place=>!G.CNEconomy.validCountySeat(place)))fail();
+    const locations=[x,...x.trail,...(x.properties||[]),x.spouse?.maritalHome,x.fam.address].filter(Boolean);
+    if(locations.some(p=>!G.CNEconomy.validCountySeat(p)||p.town!=null&&!G.CNEconomy.validTown(p)))fail();
+    if(x.birthTown!=null&&(x.birthVillage!=null||x.origin?.settlement!=='镇区'||!G.CNEconomy.validTown(G.CNEconomy.birthAddress(x))))fail();
     if(x.startingAbilities!=null&&x.startingAbilities!==2)fail();
     if(x.learningStart!=null&&(!Number.isInteger(x.learningStart)||
       x.learningStart<(x.startingAbilities===2?5:24)||x.learningStart>(x.startingAbilities===2?50:68)))fail();

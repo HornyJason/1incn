@@ -13,11 +13,21 @@
     宁波:[1820,1760],福州:[1720,1670],昆明:[1450,1510],三亚:[2000,1780],
     大连:[1500,1510],哈尔滨:[1250,1400],乌鲁木齐:[1300,1430]
   };
+  function address(l){
+    return {pref:l.pref,city:l.city,rural:!!l.rural,...(l.countySeat?{countySeat:l.countySeat}:{}),...(l.town?{town:l.town}:{})};
+  }
+  function birthAddress(l){
+    return {pref:l.birthPref,city:l.birthCity,rural:!l.birthTown&&l.origin?.settlement!=='城区',...(l.birthTown?{town:l.birthTown}:{})};
+  }
+  function validTown(p){
+    return !p.rural&&!p.countySeat&&G.CN_DATA.provinces.some(r=>r.name===p.pref&&r.cities.includes(p.city))&&
+      !!G.CNVillages?.townsByCity[p.city]?.some(t=>t.code===p.town?.code&&t.name===p.town.name&&t.county===p.town.county);
+  }
   function parentAddress(l){
     if(l.fam?.address)return l.fam.address;
     const f=l.villageFamily;
     if(f?.route==='moved'&&f.destination)return {...f.destination,rural:false};
-    return {pref:l.birthPref,city:l.birthCity,rural:l.origin?.settlement!=='城区'};
+    return birthAddress(l);
   }
   function validCountySeat(p){
     if(p.countySeat==null)return true;
@@ -26,24 +36,27 @@
       &&!!G.CNVillages?.byCity[p.city]?.some(v=>v.county===p.countySeat);
   }
   function sameLocation(a,b){
-    return a.pref===b.pref&&a.city===b.city&&!!a.rural===!!b.rural&&(a.countySeat||null)===(b.countySeat||null);
+    return a.pref===b.pref&&a.city===b.city&&!!a.rural===!!b.rural&&(a.countySeat||null)===(b.countySeat||null)&&a.town?.code===b.town?.code;
   }
   function locationName(p){
+    if(p.town)return p.town.name;
     if(p.countySeat)return p.countySeat+(p.countySeat.endsWith('市')?'城区':'城');
     return p.city+(p.rural?'乡村':'城区');
   }
   function homeCounty(l){
-    if(l.origin?.settlement==='城区'||!l.birthVillage?.county||l.pref!==l.birthPref||l.city!==l.birthCity)return null;
-    const seat={pref:l.birthPref,city:l.birthCity,countySeat:l.birthVillage.county,rural:false};
+    const county=l.birthTown?.county||l.birthVillage?.county;
+    if(!county||l.pref!==l.birthPref||l.city!==l.birthCity)return null;
+    const seat={pref:l.birthPref,city:l.birthCity,countySeat:county,rural:false};
     return validCountySeat(seat)?seat:null;
   }
   function localCountyMove(l,to){
     const seat=homeCounty(l);
-    return !!seat&&((l.rural&&sameLocation(seat,to))||(sameLocation(l,seat)&&to.rural&&to.pref===l.birthPref&&to.city===l.birthCity));
+    const home=birthAddress(l);
+    return !!seat&&((sameLocation(l,home)&&sameLocation(seat,to))||(sameLocation(l,seat)&&sameLocation(home,to)));
   }
   function returnHome(l){
     if(l.age<18)return null;
-    const dest={pref:l.birthPref,city:l.birthCity,rural:l.origin.settlement!=='城区',returnHome:true};
+    const dest={...birthAddress(l),returnHome:true};
     const onCampus=['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||22);
     if(sameLocation(l,dest)||(onCampus&&!localCountyMove(l,dest)))return null;
     return dest;
@@ -59,11 +72,12 @@
     const minMonthly=l.city==='深圳'?2700:floorRows[index]||2400;
     const regional=east.has(l.pref)?80149:central.has(l.pref)?58627:northeast.has(l.pref)?54430:60923;
     const urbanWage=({上海:113914,深圳:99220}[l.city])||regional*(big?1.18:center?1.03:.92);
-    const county=!!l.countySeat&&!rural;
-    const wage=Math.round(urbanWage*(rural?.9:county?.94:1));
+    const county=!!l.countySeat&&!rural,town=!!l.town;
+    const wage=Math.round(urbanWage*(rural?.9:town?.92:county?.94:1));
     const [rent,food]=cityCosts[l.city]||(center?[east.has(l.pref)?1750:1450,1560]:[east.has(l.pref)?1180:920,1280]);
     const prices=county
       ? {rent:big?1360:center?900:710,food:big?1540:center?1370:1160,tier:l.countySeat.endsWith('市')?'县级市城区':'县城',homePrice:big?1380000:center?890000:560000}
+      : town?{rent:big?1200:center?800:620,food:big?1430:center?1250:1060,tier:'镇区',homePrice:big?1040000:center?740000:490000}
       : rural?{rent:big?1070:center?690:490,food:big?1340:center?1130:975,tier:big||center?'城市周边乡村':'乡村',homePrice:big?890000:center?610000:420000}
       : {rent,food,tier:big?'大城市':center?'区域中心城市':'普通城市',homePrice:big?3200000:center?1400000:780000};
     return {minMonthly,wage,averageMonthly:Math.round(wage*1.8/12),...prices};
@@ -80,5 +94,5 @@
     return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1));
   }
   const takeHome=l=>Math.round(earned(l)*(l.job&&!l.retired?.9:1));
-  G.CNEconomy={profile,parentAddress,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
+  G.CNEconomy={profile,address,birthAddress,validTown,parentAddress,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
 })(typeof window!=='undefined'?window:globalThis);

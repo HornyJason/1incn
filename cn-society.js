@@ -38,7 +38,7 @@
     if(!l.friends?.length)l.friends=[['desk','小学同桌',0],['school','初中同学',1],['friend','青年朋友',2]].map(([id,role,i])=>{const sex=draw(l,731+i)<.5?'M':'F';return {id,role,sex,name:full(l,sex,741+i*3),ageDiff:i===2?1:0,alive:true,lastContactAge:-1};});
     for(const p of [l.fam.father,l.fam.mother])if(p.health==null)p.health=75;
     for(const p of l.fam.siblings){if(p.alive==null)p.alive=true;if(p.atHome==null)p.atHome=l.age+p.age<30;}
-    if(!l.fam.estate)l.fam.estate={cash:Math.round(l.fam.parentHH*(.6+draw(l,821))),homeValue:l.fam.home.includes('租')?0:Math.round(G.CNEconomy.profile({...l,pref:l.birthPref,city:l.birthCity,rural:l.origin.settlement!=='城区'}).homePrice*.8),cashSettled:false,homeSettled:false};
+    if(!l.fam.estate)l.fam.estate={cash:Math.round(l.fam.parentHH*(.6+draw(l,821))),homeValue:l.fam.home.includes('租')?0:Math.round(G.CNEconomy.profile(G.CNEconomy.birthAddress(l)).homePrice*.8),cashSettled:false,homeSettled:false};
     if(l.partner&&!Number.isInteger(l.partner.sinceAge))l.partner.sinceAge=Math.max(0,l.age-1);
     if(l.spouse&&!Number.isInteger(l.spouse.marriedAge))l.spouse.marriedAge=Math.max(0,l.age-2);
     for(const p of [l.romance?.candidate,l.partner,l.spouse])if(p)hometown(l,p);

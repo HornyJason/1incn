@@ -117,11 +117,17 @@
     "库尔勒": [["652801200200","","铁克其乡","铁克其村","铁克其村委会"],["652801208200","","普惠乡","普惠村","普惠村委会"],["652801207204","","托布力其乡","艾力坎土曼村","艾力坎土曼村委会"],["652801205204","","哈拉玉宫乡","台斯砍村","台斯砍村委会"],["652801206200","","阿瓦提乡","阿瓦提村","阿瓦提村委会"]]
   };
   const byCity=Object.fromEntries(Object.entries(rows).map(([city,values])=>[city,values.map(([code,county,town,village,unit])=>({code,county,town,village,unit}))]));
+  const townsByCity=Object.fromEntries(Object.entries(byCity).map(([city,villages])=>[
+    city,[...new Map(villages.filter(v=>v.town.endsWith('镇')).map(v=>{
+      const code=v.code.slice(0,9);
+      return [code,{code,county:v.county,name:v.town}];
+    })).values()]
+  ]));
   const sources=[
     {title:'国家统计局 · 统计用区划代码和城乡划分代码编制规则',url:'https://www.stats.gov.cn/sj/tjbz/gjtjbz/202302/t20230213_1902741.html',use:'村庄采用城乡分类代码 220。乡中心区、城乡接合区和其他分类不进入村庄池。'},
     {title:'adyliu/china_area · 2023 年 6 月 30 日村级区划历史镜像',url:'https://github.com/adyliu/china_area/tree/eea7df71f46367de0bb8031d76a00b778c704cd6',use:'每座有样本的游戏城市最多取五个真实村级单位，尽量分散到不同县乡。地名按这份历史快照呈现，抽取不按人口加权，也不代表出生当年的完整区划。'}
   ];
-  G.CNVillages={byCity,sources,asOf:'2023-06-30'};
+  G.CNVillages={byCity,townsByCity,sources,asOf:'2023-06-30'};
 })(typeof window!=='undefined'?window:globalThis);
 
 /*

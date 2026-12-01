@@ -362,7 +362,7 @@
     recordWedding(l,terms);
     l.spouse={...partner,marriedAge:l.age};
     if(terms.familyHome||l.sex==='F'&&terms.home){
-      l.spouse.maritalHome={pref:l.pref,city:l.city,rural:!!l.rural,...(l.countySeat?{countySeat:l.countySeat}:{})};
+      l.spouse.maritalHome=G.CNEconomy.address(l);
       if(terms.familyHome)l.spouse.maritalHome.familyShared=true;
       l.flags.livesWithParents=!!terms.familyHome&&G.CNSociety.parentsAlive(l);delete l.flags.livingWithChild;
       l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');

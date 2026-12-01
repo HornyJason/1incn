@@ -10,7 +10,7 @@
     const old=G.CNEconomy.parentAddress(l),p=G.CN_DATA.provinces.find(p=>p.name===old.pref);
     const cityChoices=p.cities.filter(c=>c!==old.city);
     const follows=l.age<18&&l.flags.livesWithParents&&!(l.villageFamily?.away.length&&l.villageFamily.route!=='moved');
-    const to=old.rural?{pref:old.pref,city:old.city,rural:false}:
+    const to=old.rural||old.town?{pref:old.pref,city:old.city,rural:false}:
       cityChoices.length?{pref:old.pref,city:cityChoices[Math.floor(draw(l,0x46414d70)*cityChoices.length)],rural:false}:null;
     if(!to){
       l.fam.address={...old,age:l.age};l.fam.home='换租后的住处';
@@ -21,7 +21,7 @@
     if(follows){
       if(l.job)G.CNCareer.relocate(l,to.pref,to.city,false);
       else {
-        Object.assign(l,to);delete l.countySeat;
+        Object.assign(l,to);delete l.countySeat;delete l.town;
         l.trail.push({age:l.age,...to});
         if(l.edu.stage==='elem')l.edu.school=to.city+'的片区小学';
         if(['jhs','hs','voc'].includes(l.edu.stage))l.edu.school=to.city+'的接收学校';

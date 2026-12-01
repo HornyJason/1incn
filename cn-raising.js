@@ -22,8 +22,8 @@
   }
   function quote(l){
     const p=G.CNEconomy.profile(l);
-    return ({上海:9500,北京:9500,深圳:9000,广州:8400,杭州:8200,苏州:7700,成都:7800,武汉:6900})[!l.rural&&!l.countySeat?l.city:'']||
-      (l.rural?4800:l.countySeat?5200:p.tier==='区域中心城市'?6800:5800);
+    return ({上海:9500,北京:9500,深圳:9000,广州:8400,杭州:8200,苏州:7700,成都:7800,武汉:6900})[!l.rural&&!l.countySeat&&!l.town?l.city:'']||
+      (l.rural?4800:l.town?5000:l.countySeat?5200:p.tier==='区域中心城市'?6800:5800);
   }
   function careDecision(l,{dec,opt}){
     const k=activeKids(l)[0],previous=l.kinship.childcare;

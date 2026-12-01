@@ -5,7 +5,7 @@
     const here=l.countySeat||l.city;
     if(l.rural || l.age<6 || l.flags.cityEvent?.city===here && l.age-l.flags.cityEvent.age<3 || !l.r.chance(.22)) return;
     l.flags.cityEvent={city:here,age:l.age};
-    const local=l.countySeat?null:places[here],who=G.CNSociety.companion(l);
+    const local=l.countySeat||l.town?null:places[here],who=G.CNSociety.companion(l);
     if(local) {
       log(l,'story',l.r.chance(.5)?`在${here}的一条熟街上，你和${who}找了家店，点了${local[0]}。`:`天气正好，你和${who}去${local[1]}。`);
     } else {
@@ -224,7 +224,7 @@
     const careerKey=l.rural?villageCareer[majorId]:'career-'+majorId;
     const careerProject=projects[careerKey];
     const personal=careerProject&&available(careerKey,careerProject)&&G.CNQueer.draw(l.seed,0x50524a34+l.age*7717)<.4;
-    const regional=!l.countySeat&&entries.find(([key,p])=>p.city===l.city&&(!l.rural||p.villageWork)&&available(key,p));
+    const regional=!l.countySeat&&!l.town&&entries.find(([key,p])=>p.city===l.city&&(!l.rural||p.villageWork)&&available(key,p));
     const pool=l.rural?Object.keys(villageProjects).concat('parcel'):Object.keys(variedProjects).concat('repairs');
     const general=pool.filter(key=>available(key,projects[key]));
     const generic=general[Math.floor(G.CNQueer.draw(l.seed,0x56415259+l.age)*general.length)];

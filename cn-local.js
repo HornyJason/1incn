@@ -24,7 +24,7 @@
     baby:['午后的太阳晒进院子，家人把你的小被子翻了个面。','家人推着你去村口接人。路还没走到头，熟悉的声音先传了过来。','赶集回来，家人把一只红色的布老虎塞进你怀里。','雨过以后，院子里都是湿泥土的气味。你醒了，听着屋檐慢慢滴水。'],
     child:['卖豆腐的人骑着车从巷口经过。你端着碗跑出去，回来时豆腐还冒热气。','村里的篮球场装了灯，你和同学打到天黑，才听见家人在路口喊你回家。','放学经过菜地，邻居摘了两根黄瓜，你带回家洗干净，和家人一人一根。','你陪家人赶圩，买了新鞋，还在摊位前挑了半天想看的书。'],
     teen:['镇上的公交收班早。你和同学一路小跑追车，上车以后忍不住笑起来。','要查资料，家里的网有些慢。村里的阅读室正好开着，你做完作业才回家。','学校组织了一场球赛，隔壁村来的球队打得很好。比赛后你们互留了联系方式。','暑假里，常年在外工作的邻居回来了。你们坐在门口乘凉，听他说厂里的见闻。'],
-    young:['镇上的快递点新开了一家。下班后顺路取件，柜台边总碰到几个熟人。','逢集那天，你去修电动车。店主接过钥匙，顺手递你一把椅子。','村里的闲置校舍改成了活动室。周末有人打球，有人带孩子来翻书。','老同学回来开了家维修铺，你帮忙把位置加进地图，方便外地客人找路。'],
+    young:['镇上的快递点新开了一家。下班后顺路取件，柜台边总碰到几个熟人。','集日下雨，卖油盐的摊主临时支了两层篷。你站在边下躲了一会儿雨，顺便替邻居捎了袋米。','村里的闲置校舍改成了活动室。周末有人打球，有人带孩子来翻书。','老同学回来接手奶奶的豆腐摊，你帮忙把出摊时间发给住得远的人。'],
     adult:['一场大雨冲坏了田边的小路。大家带着铁锹去清淤，忙了半天，回家时鞋底全是泥。','镇上卫生院开了夜间门诊，邻居在群里转发了时间，提醒大家别跑空。','村里商量给路口补几盏灯。你提出公交站也该有一盏，方便晚回来的人。','你在集市上碰见一位很久没见的熟人，买菜的工夫，两个人把近况都聊了一遍。'],
     old:['天刚亮，院子里已经暖了。你把昨晚泡好的豆子端出来，准备做全家都爱吃的那道菜。','快递员记得你家门牌，送来晚辈寄的包裹。你拆完先给对方发了条语音。','附近开了助餐点。你试着去吃了一回，回来路上认出两位多年未见的同学。','村里放露天电影。你搬了把椅子去看，散场时，新装的路灯一路亮着。']
   };
@@ -56,7 +56,7 @@
   function init(l){
     normalize(l);const r=l.r;
     l.fam.father.name=parentName(r,'M',l.born.y-l.fam.father.age0);l.fam.mother.name=parentName(r,'F',l.born.y-l.fam.mother.age0);
-    l.fam.mother.sei=r.pick(D.surnames);l.origin.settlement=l.rural?(r.chance(.5)?'乡村':'乡镇'):'城区';
+    l.fam.mother.sei=r.pick(D.surnames);l.origin.settlement=l.birthTown?'镇区':l.rural?(r.chance(.5)?'乡村':'乡镇'):'城区';
     l.flags.livesWithParents=true;l.fam.siblings.forEach(s=>{s.sei=l.name.sei;});
     return l;
   }
@@ -383,7 +383,7 @@
     const a=l.age,s=l.stats,done=l.done;
     const contact=schoolContact(l,{dec,opt});if(contact)return contact;
     if(l.edu.campus&&!done.campusHoliday&&!(l.flags.internship?.strong&&l.flags.internship.age===a)&&a>=19&&a<(l.flags.gradAge||22)&&!l.job&&['univ','college','grad'].includes(l.edu.stage)){
-      const home=l.birthVillage?.village||l.birthCity,far=l.pref!==l.birthPref;
+      const home=l.birthVillage?.village||l.birthTown?.name||l.birthCity,far=l.pref!==l.birthPref;
       const commute=l.edu.campus.lodging==='commute'&&G.CNEngine.sameHome(l);
       const fare=commute?0:far?480:l.city!==l.birthCity?160:40;
       const help=fare>0&&l.savings<fare&&G.CNSociety.parentsAlive(l)&&l.fam.estate?.cash>=fare;
@@ -476,7 +476,12 @@
         const result=G.CNAssets.transact(l,'buyHome',{size:'small',mode:'loan',use:'self'},()=>{});if(!result.ok)return result.message;s.happy+=5;return `你在${G.CNEconomy.locationName(l)}安下一个家。收房那天，屋子还空着，你先认真量了窗帘的尺寸。`;
       },l.savings>=down+Math.round(price*.02)?2:0),
       opt('继续租住，把余地留给未来',`租金 ${money(p.rent)} / 月`,l=>{l.flags.livesWithParents=false;s.happy+=3;return '你继续租住，给自己留下一笔储备。添上一盏喜欢的灯，屋子就又像家了一点。';},2),
-      opt('回到家乡，重新安排生活',l.countySeat?'回到村里生活，仍可在本县通勤':'回到家乡后，重新寻找工作',l=>{const fromCounty=!!l.countySeat;G.CNCareer.relocate(l,l.birthPref,l.birthCity,l.origin.settlement!=='城区');s.social+=8;if(fromCounty)return '你搬回老家的村子，也把去县城的班车时刻存在了手机里。';return l.rural?'你回到老家的村镇。镇上的店换了几家，等车的地方也和记忆里不一样了。你找人问起附近的工作。':`你回到${l.city}。熟悉的小店还在，你决定给自己一点时间，把新的生活慢慢安顿下来。`;})
+      opt('回到家乡，重新安排生活',l.countySeat?'回家乡住，仍可在本县通勤':'回到家乡后，重新寻找工作',l=>{
+        const home=G.CNEconomy.birthAddress(l),local=G.CNEconomy.localCountyMove(l,home);
+        G.CNCareer.relocate(l,home.pref,home.city,home.rural,null,home.town);s.social+=8;
+        if(local)return '你搬回家乡，把去县城的班车时刻存在了手机里。';
+        if(l.town)return '你回到'+l.town.name+'。路过镇街时，你顺手看了看加工厂和客运站贴出的招工单。';
+        return l.rural?'你回到老家的村镇。镇上的店换了几家，等车的地方也和记忆里不一样了。你找人问起附近的工作。':`你回到${l.city}。熟悉的小店还在，你决定给自己一点时间，把新的生活慢慢安顿下来。`;})
     ]);
   }
   function year(l,{log}){
@@ -562,6 +567,7 @@
       .filter(t=>group!=='teen'||l.edu.stage==='hs'||!t.includes('晚自习'))
       .map(t=>t.replaceAll('家里人',who).replaceAll('家人',who).replaceAll('家庭群',G.CNSociety.hasFamily(l)?'家庭群':'朋友群').replaceAll('老朋友',l.friends.some(f=>f.alive)?'老朋友':'邻居'));
     if(l.rural)candidates.push(...ruralStories[group]);
+    if(l.town&&G.CNYouthStories)candidates.push(...G.CNYouthStories.townLife[group]);
     if(a>=6)candidates.push('放假的早晨，你和'+who+'去了'+c[0]+'。'+c[1]+'端上来时，你觉得这就是熟悉的生活。');
     if(a>=22&&l.job)candidates.push(l.flags.flexible?'你接到一位老客户的新订单。忙完以后，你给自己留了半天休息。':'下班后的路上，你顺手买了点菜。到家开灯的那一刻，忙碌的一天慢慢落下来了。');
     if(a>=18&&!l.job&&!l.retired&&['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22))candidates.push('期末周，图书馆很早就坐满了人。你和'+(l.edu.campus?.lodging==='commute'?'同学':'室友')+'约好，交完最后一份作业后一起吃顿好的。');
@@ -626,14 +632,14 @@
       const destination=returning?home:{pref:args.pref,city:args.city,rural:false};
       if(args.countySeat!=null){
         destination.countySeat=args.countySeat;
-        if(!seat||!l.rural||!economy.sameLocation(seat,destination))return fail('只能从家乡村庄搬到本县县城或县级市城区。');
+        if(!seat||!(l.rural||l.town)||!economy.sameLocation(seat,destination))return fail('只能从家乡村庄或镇区搬到本县县城。');
       }
       if(economy.sameLocation(l,destination))return fail('你已经住在这里。');
       if(l.flags.moveYear===l.age)return fail('先在新住处安顿下来，明年再考虑搬家。');
       const cost=economy.moveCost(l,destination),support=economy.moveSupport(l,destination,cost);
       if(l.savings+support<cost)return fail('存款不足以支付搬迁和安置费用。');
       const local=economy.localCountyMove(l,destination);
-      G.CNCareer.relocate(l,destination.pref,destination.city,destination.rural,destination.countySeat);
+      G.CNCareer.relocate(l,destination.pref,destination.city,destination.rural,destination.countySeat,destination.town);
       if(!returning)l.flags.livesWithParents=false;
       l.flags.moveYear=l.age;
       const where=destination.rural?(l.birthVillage?.village||l.birthCity+'附近的乡村'):economy.locationName(destination);

@@ -11,7 +11,7 @@
     }
     const selective=know>=38&&l.r.chance(Math.min(.78,.18+(know-38)*.022));
     const type=privateAdmission?'私立高中':selective?'重点高中':'普通高中';
-    l.edu.stage='hs';l.edu.label=type;l.edu.school=l.city+'某'+type;l.edu.highSchool={type,bonus:type==='重点高中'?.05:type==='私立高中'?.03:0};
+    l.edu.stage='hs';l.edu.label=type;l.edu.school=(l.town?.county||l.city)+'某'+type;l.edu.highSchool={type,bonus:type==='重点高中'?.05:type==='私立高中'?.03:0};
     return '你收到了'+type+'的录取通知书。';
   }
   const admissionChance=(l,base)=>Math.min(.99,Math.max(0,base)+Math.max(0,Math.min(.05,l.edu.highSchool?.bonus||0)));
@@ -94,7 +94,7 @@
       ['education',/读书|阅读|写作|故事|口述|旧书交换|小书|演讲|记下|课外书|试讲/],
       ['business',/接单|打包|组织|包装|销售|市场|账本|台账|招呼/]
     ];
-    const experiences=l.choices.filter(c=>c.age<=17&&/^(interest|youthProject|schoolLife|workshopDoor|ruralSummer|ruralMarket|zhongkao|lifeScene\d+_\w+)$/.test(c.id))
+    const experiences=l.choices.filter(c=>c.age<=17&&/^(interest|youthProject|schoolLife|workshopDoor|ruralSummer|ruralMarket|afterSchool_\w+|zhongkao|lifeScene\d+_\w+)$/.test(c.id))
       .map(c=>({label:c.label,weight:c.id==='youthProject'?3:2}));
     const own=l.actions?.filter(a=>a.id==='exploreInterest').at(-1);
     if(own)experiences.push({label:own.label,weight:4});
@@ -150,7 +150,7 @@
     const list=[];
     if(nearby){
       // 部分校址有可行的通学线路；住得远的同城学生仍可以住校。
-      if(G.CNEngine.sameHome(l)&&(!l.rural||G.CNQueer.draw(l.seed,271831)<.5)){
+      if(G.CNEngine.sameHome(l)&&(!l.rural&&!l.town||G.CNQueer.draw(l.seed,271831)<.5)){
         list.push({...nearby,lodging:'commute'});
       }
       list.push({...nearby,lodging:'dorm'});
@@ -164,7 +164,7 @@
     if(c.lodging==='commute')return;
     const target={pref:c.pref,city:c.city,rural:false};
     if(!G.CNEconomy.sameLocation(l,target)){
-      Object.assign(l,target);delete l.countySeat;
+      Object.assign(l,target);delete l.countySeat;delete l.town;
       l.trail.push({age:l.age,...target});
       for(const h of l.properties)if(h.use==='self')h.use='vacant';
       G.CNAssets.sync(l);

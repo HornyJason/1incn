@@ -121,7 +121,7 @@
       if(!draft)return null;
       const issue=note.value.trim().slice(0,600);
       if(!issue&&!draft.text){message.textContent='写一下哪里有问题。';return null;}
-      return {...draft,issue,version:'0.14.0'};
+      return {...draft,issue,version:'0.15.0'};
     }
     function setBusy(on){
       busy=on;formSave.disabled=on;add.disabled=on;next.disabled=on;

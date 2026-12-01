@@ -15,7 +15,7 @@
   }
   function chair(l,{dec,opt}){
     const start=chose(l,'homeChair'),saved=chose(l,'homeChairClaim');
-    if(!start&&l.age>=5&&l.age<=8&&l.origin.settlement!=='城区'&&draw(l,0x43484149)<.64){
+    if(!start&&l.age>=5&&l.age<=8&&l.origin.settlement!=='城区'&&!l.birthTown&&draw(l,0x43484149)<.64){
       return dec(l,'homeChair','灶边有人给你放了把矮椅子',
         '大人在灶边盛饭，让你坐着等。那把椅子矮，脚没有着地的时候，挪起来倒是很轻。',[
           opt('拿笔在椅子底下画个记号','以后能认出它，知识 +3',()=>{l.stats.know+=3;return '你在椅面底下画了个斜斜的圆。家里人看过一眼，说以后就知道是哪一把了。';}),
@@ -104,52 +104,168 @@
     return null;
   }
   const canShare=l=>!l.rural&&!l.house&&!l.spouse&&!l.flags.livesWithParents&&!['univ','college','grad'].includes(l.edu.stage);
+  const roommate=l=>friend(l,l.flags.sharedRental?.id||'yang-roommate');
   function sharedRent(l){
     const start=chose(l,'homeRentStart');
     return start?.option===0&&!l.done.homeRentEnd?start:null;
   }
-  function rentStory(l,{dec,opt}){
-    const start=chose(l,'homeRentStart'),end=chose(l,'homeRentEnd');
-    if(!start&&l.age>=22&&l.age<=31&&canShare(l)&&l.savings>=1800&&draw(l,0x52454e54)<.76){
-      return dec(l,'homeRentStart','空的那一间，可以一起租',
-        '同事杨澄在找室友。房间小一点，出门拐个弯就能到车站。你们各交 1,800 元押金，房租平摊。',[
-          opt('付 1,800 元押金，住进来','同城合租期间租金七折，退房会结算押金',()=>{
-            l.flags.sharedRentCity=l.pref+'/'+l.city;
-            cash(l,-1800,'homeStoryOut');G.CNSociety.addContact(l,'yang-roommate','合租室友',{sex:'F',name:'杨澄',ageDiff:1});
-            return '你们约好每月一号转房租，一起从二手店拎回来一只电饭锅。头一个晚上，厨房里连盛饭的碗都只有一只。';
-          },2),
-          opt('这次自己住，按自己的节奏来','住处照常，自己承担租金',()=> '你还是选了自己住。周末杨澄发了张搬进厨房的照片，你请对方有空来坐。')]);
-    }
-    if(start?.option===0&&!end&&(l.age>=start.age+3||!canShare(l)||l.flags.sharedRentCity!==l.pref+'/'+l.city)){
-      const dead=friend(l,'yang-roommate')?.alive===false;
-      const message=dead?'杨澄的家人来清点留下的东西，问起橱柜里的旧锅盖。':
-        '杨澄来收最后一箱东西，从橱柜里翻出一个盖。「锅坏了那天我就扔了，怎么还有个盖？」';
-      return dec(l,'homeRentEnd','退房那天，房东要扣七百',
-        message+' 正说着，房东指给你看洗衣机底下的水印，说得花 700 元修，先从你这份押金里扣。',[
-          opt(dead?'和杨澄的家人把维修费平摊':'问杨澄能不能各出一半','自己出 350 元，拿回 1,450 元',()=>{
-            cash(l,1450,'homeStoryIn');delete l.flags.sharedRentCity;
-            return dead?'杨澄的家人把另一半转给了你。你们核完账，把橱柜里最后几件东西也清走了。':'杨澄把 350 元转给你。两个人交完钥匙下楼，才想起来锅盖还放在窗台上。';
-          },2),
-          opt('认下这 700 元，今天交钥匙','拿回 1,100 元，免得再回来跑一趟',()=>{
-            cash(l,1100,'homeStoryIn');delete l.flags.sharedRentCity;
-            return '搬家的车已经在楼下等。你签了退租单，收下 1,100 元，拎着最后一袋垃圾下了楼。';
-          }),
-          opt('先找人看一眼洗衣机，再和房东谈','按实际修理金额结账，晚一点退房',()=>{
-            cash(l,1320,'homeStoryIn');delete l.flags.sharedRentCity;
-            if(!dead&&friend(l,'yang-roommate'))friend(l,'yang-roommate').lastContactAge=l.age;
-            return dead?'师傅检查后报了 480 元，房东改了退租单。办完交接，杨澄的家人说锅盖扔了吧，别再占地方。':'你和杨澄等到师傅来，弄清是排水管接口坏了，最后按 480 元结账。楼下垃圾桶旁，杨澄举了举那个盖：「下次咱俩还是各买各的锅。」';
-          })]);
-    }
-    if(end&&!l.done.homeRentAgain&&l.age>=end.age+7&&friend(l,'yang-roommate')?.alive){
-      const text=end.option===2?'杨澄来这座城市面试，进站前问你能不能借住一晚。你看见了这条消息，也看见上面那张存了好多年的维修收据。':
-        '杨澄问你认不认识便宜点的旅馆。这回轮到对方回到这座城找工作，话跟当年散伙时一样客气。';
-      return dec(l,'homeRentAgain','室友这次只回来一个晚上',text,[
-        opt('约见面，一起安排今晚住处','花 160 元，往后几年在本地求职多一个推荐机会',()=>{
-          cash(l,-160,'homeStoryOut');friend(l,'yang-roommate').lastContactAge=l.age;
-          l.flags.roommateReferral={pref:l.pref,city:l.city,age:l.age};
-          return '你们先把今晚安顿好。临走时杨澄说，自己熟悉几家在本地招人的单位。下次你有需要，也可以问问。';
+  const arrangements=[
+    ['招租照片里的那把椅子',
+      name=>'你看房时，'+name+'正把客厅折叠椅搬回墙边。之前的室友刚走，厨房和卫生间由住这里的两个人共用。',
+      '你们把柜子分了层，合用的那层先放洗洁精。搬进来第一晚，你找了半天才找到门边的灯开关。'],
+    ['早班之前，顺路看看房',
+      name=>name+'和你在一个单位，租的两居正空出一间。单位走路能到，不过两个人的班次经常排不到一起。',
+      '你们先对了一次班表。谁在晚班回来，就把外套放在离卧室远一点的钩子上。'],
+    ['房门上那张招租纸要撕了',
+      name=>'朋友说邻居'+name+'正找人分摊房租。你看中了阳台能晒衣服，唯一不便是电表只有一块。',
+      '你把入住那天的表数拍了下来。'+
+      '房间里的桌子靠窗，早上不用开灯就能吃完早饭。'],
+    ['一人带冰箱，一人带餐桌',
+      name=>'同学群里，'+name+'问有没有人一起找房。你们看中一套旧两居，厨房只有一口灶，但家具凑一凑就能住。',
+      '搬家那天一趟装桌子，一趟装冰箱。晚饭点菜前，你们终于把燃气灶擦干净了。']
+  ];
+  function leaseCandidate(l){
+    const r=G.LifeEngine.R(l.seed^0x4c454153);
+    const origin=r.pick(l.job?[0,1,2,3]:[0,2,3]);
+    const sex=r.chance(.58)?l.sex:l.sex==='F'?'M':'F';
+    const D=G.CN_DATA,names=l.friends.map(f=>f.name);
+    let name=r.pick(D.surnames)+r.pick(D.given[sex]);
+    if(names.includes(name))name=r.pick(D.surnames)+r.pick(D.given[sex]);
+    const rent=G.CNEconomy.profile(l).rent;
+    const factor=r.pick([.66,.70,.74,.78]);
+    return {person:{name,sex,ageDiff:r.int(-3,4)},origin,factor,deposit:Math.max(600,Math.round(rent*factor/100)*100),
+      scene:r.int(0,3),ending:r.int(0,3),until:l.age+r.int(2,4),address:G.CNEconomy.address(l),id:'rental-roommate'};
+  }
+  function sameLeasePlace(l){
+    const lease=l.flags.sharedRental;
+    return lease?G.CNEconomy.sameLocation(l,lease.address):l.flags.sharedRentCity===l.pref+'/'+l.city;
+  }
+  function leaseStart(l,{dec,opt},lease){
+    const [title,text,after]=arrangements[lease.origin],name=lease.person.name;
+    return dec(l,'homeRentStart',title,
+      text(name)+' 你的押金是 '+money(lease.deposit)+'，每月房租约 '+money(Math.round(G.CNEconomy.profile(l).rent*lease.factor))+'。',[
+        opt('付押金，搬进去合租','押金 '+money(lease.deposit)+'，合租期间房租为独租的 '+Math.round(lease.factor*100)+'%',()=>{
+          const {person,...state}=lease;
+          l.flags.sharedRental=state;
+          cash(l,-lease.deposit,'homeStoryOut');G.CNSociety.addContact(l,lease.id,'合租室友',person);
+          return after;
+        },2),
+        opt('还是自己住','按独租价格结算',()=> '你提前把话说清，'+name+'把招租消息接着挂了出去。')]);
+  }
+  const midLease=[
+    ['洗衣机过了十一点还在甩','最近有人上夜班，洗衣机只有深夜才空着。卧室那面墙跟着震，第二天你要早起。',
+      ['直接约好洗衣和洗澡的时间','社交 +5，少为作息争执','你们商量出两个都能用的时间段。后来谁临时换班，就在晚饭前发个消息。','social',5],
+      ['花 120 元买防震垫，一起试试','支出 120 元，健康 +3','垫子装好以后，甩干还听得见，但桌上的水杯不再跟着跳。','health',3,120]],
+    ['冰箱里有一格一直清不出来','两个人买的菜全挤在中间一格。周末要准备饭，翻出来两盒已经坏了的豆腐。',
+      ['各给自己留一层，腾一格放公用的','社交 +4','你们清了冰箱。下一回买东西回来，东西放哪儿不用再问。','social',4],
+      ['各买各的，先把那两盒扔了','心情 +2','你把中间那格擦干净，让室友先选要用的位置。后来做饭，两个人各买各的。','happy',2]],
+    ['账单比上个月多了一截','电费一下比平时多。一个人常开空调，一个房间还接着厨房插座，按人头分怎么算都有人不服。',
+      ['问清电路，记两周读数再定怎么分','知识 +4，找到分账办法','你们看完读数，先把公共电器按两人分，房间常开的空调另算。下一张账单没再吵。','know',4],
+      ['这次多出 180 元，先把刚需交上','支出 180 元，心情 +3','你把多出来的那笔先垫了。下个月交账单之前，对方先来问该怎么算。','happy',3,180]],
+    ['有人连住了三个周末','室友的对象说只借住两晚，周日晚过去了还没走。进厨房时，你一时不知道该给谁让地方。',
+      ['和室友谈清访客能住几晚','社交 +5，先把住法说清','你们说定要过夜先打个招呼，超过两晚重新商量。之后沙发上没再留过一床不知道该谁收的被子。','social',5],
+      ['先找下一个住处，明年退租','心情 +4，合租提前结束','你找了附近的空房，跟室友定下交接的月份。接下来的住处只用自己一把钥匙。','happy',4,0,true]]
+  ];
+  function leaseMiddle(l,{dec,opt},lease,name){
+    const [title,text,...choices]=midLease[lease.scene];
+    return dec(l,'homeRentMiddle',title,text+' 你想找'+name+'说说。',choices.map(([label,hint,after,key,amount,fee,shorten])=>
+      opt(label,hint,()=>{
+        l.stats[key]+=amount;
+        if(fee)cash(l,-fee,'homeStoryOut');
+        if(shorten)lease.until=Math.min(lease.until,l.age+1);
+        return after;
+      },2)));
+  }
+  const endings=[
+    ['下一期房租涨了','房东发来续租价，一人每月要多出一笔。你们把周边看了一圈，决定搬走。',
+      ['约同一天搬，把房间一起收拾完',0,'房东当场验完房，押金全退。两份行李堆在楼下时，你们才开始商量以后在哪儿见。',true],
+      ['请保洁来，自己先搬',160,'你请人打扫，把钥匙放在约好的位置，先回新住处拆箱。',false],
+      ['两家东西拼一车，分两处卸',100,'司机先送走另一家的东西。你抵达新住处时，路灯刚开。',true]],
+    ['室友下个月要去外地','室友接到调动通知。合同还有一段时间，房东同意找到接手的人就把剩下的押金结清。',
+      ['一起带人看房，找到接手的人再走',0,'你们轮流带了三拨人看房。新租客在月底接过钥匙，房东把押金全退。',true],
+      ['赶时间，和房东商量扣一笔提前解约',300,'你在退租单上签了字。剩下的钱当天就到账了，搬家时间也不用再等。',false],
+      ['请中介代带看，分头把行李寄走',180,'中介按两个人都方便的时间交接，你们在群里把费用各转了一半。',true]],
+    ['押金单找到了，水费单还差一张','退房时，房东说上次水费没结。聊天记录里有两笔金额差不多的转账，大家一时对不上。',
+      ['把两张账单要来，对照转账时间',70,'旧账终于对上，还差的用水费结清了。你们今后各自交账单，也都记得写上月份。',true],
+      ['先交钥匙，接受按估算扣款',240,'你没为等账单再跑一趟。房东转回剩下的押金，你拎起门口那个最后没人认领的袋子。',false],
+      ['分清自己的月份，只承担这一笔',120,'房东按你在住的月份重算了费用。你把结算截图留给室友，后面各自核完。',true]],
+    ['退房那天，楼下敲门说漏水','楼下说天花板上出现湿印。房东检查过，说洗衣机接头可能要修，准备从押金里先扣一笔。',
+      ['约维修师傅现场确认，两人分摊',200,'师傅查出是接头老化。房东拿到维修单才重新结算，你们各出一半。',true],
+      ['搬家车在等，先按房东的单子结账',380,'你把能退的先拿回来。车开走时，师傅还没到，屋里的水已经关上了。',false],
+      ['拿入住照片和房东谈，只出自己该出的部分',120,'你翻出入住时接头就锈了的照片。房东把更换零件的费用认了，双方只分了上门费。',true]]
+  ];
+  function leaseEnd(l,{dec,opt},lease,person){
+    const contact=person?.alive!==false;
+    const name=person?.name||'之前的室友';
+    const staying=sameLeasePlace(l)&&canShare(l);
+    const [title,text,...choices]=!contact?['室友家人带来了那串钥匙',
+      name+'去世后，家人来取房间里的东西。房东也约在今天验房，还要处理押金。',
+      ['核对清单，把各自的押金分开退',0,'你们按两份清单收清楚了钱。临走时，家人把钥匙交给了房东。',false],
+      ['先帮家人清出几件大件，约时间退押金',150,'两趟车把屋里清空了。几天后房东发来押金单，你把两份分别算好。',false]
+    ]:endings[staying?lease.ending:2];
+    return dec(l,'homeRentEnd',title,!staying&&contact?'你先搬了出去。'+text:text,choices.map(([label,cost,after,kept])=>{
+      const refund=Math.max(0,lease.deposit-cost);
+      return opt(label,'退回 '+money(refund)+(kept?'，往后还能联系 '+name:''),()=>{
+        cash(l,refund,'homeStoryIn');lease.kept=kept;
+        if(kept&&person)person.lastContactAge=l.age;
+        return after+' 你拿回 '+money(refund)+'。';
+      },kept?2:1);
+    }));
+  }
+  function legacyLeaseEnd(l,{dec,opt}){
+    const person=roommate(l),name=person?.name||'当年的室友';
+    const alive=person?.alive!==false;
+    const detail=alive?name+'收最后一箱东西时，从柜子里翻出了那只电饭锅盖。':'室友的家人来取剩下的东西，从柜里翻出了那只电饭锅盖。';
+    return dec(l,'homeRentEnd','退房那天，房东要扣七百',
+      detail+' 房东说洗衣机漏水，要从押金里扣 700 元修理。',[
+        opt('商量一下，各承担一半','拿回 1,450 元',()=>{
+          cash(l,1450,'homeStoryIn');delete l.flags.sharedRentCity;
+          return '这笔费用各出一半。账结好后，最后一串钥匙也交给了房东。';
+        },2),
+        opt('认下这 700 元，今天交钥匙','拿回 1,100 元',()=>{
+          cash(l,1100,'homeStoryIn');delete l.flags.sharedRentCity;
+          return '搬家的车等在楼下。你签了退租单，收下 1,100 元，拎着最后一袋垃圾下了楼。';
         }),
-        opt('把住处信息发过去，自己照常安排','各自保留空间',()=> '你说明了哪一站下来离面试近。最后一句你斟酌了很久，发出去是“顺利”。')]);
+        opt('先请人检查，再和房东谈','按实际修理金额结账，晚一点退房',()=>{
+          cash(l,1320,'homeStoryIn');delete l.flags.sharedRentCity;
+          if(person?.alive)person.lastContactAge=l.age;
+          return '师傅查出排水管接口坏了，修理只要 480 元。房东改了退租单，你拿回 1,320 元。';
+        })]);
+  }
+  function leaseAgain(l,{dec,opt},end,person,lease){
+    const name=person.name;
+    const nearby=!lease||sameLeasePlace(l);
+    const warm=lease?.kept??end.option===2;
+    const messages=[
+      name+'发来以前住处的照片。楼下那家早餐店换了招牌，还把熟客的桌子留在门边。',
+      name+'帮以前的单位找人，翻到你的号码。对方问这几年在忙什么，还记得以前谁早起关门最轻。',
+      name+'用旧手机找聊天记录，翻出了你们对过的那张账单。顺手又发了一条，问要不要找天吃饭。'
+    ];
+    const text=messages[Math.floor(draw(l,0x4c454152)*messages.length)];
+    return dec(l,'homeRentAgain',warm?'以前合租的人发来消息':'那位室友换了头像',text,[
+      opt(nearby?'约出来坐坐，问问彼此的近况':'回个电话，听听对方这几年过得怎样',
+        nearby?'支出 160 元，获得本地求职推荐':'社交 +5，重新联系这位朋友',()=>{
+          person.lastContactAge=l.age;
+          if(!nearby){l.stats.social+=5;return '电话打到天黑。聊到关灯之前，你们把各自现在住在哪儿说清楚了。';}
+          cash(l,-160,'homeStoryOut');l.flags.roommateReferral={...G.CNEconomy.address(l),age:l.age};
+          return '见面后，'+name+'说有几家认识的单位在招人。你把岗位记下来，也给对方留了现在用的号码。';
+        },2),
+      opt('回条简短消息','各自忙眼下的事',()=> '你回了最近还好，也问了一句近况。之后你们偶尔会在朋友圈点个赞。')]);
+  }
+  function rentStory(l,kit){
+    const start=chose(l,'homeRentStart'),end=chose(l,'homeRentEnd'),lease=l.flags.sharedRental;
+    if(!start&&l.age>=22&&l.age<=33&&canShare(l)&&l.friends.length<30&&draw(l,0x52454e54)<.64){
+      const offer=leaseCandidate(l);
+      if(l.savings>=offer.deposit)return leaseStart(l,kit,offer);
+    }
+    const person=roommate(l);
+    if(start?.option===0&&!end){
+      const until=lease?.until??start.age+3;
+      if(l.age>=until||!canShare(l)||!sameLeasePlace(l)||person?.alive===false)return lease?leaseEnd(l,kit,lease,person):legacyLeaseEnd(l,kit);
+      if(lease&&person&&l.age>=start.age+1&&!l.done.homeRentMiddle)return leaseMiddle(l,kit,lease,person.name);
+    }
+    if(end&&!l.done.homeRentAgain&&person?.alive&&l.age>=end.age+(lease?4+Math.floor(draw(l,0x4c454154)*5):7)){
+      return leaseAgain(l,kit,end,person,lease);
     }
     return null;
   }
@@ -196,7 +312,8 @@
   }
   function rentFactor(l){
     const start=sharedRent(l);
-    return start&&l.age<=start.age+3&&canShare(l)&&l.flags.sharedRentCity===l.pref+'/'+l.city ? .7:1;
+    const lease=l.flags.sharedRental;
+    return start&&l.age<=(lease?.until??start.age+3)&&canShare(l)&&sameLeasePlace(l)?lease?.factor??.7:1;
   }
   function careContact(l){
     const uncle=friend(l,'chair-uncle');
@@ -207,12 +324,25 @@
   }
   function referral(l){
     const contact=l.flags.roommateReferral;
-    if(!contact||!friend(l,'yang-roommate')?.alive)return '';
-    return contact.pref===l.pref&&contact.city===l.city&&l.age-contact.age<=7?'合租过的朋友推荐的本地岗位':'';
+    if(!contact||!roommate(l)?.alive)return '';
+    const local=l.flags.sharedRental?G.CNEconomy.sameLocation(l,contact):contact.pref===l.pref&&contact.city===l.city;
+    return local&&l.age-contact.age<=7?'合租过的朋友推荐的本地岗位':'';
   }
   function parentKnowsCity(l){
     const previous=l.flags.parentsTriedCity;
     return !l.rural&&previous?.pref===l.pref&&previous?.city===l.city;
   }
-  G.CNHomeStories={decisions,rentFactor,careContact,referral,parentKnowsCity};
+  function valid(l){
+    const lease=l.flags.sharedRental;
+    if(!lease)return true;
+    const ranged=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+    const at=lease.address,start=chose(l,'homeRentStart');
+    return lease.id==='rental-roommate'&&start?.option===0&&ranged(lease.until,start.age+2,start.age+4)&&
+      ranged(lease.deposit,600,4200)&&[.66,.70,.74,.78].includes(lease.factor)&&ranged(lease.origin,0,3)&&
+      ranged(lease.scene,0,3)&&ranged(lease.ending,0,3)&&(lease.kept==null||typeof lease.kept==='boolean')&&
+      at?.rural===false&&(G.CN_DATA.provinces.some(p=>p.name===at.pref&&p.cities.includes(at.city))||
+        G.CNEliteCampuses?.campuses.some(c=>c.pref===at.pref&&c.city===at.city))&&
+      G.CNEconomy.validCountySeat(at)&&(!at.town||G.CNEconomy.validTown(at))&&!!roommate(l);
+  }
+  G.CNHomeStories={decisions,rentFactor,valid,careContact,referral,parentKnowsCity};
 })(typeof window==='undefined'?globalThis:window);

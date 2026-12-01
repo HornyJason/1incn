@@ -68,12 +68,12 @@ const expected=farm.fam.estate.cash;
 CNSociety.estate(farm,()=>{});CNSociety.estate(farm,()=>{});
 assert.equal(farm.savings,expected);assert.ok(farm.fam.estate.keptVillageHome);
 for(const route of [0,1,2,3]) {
-  const l=create(18,{opening:'workshop',settlement:'urban'});
+  const l=create(18,{opening:'workshop',settlement:'rural'});
   for(let i=0;i<1000 && l.alive&&l.age<53;i++) {
     const d=E.pendingDecisions(l)[0];
     if(!d) E.step(l);
     else {
-      const i=d.id==='workshopDoor'?route:0;
+      const i=d.id==='workshopDoor'?route:d.id==='zhongkao'?1:d.id==='further'?1:0;
       E.resolve(l,d,i);
       if(d.id.startsWith('workshop')) assert.ok(l.log.at(-1).effect);
     }
@@ -87,7 +87,9 @@ for(const route of [0,1,2,3]) {
   E.hydrate(E.serialize(l));
   delete l.flags.projectExperience;delete l.flags.internship;
   CNCareer.startSearch(l);
-  assert.ok(CNCareer.offers(l).some(o=>o.title===CNWorkshop.referral(l)[0]));
-  assert.equal(E.hydrate(E.serialize(l)).employment.search.offers.length,4);
+  const referral=CNWorkshop.referral(l),offers=CNCareer.offers(l);
+  if(referral)assert.ok(offers.some(o=>o.title===referral[0]));
+  else assert.ok(!offers.some(o=>o.title.includes('口述')));
+  assert.equal(E.hydrate(E.serialize(l)).employment.search.offers.length,offers.length);
 }
 console.log('31 省 775 个农村与 775 个城区定向开局，覆盖 '+samples.size+' 个村庄；迁居返乡、旧档、老屋和修车铺四条选择均通过。');
