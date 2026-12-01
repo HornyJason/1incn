@@ -157,16 +157,19 @@
       pool.splice(pool.indexOf(job),1);
       rows.push({job,kind:D.jobs.basic.includes(job)?'basic':kind,matched:false});
     }
-    const practice=[l.flags.projectExperience,l.flags.internship].find(p=>p&&p.age<l.age&&
-      (p.pref===jobMarket.pref&&p.city===jobMarket.city||p===l.flags.internship&&p.travel&&(!major||p.field===major.id)));
-    const referral=practice===l.flags.internship&&practice?
+    const internship=l.flags.internship;
+    const practice=[internship?.strong?internship:null,l.flags.projectExperience,internship].find(p=>p&&p.age<l.age&&
+      (p.pref===jobMarket.pref&&p.city===jobMarket.city||p===internship&&(p.travel||p.strong)&&(!major||p.field===major.id)));
+    const fromInternship=!!practice&&practice===internship;
+    const referral=fromInternship?
       (major?r.pick([major.job,...major.related]):['商贸运营助理',1.23,'商贸企业']):
       practice?[practice.title,major?.job[1]||1.35]:G.CNWorkshop?.referral(l);
     if(referral){
-      const source=practice===l.flags.internship?'凭假期实习证明应聘':practice?'凭社区项目作品应聘':'凭早年的作品和推荐应聘';
+      const source=fromInternship?(practice.strong?'凭专业实习作品应聘':'凭假期实习证明应聘'):practice?'凭社区项目作品应聘':'凭早年的作品和推荐应聘';
       const same=rows.find(row=>row.job[0]===referral[0]);
-      if(same)same.referral=source;
-      else rows.push({job:referral,kind:practice?kind:'skilled',matched:!!practice&&!!major,referral:source});
+      const premium=fromInternship&&practice.strong?1.12:1;
+      if(same){same.referral=source;same.premium=premium;}
+      else rows.push({job:referral,kind:practice?kind:'skilled',matched:!!practice&&!!major,referral:source,premium});
     }
     const roommate=G.CNHomeStories?.referral(l)||G.CNCampusStories?.referral(l);
     const socialNetwork=!referral&&l.stats.social>=60&&r()<.35+(l.stats.social-60)*.012;
@@ -175,7 +178,7 @@
       const job=pool.find(candidate=>!already.has(candidate[0]));
       if(job)rows.push({job,kind,network:true,referral:roommate});
     }
-    s.offers=rows.map(({job,kind,matched,referral,network},i)=>({id:i,title:job[0],kind,matched,income:G.CNEconomy.startingPay(jobMarket,kind,job[1],r),company:referral||(network?'熟人推荐 · '+(job[2]||'本地岗位'):job[2]||'本地用人单位')}));s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
+    s.offers=rows.map(({job,kind,matched,referral,network,premium=1},i)=>({id:i,title:job[0],kind,matched,income:Math.round(G.CNEconomy.startingPay(jobMarket,kind,job[1],r)*premium),company:referral||(network?'熟人推荐 · '+(job[2]||'本地岗位'):job[2]||'本地用人单位')}));s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
   }
   function prepareExam(l){const hadJob=!!l.job,e=normalize(l);l.savings-=3000;l.job=null;l.income=0;l.edu.stage='work';l.edu.label='全职备考';l.flags.flexible=false;e.search=null;e.gov={startAge:l.age,resultAge:l.age+1};return `${hadJob?'你办好离职手续，':''}你花了 3,000 元准备资料与课程，开始全职备考。这一年没有工作收入，考试结果明年公布。`;}
   function decisions(l,{dec,opt,log}){

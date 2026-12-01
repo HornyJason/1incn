@@ -373,6 +373,7 @@
   function academicDecisions(l,{dec,opt}){
     const a=l.age,s=l.stats,r=l.r,done=l.done;
     if(a>=18&&a<=25&&['univ','college'].includes(l.edu.stage)&&!l.edu.admission&&!done.major)return [dec(l,'major','补填专业意向','你重新确认了接下来想学的方向。',D.majors.filter(m=>l.edu.stage==='univ'||m.id!=='education').map(m=>opt(m.name,`${m.skill} · 影响第一份工作`,l=>{l.flags.major=m.id;l.edu.major=m.name;s.know+=4;return `你确认了${m.name}方向。`;},1)))];
+    if(G.CNAcademics)return G.CNAcademics.postgrad(l,{dec,opt});
     if(a===(l.flags.gradAge||22)&&l.edu.stage==='univ'&&!done.postgrad)return [dec(l,'postgrad','毕业以后，继续读还是先工作？','图书馆里的座位、招聘会上的队伍、朋友的消息，都在提醒你：又到了一个路口。',[
       opt('尝试考研','准备考试，通过后继续读三年',l=>{if(r.chance(cap(.2+s.know/150,.2,.8))){l.eduDone='本科';l.flags.degree='硕士';l.flags.gradAge=l.age+3;l.edu.stage='grad';l.edu.label='硕士在读';if(l.edu.funding)l.edu.funding={startAge:l.age,yearsWorked:0};s.know+=7;return '你收到了'+(l.edu.school||'原就读院校')+'的研究生录取通知。再见到熟悉的校园时，你换了一个新的身份。';}return '这次没有考上。你收好复习资料，决定先去工作，未来的路还很长。';}),
       opt('先去工作，攒下自己的第一笔钱','进入求职选择',l=>'你把毕业照发给家人，然后认真改好了第一版简历。',3)])];
@@ -381,7 +382,7 @@
   function addDecisions(l,{dec,opt,log,getJob}){
     const a=l.age,s=l.stats,done=l.done;
     const contact=schoolContact(l,{dec,opt});if(contact)return contact;
-    if(l.edu.campus&&!done.campusHoliday&&a>=19&&a<(l.flags.gradAge||22)&&!l.job&&['univ','college','grad'].includes(l.edu.stage)){
+    if(l.edu.campus&&!done.campusHoliday&&!(l.flags.internship?.strong&&l.flags.internship.age===a)&&a>=19&&a<(l.flags.gradAge||22)&&!l.job&&['univ','college','grad'].includes(l.edu.stage)){
       const home=l.birthVillage?.village||l.birthCity,far=l.pref!==l.birthPref;
       const commute=l.edu.campus.lodging==='commute'&&G.CNEngine.sameHome(l);
       const fare=commute?0:far?480:l.city!==l.birthCity?160:40;
@@ -405,7 +406,7 @@
       const stipend=2400;
       options.push(opt('留在'+internshipCity+'，做'+title,'实习报酬 2,400 元，知识 +5，求职时可用这段经历',()=>{
         s.know+=5;s.social+=3;
-        l.flags.internship={age:l.age,title,field:field?.id||'general',city:internshipCity,pref:l.edu.campus.pref};
+        if(!l.flags.internship?.strong)l.flags.internship={age:l.age,title,field:field?.id||'general',city:internshipCity,pref:l.edu.campus.pref};
         l.savings+=stipend;
         if(l.finances?.year===l.year){
           l.finances.internshipPay=(l.finances.internshipPay||0)+stipend;
@@ -534,6 +535,7 @@
     l.savings+=balance;G.CNAssets.sync(l);
     l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,children,childcare,childAllowance,cohabPay:cohab.pay,worldCost,savedRent,care,tuition,mortgagePay,principal,interest,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
     if(!dependent&&(a===18||a%5===0))log(l,'money',`${l.year} 年的家庭账本：到账约${G.CNEngine.money(received-loanFunding)}，生活和还款约${G.CNEngine.money(expense)}。${balance>=0?'本年存下':'本年超支'}约${G.CNEngine.money(Math.abs(balance))}。`,'neutral','薪酬扣除、伴侣共同生活投入、租金、学费、照护和借款均为游戏估算，不对应真实政策或金融合同。');
+    if(studying){G.CNAcademics?.year(l,log);G.CNAcademics?.beforeFinish(l,log);}
     const scheduledFinish=studying&&a===(l.flags.gradAge||22);
     if(scheduledFinish&&studyFunding)G.CNEducation.finishDegree(l,log);
     if(studying&&loanFunding>0&&scheduledFinish)log(l,'school',support>0?'家里分担了一部分求学费用，剩下的记为教育借款。你打算工作后慢慢还。':'你把这一学年尚未补足的求学费用记为教育借款，准备工作后慢慢还。','neutral');

@@ -86,7 +86,7 @@
     const score=Math.round(Math.max(retry?200:80,Math.min(750,median+55,Math.max(median-55,raw))));
     return {performance,score};
   }
-  function interests(l){
+  function interests(l,majorId){
     const categories=[
       ['engineering',/自然观察|图鉴|观察册|路标|记录生长|编程|说明图|科学|水路绘图/],
       ['technical',/小制作|维修|链条|手艺|零件|装置|实操|夜灯/],
@@ -104,7 +104,7 @@
       const evidence=experiences.filter(e=>pattern?.test(e.label));
       return {major,score:evidence.reduce((n,e)=>n+e.weight,0)+(major.pattern&&evidence.length?.25:0),reason:evidence.sort((a,b)=>b.weight-a.weight)[0]?.label};
     }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
-    return ranked[0];
+    return majorId?ranked.find(item=>item.major.id===majorId):ranked[0];
   }
   function tutoring(l,{dec,opt}){
     const junior=l.age>=13&&l.age<=14&&l.edu.stage==='jhs';
@@ -126,7 +126,8 @@
   }
   function validCampus(c){
     return !!c&&['commute','dorm'].includes(c.lodging)&&
-      G.CN_DATA.provinces.some(p=>p.name===c.pref&&p.cities.includes(c.city));
+      (G.CN_DATA.provinces.some(p=>p.name===c.pref&&p.cities.includes(c.city))||
+       !!G.CNEliteCampuses?.campuses.some(s=>s.pref===c.pref&&s.city===c.city&&s.school===c.school));
   }
   function annualDormFee(l,campus=l.edu.campus){
     if(campus?.lodging==='commute'&&G.CNEngine.sameHome(l))return 0;
@@ -139,11 +140,13 @@
   const largeCampusCities=new Set('北京 天津 沈阳 大连 长春 哈尔滨 上海 南京 苏州 徐州 杭州 宁波 合肥 福州 厦门 南昌 济南 青岛 郑州 武汉 长沙 广州 深圳 南宁 重庆 成都 贵阳 昆明 西安 兰州 石家庄 太原 乌鲁木齐 呼和浩特'.split(' '));
   function campusOptions(l,tier){
     const places=G.CN_DATA.provinces.flatMap(p=>p.cities.map(city=>({pref:p.name,city})));
-    const available=places.filter(c=>schoolFor(c.city,tier)).map(c=>({...c,school:schoolFor(c.city,tier)}));
-    const nearby=available.find(c=>c.pref===l.pref&&c.city===l.city);
+    const available=tier==='985'&&G.CNEliteCampuses?G.CNEliteCampuses.campuses.map(({school,city,pref})=>({school,city,pref})):
+      places.filter(c=>schoolFor(c.city,tier)).map(c=>({...c,school:schoolFor(c.city,tier)}));
+    const local=available.filter(c=>c.pref===l.pref&&c.city===l.city);
     const provincial=available.filter(c=>c.pref===l.pref&&c.city!==l.city);
     const away=available.filter(c=>c.pref!==l.pref&&largeCampusCities.has(c.city));
     const r=G.LifeEngine.R(l.seed^0x63616d70);
+    const nearby=local.length>1?r.pick(local):local[0];
     const list=[];
     if(nearby){
       // 部分校址有可行的通学线路；住得远的同城学生仍可以住校。
@@ -298,7 +301,7 @@
       log(l,'school','兼顾工作和课程的几年里，有必修课和实习一直没补上。你办了离校手续，'+l.edu.school+'的这段学业没能毕业。','bad');
       return;
     }
-    if(!study.delayed&&roll<.20){
+    if(!study.delayed&&!l.edu.graduate?.delayed&&roll<.20){
       study.delayed=true;l.flags.gradAge++;
       log(l,'school','打工占去了一些上课和实习的时间。学校通知你还差几项毕业要求，下学年可以补修。','neutral');
       return;

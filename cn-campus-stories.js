@@ -95,7 +95,7 @@
       ][scene-4];
       return [dec(l,'campusTrip',opportunity[0],opportunity[1],[
         opt('改签，在当地做'+internship,'报酬 '+money(stipend)+'，毕业后可用实习证明',()=>{
-          l.flags.internship={age:l.age,pref,city,title:internship,field:major?.id||'general',travel:true};
+          if(!l.flags.internship?.strong)l.flags.internship={age:l.age,pref,city,title:internship,field:major?.id||'general',travel:true};
           l.savings+=stipend;
           if(l.finances?.year===l.year){l.finances.internshipPay=(l.finances.internshipPay||0)+stipend;l.finances.balance+=stipend;}
           l.stats.know+=6;

@@ -112,34 +112,36 @@
     const start=chose(l,'homeRentStart'),end=chose(l,'homeRentEnd');
     if(!start&&l.age>=22&&l.age<=31&&canShare(l)&&l.savings>=1800&&draw(l,0x52454e54)<.76){
       return dec(l,'homeRentStart','空的那一间，可以一起租',
-        '同事杨澄在找室友。房间小一点，离车站却近，还有个能放下一只电饭锅的厨房。押金交给房东，平时的房租一起摊。',[
+        '同事杨澄在找室友。房间小一点，出门拐个弯就能到车站。你们各交 1,800 元押金，房租平摊。',[
           opt('付 1,800 元押金，住进来','同城合租期间租金七折，退房会结算押金',()=>{
             l.flags.sharedRentCity=l.pref+'/'+l.city;
             cash(l,-1800,'homeStoryOut');G.CNSociety.addContact(l,'yang-roommate','合租室友',{sex:'F',name:'杨澄',ageDiff:1});
-            return '你们把押金和每月转账的日子写好。添置的第一件东西是电饭锅，锅盖上贴了两个人的名字。';
+            return '你们约好每月一号转房租，一起从二手店拎回来一只电饭锅。头一个晚上，厨房里连盛饭的碗都只有一只。';
           },2),
           opt('这次自己住，按自己的节奏来','住处照常，自己承担租金',()=> '你还是选了自己住。周末杨澄发了张搬进厨房的照片，你请对方有空来坐。')]);
     }
     if(start?.option===0&&!end&&(l.age>=start.age+3||!canShare(l)||l.flags.sharedRentCity!==l.pref+'/'+l.city)){
       const dead=friend(l,'yang-roommate')?.alive===false;
-      return dec(l,'homeRentEnd','合租散伙了，电饭锅只剩一个盖',
-        '退房单上有一笔洗衣机漏水的扣款。厨房只剩一个贴过名字的锅盖。'+(dead?'杨澄的家人愿意帮忙交接。':'杨澄发来消息，问锅盖是不是还在你那。'),[
-          opt('对照账单逐项平分，约人回来交接','押金退回 1,450 元，留清楚的钱款记录',()=>{
+      const message=dead?'杨澄的家人来清点留下的东西，问起橱柜里的旧锅盖。':
+        '杨澄来收最后一箱东西，从橱柜里翻出一个盖。「锅坏了那天我就扔了，怎么还有个盖？」';
+      return dec(l,'homeRentEnd','退房那天，房东要扣七百',
+        message+' 正说着，房东指给你看洗衣机底下的水印，说得花 700 元修，先从你这份押金里扣。',[
+          opt(dead?'和杨澄的家人把维修费平摊':'问杨澄能不能各出一半','自己出 350 元，拿回 1,450 元',()=>{
             cash(l,1450,'homeStoryIn');delete l.flags.sharedRentCity;
-            return '你们把钱和钥匙都交接清楚了。杨澄那份算完以后，留在厨房的锅盖也终于有人带走。';
+            return dead?'杨澄的家人把另一半转给了你。你们核完账，把橱柜里最后几件东西也清走了。':'杨澄把 350 元转给你。两个人交完钥匙下楼，才想起来锅盖还放在窗台上。';
           },2),
-          opt('先拿回押金，自己把修理费结了','退回 1,100 元，先把住处安顿好',()=>{
+          opt('认下这 700 元，今天交钥匙','拿回 1,100 元，免得再回来跑一趟',()=>{
             cash(l,1100,'homeStoryIn');delete l.flags.sharedRentCity;
-            return '你把修理费付完，提前拿到了退回的钱。出门前你拍了张空厨房的照片，发给合住过的人。';
+            return '搬家的车已经在楼下等。你签了退租单，收下 1,100 元，拎着最后一袋垃圾下了楼。';
           }),
-          opt('先商量一遍，再一起关上门','退回 1,320 元，把事情和室友说开',()=>{
+          opt('先找人看一眼洗衣机，再和房东谈','按实际修理金额结账，晚一点退房',()=>{
             cash(l,1320,'homeStoryIn');delete l.flags.sharedRentCity;
             if(!dead&&friend(l,'yang-roommate'))friend(l,'yang-roommate').lastContactAge=l.age;
-            return dead?'杨澄的家人认出那个锅盖，问你愿不愿意一起带走。你们把最后一只袋子提下楼，然后回去关门。':'杨澄说锅早就送给你了，留着盖是怕你搬走时找不着。你们把最后一只袋子提下楼，一起回去关门。';
+            return dead?'师傅检查后报了 480 元，房东改了退租单。办完交接，杨澄的家人说锅盖扔了吧，别再占地方。':'你和杨澄等到师傅来，弄清是排水管接口坏了，最后按 480 元结账。楼下垃圾桶旁，杨澄举了举那个盖：「下次咱俩还是各买各的锅。」';
           })]);
     }
     if(end&&!l.done.homeRentAgain&&l.age>=end.age+7&&friend(l,'yang-roommate')?.alive){
-      const text=end.option===2?'杨澄来这座城市面试，进站前问你能不能借住一晚。你还记得以前退房，两个人一起回楼上关门。':
+      const text=end.option===2?'杨澄来这座城市面试，进站前问你能不能借住一晚。你看见了这条消息，也看见上面那张存了好多年的维修收据。':
         '杨澄问你认不认识便宜点的旅馆。这回轮到对方回到这座城找工作，话跟当年散伙时一样客气。';
       return dec(l,'homeRentAgain','室友这次只回来一个晚上',text,[
         opt('约见面，一起安排今晚住处','花 160 元，往后几年在本地求职多一个推荐机会',()=>{

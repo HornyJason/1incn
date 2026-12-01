@@ -175,6 +175,12 @@
     const studying=G.CNStudy.decisions(l,kit,false);if(studying)return studying;
     const education=G.CNEducation?.decisions(l,kit);if(education)return education;
     const academic=G.CNLocal.academicDecisions(l,kit);if(academic)return academic;
+    if(l.workshop&&a>=21&&a<=23){
+      const returnToWorkshop=G.CNWorkshop?.decisions(l,kit);if(returnToWorkshop)return returnToWorkshop;
+    }
+    const eliteStory=G.CNEliteCampuses?.decisions(l,kit);if(eliteStory)return eliteStory;
+    const research=G.CNAcademics?.research(l,kit);if(research)return research;
+    const internship=G.CNAcademics?.internships(l,kit);if(internship)return internship;
     const campusStory=G.CNCampusStories?.decisions(l,kit);if(campusStory)return campusStory;
     const career=G.CNCareer?.decisions(l,kit);if(career)return career;
     const leaving=earlyJob(l);if(leaving)return leaving;
@@ -374,6 +380,7 @@
     if(!x.fam||!x.fam.father||!x.fam.mother||!Array.isArray(x.fam.siblings)||!x.edu||!x.done||typeof x.done!=='object'||!x.flags||typeof x.flags!=='object'||!x.peak||!Array.isArray(x.hobbies)||typeof x.city!=='string'||typeof x.birthCity!=='string')fail();
     const finite=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
     if(x.edu.campus!=null&&!G.CNEducation.validCampus(x.edu.campus))fail();
+    if(G.CNAcademics&&!G.CNAcademics.valid(x))fail();
     const funding=x.edu.funding;
     if(funding&&(!Number.isInteger(funding.startAge)||!finite(funding.startAge,18,x.age)||!Number.isInteger(funding.yearsWorked)||!finite(funding.yearsWorked,0,x.age-funding.startAge)||funding.delayed!=null&&funding.delayed!==true||funding.outcome!=null&&!['completed','unfinished'].includes(funding.outcome)))fail();
     if(G.CNParentCare&&!G.CNParentCare.valid(x))fail();
