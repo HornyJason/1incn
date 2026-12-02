@@ -18,7 +18,15 @@
   function dailySpending(l){
     const button=assetButton;
     const used=l.flags.studyYear===l.age,ongoing=l.flags.furtherStudy,separated=G.CNMissingChild?.separated(l);
-    const courses=`<h4>读书与深造</h4><div class="mopts">${button(l.age<18?(separated?'参加学校的阅读课':'阅读课 · 家里付费'):'读书与兴趣课程 · 300 元','study',{id:'reading'},l.age<18?(separated?'请老师帮忙报名，知识 +1。':'家里付费，知识 +1。'):'花费 300 元报名，知识 +1。',!l.alive||used||l.age>=18&&l.savings<300)}${l.age>=18?button('职业技能课程 · 4,000 元','study',{id:'skill'},'支付 4,000 元报名技能课程，知识 +2。',!l.alive||used||l.savings<4000)+button(ongoing?ongoing.phase==='prep'?'半工半读备考中 · 明年查分':`半工半读在读 · ${ongoing.finishAge} 岁结业`:(G.CNStudy.rank(l)>=3?'在职考博':G.CNStudy.rank(l)>=2?'在职考研':'半工半读升学')+' · 20,000 元','study',{id:'degree'},'支付 20,000 元备考和学习；期间工作收入减少 30%。明年查分，通过后继续读三年，完成毕业要求提升一级学历。',!l.alive||used||!!ongoing||l.eduDone==='博士'||!l.job||l.retired||l.savings<20000||['univ','college','grad'].includes(l.edu.stage)&&!l.job):''}</div><p class="small muted">每年可安排一次课程。学历会影响部分岗位的录用和起薪。</p>`;
+    const reading=button(l.age<18?(separated?'参加学校的阅读课':'阅读课 · 家里付费'):'读书与兴趣课程 · 300 元','study',{id:'reading'},
+      l.age<18?(separated?'请老师帮忙报名，知识 +1。':'家里付费，知识 +1。'):'花费 300 元上课，知识 +1。',
+      !l.alive||used||l.age>=18&&l.savings<300);
+    const degreeTitle=G.CNStudy.target(l);
+    const unavailable=!l.alive||used||!!ongoing||G.CNEconomy.completedDegree(l)==='博士'||!l.job||l.retired||l.savings<20000;
+    const degree=l.age>=18?button(ongoing?ongoing.phase==='prep'?'半工半读备考中 · 明年查分':`半工半读在读 · ${ongoing.finishAge} 岁结业`:
+      '在职升'+degreeTitle+' · 20,000 元','study',{id:'degree'},
+      '支付 20,000 元备考和学习；期间工作收入按七成领取。明年查分，通过后再读三年，毕业后可应聘新学历对应的岗位。',unavailable):'';
+    const courses='<h4>读书与深造</h4><div class="mopts">'+reading+degree+'</div>';
     if(l.age<18){
       const planned=l.actions.find(a=>a.age===l.age);
       const freeTime=planned
@@ -26,7 +34,18 @@
         : '<form id="interestPlan" class="cn-interest-plan"><label for="interestName">今年想试什么？</label><input id="interestName" name="interest" maxlength="24" required autocomplete="off" placeholder="比如做一本树叶图鉴"><button type="submit" class="ghost small">记入计划</button></form>';
       return '<h4>我的课余计划</h4>'+freeTime+courses+services(l);
     }
-    return courses+services(l);
+    const preferred=G.CNStudy.recommendedSkill(l);
+    const tracks=[preferred,...G.CNStudy.skills.filter(course=>course!==preferred)];
+    const training=tracks.map(course=>{
+      const done=G.CNStudy.completedSkill(l,course.id);
+      return button(course.name+(done?' · 已学完':'')+(course===preferred&&!done?' · 推荐':''),
+        'study',{id:'skill',field:course.id},'花费 '+E.money(G.CNStudy.skillCost)+'。这门课要'+course.project+'。作品可用于应聘对口岗位。知识 +2。',
+        !l.alive||used||l.retired||done||l.savings<G.CNStudy.skillCost);
+    }).join('');
+    const workshop=l.retired?'':`<details class="cn-move"><summary>职业课程 · 每门 ${m(G.CNStudy.skillCost)}</summary>
+      <p class="small muted">每年可安排一次课程。学完可凭作品找对口工作，对口报价加 10%，每月最多加 1,000 元。</p>
+      <div class="mopts">${training}</div></details>`;
+    return courses+workshop+services(l);
   }
   function workSpending(l){
     const button=assetButton,economy=G.CNEconomy;
@@ -54,10 +73,13 @@
       return button(esc(label)+' · '+E.money(cost),'moveCity',p,hint,!l.alive||l.savings+support<cost||l.flags.moveYear===l.age||economy.sameLocation(l,p));
     });
     const job=l.job&&!l.retired?'<b>'+esc(l.job.title)+'</b><span>税前年收入 '+m(economy.earned(l))+'</span>':l.retired?'<b>退休生活</b>':'<b>暂无全职工作</b>';
+    const credential=G.CNEconomy.completedDegree(l);
+    const skillNames=(l.skillCourses||[]).map(row=>G.CNStudy.skillById(row.id)?.name).filter(Boolean);
+    const qualification='<p class="small muted">学历 '+esc(credential)+(skillNames.length?' · 已完成课程 '+esc(skillNames.join('、')):'')+'</p>';
     const searchStatus=l.employment?.searchStopped?'<p class="small muted">已停止自动求职。需要时可在这里重新开启。</p>':'';
     const resign=l.job&&!l.retired?button('辞去当前工作','resign',{},l.employment?.searchStopped?'辞职后停止领取工资，保持暂不求职。':'辞职后停止领取工资，进入本地求职。',!l.alive):'';
     const search=l.retired?'':`<div class="mopts">${button('重新找工作','jobSearch',{},l.job?'先保留目前的工作，比较岗位后选择入职。':'整理简历，比较岗位内容和薪资，选择一份工作。',!l.alive||!!l.employment?.gov||!!l.employment?.pending||l.flags.jobRequestAge===l.age)}${resign}</div>`;
-    return `<h4>当前工作</h4><div class="cn-asset-status">${job}</div>${searchStatus}${search}<details class="cn-move"><summary>搬家与迁居</summary><p class="small muted">搬家后，租金和住房价格按新住处计算。自住房搬空后可以保留或出租。</p><div class="cn-asset-actions">${cities.join('')}</div></details>`;
+    return `<h4>当前工作</h4><div class="cn-asset-status">${job}</div>${qualification}${searchStatus}${search}<details class="cn-move"><summary>搬家与迁居</summary><p class="small muted">搬家后，租金和住房价格按新住处计算。自住房搬空后可以保留或出租。</p><div class="cn-asset-actions">${cities.join('')}</div></details>`;
   }
   function services(l,family=false){
     const rows=family?[

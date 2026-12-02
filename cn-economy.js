@@ -82,17 +82,37 @@
       : {rent,food,tier:big?'大城市':center?'区域中心城市':'普通城市',homePrice:big?3200000:center?1400000:780000};
     return {minMonthly,wage,averageMonthly:Math.round(wage*1.8/12),...prices};
   }
-  function startingPay(l,kind,k=1.2,random=l.r){
-    const p=profile(l),school={985:1.23,211:1.14,'一本':1.06,'二本':1,'三本':.94,'专科':.88}[l.edu.tier]||1;
-    const degreeFactor={硕士:1.12,博士:1.22}[l.eduDone||l.flags.degree]||1;
-    const experience=Math.min(.25,(l.careerYears||0)*.008),base=kind==='basic'?.61:kind==='skilled'?.76:.82;
-    return Math.round(Math.max(p.minMonthly*12,p.wage*base*(k/1.35)*school*degreeFactor*(1+experience)*Math.exp(random.norm(0,.13))));
+  function completedDegree(l){
+    const inSchool=['univ','college','grad'].includes(l.edu.stage)&&l.edu.funding?.outcome!=='completed';
+    const degree=l.eduDone||(!inSchool?l.flags.degree:'')||'高中';
+    return /^(专科|高职)$/.test(degree)?'大专':degree;
   }
+  const degreePay={
+    '中职':{basic:.025,skilled:.10,college:0},
+    '大专':{basic:.04,skilled:.17,college:.06},
+    '本科':{basic:.06,skilled:.22,college:.20},
+    '硕士':{basic:.07,skilled:.28,college:.39},
+    '博士':{basic:.07,skilled:.31,college:.57}
+  };
+  function payQuote(l,kind,k=1.2,random=l.r){
+    const p=profile(l),degree=completedDegree(l);
+    let school=0;
+    if(degreePay[degree]&&['大专','本科','硕士','博士'].includes(degree)){
+      school=({985:.14,211:.08,'一本':.04,'二本':.015,'专科':.01}[l.edu.tier]||0)*
+        (kind==='basic'?.15:kind==='skilled'?.55:1);
+    }
+    const experience=Math.min(.25,(l.careerYears||0)*.008),base=kind==='basic'?.61:kind==='skilled'?.76:.82;
+    const raw=p.wage*base*(k/1.35)*(1+experience)*Math.exp(random.norm(0,.13)),floor=p.minMonthly*12;
+    const baseline=Math.round(Math.max(floor,raw));
+    const income=Math.round(Math.max(floor,raw*(1+(degreePay[degree]?.[kind]||0)+school)));
+    return {income,educationBonus:income-baseline};
+  }
+  const startingPay=(l,kind,k,random)=>payQuote(l,kind,k,random).income;
   function earned(l){
     if(!l.job||l.retired)return Math.round(l.income);
     const studyFactor=G.CNStudy.active(l)?.7:1;
     return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1));
   }
   const takeHome=l=>Math.round(earned(l)*(l.job&&!l.retired?.9:1));
-  G.CNEconomy={profile,address,birthAddress,validTown,parentAddress,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
+  G.CNEconomy={profile,address,birthAddress,validTown,parentAddress,completedDegree,payQuote,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
 })(typeof window!=='undefined'?window:globalThis);

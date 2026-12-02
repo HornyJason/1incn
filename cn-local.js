@@ -576,7 +576,7 @@
       {id:'read',label:'读书学点新东西',hint:'知识 +1，心情 +1',ok:l.age>=6,cost:0},
       {id:'family',label:'和家人聊一会儿',hint:'社交 +4，心情 +2',ok:l.age>=6&&!G.CNMissingChild?.separated(l),cost:0},
       {id:'travel',label:l.age<18?'和同学出去走走':'给自己一个短假',hint:'心情 +6，花费 '+(l.age<18?'100':'1,200')+' 元',ok:l.age>=12,cost:l.age<18?100:1200},
-      {id:'skill',label:'上一门技能课',hint:'知识 +2，花费 2,000 元',ok:l.age>=18&&!l.retired,cost:2000},
+      {id:'skill',label:'上一门技能课',hint:'知识 +2，获得课程作品，花费 2,000 元',ok:l.age>=18&&!l.retired&&l.flags.studyYear!==l.age&&!G.CNStudy.completedSkill(l,G.CNStudy.recommendedSkill(l).id),cost:2000},
       {id:'rest',label:'认真休息一天',hint:'健康 +2，心情 +4',ok:l.age>=6,cost:0}
     ].filter(x=>x.ok).map(x=>({...x,disabled:l.actions.some(a=>a.age===l.age)||x.cost>Math.max(0,l.savings)+(l.age<18?200:0)}));
   }
@@ -596,15 +596,22 @@
     }
     const record=(text,cost)=>{l.savings-=cost;if(l.finances?.year===l.year){l.finances.other=(l.finances.other||0)+cost;l.finances.expense+=cost;l.finances.balance-=cost;}log(l,'money',text,'good','课程、迁居费用与学历变化均为游戏设定。');};
     if(action==='study'){
-      const classes={reading:{name:'读书与兴趣课程',cost:l.age<18?0:300,know:1},skill:{name:'职业技能课程',cost:4000,know:3},degree:{name:'继续教育深造',cost:20000,know:1}},course=classes[args.id];
+      const classes={reading:{name:'读书与兴趣课程',cost:l.age<18?0:300,know:1},skill:{name:'职业技能课程',cost:G.CNStudy.skillCost,know:3},degree:{name:'继续教育深造',cost:20000,know:1}},course=Object.hasOwn(classes,args.id)?classes[args.id]:null;
       if(!course||l.age<18&&args.id!=='reading')return fail('这个阶段还不能报名该课程。');
       if(l.flags.studyYear===l.age)return fail('这一年的课程已经安排好了。');
       if(args.id==='degree'&&(!l.job||l.retired||l.flags.furtherStudy||['univ','college','grad'].includes(l.edu.stage)&&!l.job))return fail('目前已有学习安排，或暂不适合报名。');
-      if(args.id==='degree'&&/博士/.test(l.eduDone||''))return fail('已经完成较高学历，可以继续选择读书或技能课程。');
+      if(args.id==='degree'&&G.CNEconomy.completedDegree(l)==='博士')return fail('已经完成较高学历，可以继续选择读书或技能课程。');
+      const skill=args.id==='skill'?(args.field==null?G.CNStudy.recommendedSkill(l):G.CNStudy.skillById(args.field)):null;
+      if(args.id==='skill'&&(!skill||l.retired))return fail('现在无法安排这门职业课程。');
+      if(skill&&G.CNStudy.completedSkill(l,skill.id))return fail('这门课程已经学完了，已有的作品可以继续用。');
       if(l.savings<course.cost)return fail('存款不足，先为生活留一些余地。');
       l.flags.studyYear=l.age;l.stats.know+=course.know;
+      if(skill){
+        record(G.CNStudy.finishSkill(l,skill)+'课程花费 '+G.CNEngine.money(course.cost)+'。',course.cost);
+        return {ok:true,message:'课程已完成，相关岗位会看到你的作品。'};
+      }
       if(args.id==='degree'){const target=G.CNStudy.begin(l);record(`你花费 20,000 元报名半工半读的${target}升学准备。从现在起工作收入按七成领取，明年查询考试结果；通过后再完成后续课程。`,course.cost);return {ok:true,message:'已开始半工半读，明年查询考试结果。'};}
-      record(l.age<18?(G.CNMissingChild?.separated(l)?'老师帮你在学校报了阅读课。你和同桌借了同一本书，约好看完再聊。':'你报名参加了阅读课，和几个同学借了同一本书。'):`你花费 ${G.CNEngine.money(course.cost)} 报名${course.name}${args.id==='degree'?'，接下来三年继续学习，学费已一次付清':'，开始认真学一点新东西'}。`,course.cost);
+      record(l.age<18?(G.CNMissingChild?.separated(l)?'老师帮你在学校报了阅读课。你和同桌借了同一本书，约好看完再聊。':'你报名参加了阅读课，和几个同学借了同一本书。'):`你花费 ${G.CNEngine.money(course.cost)}，上完了${course.name}。`,course.cost);
     }else if(action==='wellbeing'){
       const services={gym:{name:'健身房月卡',cost:180,age:16,health:1,happy:1},checkup:{name:'年度体检',cost:600,age:18,health:1,happy:0},parents:{name:'父母体检',cost:600*[l.fam.father,l.fam.mother].filter(p=>p.alive).length,age:18},match:{name:'相亲见面',cost:300,age:20}};
       const service=services[args.id];if(!service||l.age<service.age)return fail('现在还不能安排这项活动。');
@@ -649,8 +656,14 @@
     if(o.cost&&l.age>=18){l.savings-=o.cost;if(l.finances){l.finances.other=(l.finances.other||0)+o.cost;l.finances.expense+=o.cost;l.finances.balance-=o.cost;}}
     const effects={exercise:{health:3,happy:1},read:{know:1,happy:1},family:{social:4,happy:2},travel:{happy:6},skill:{know:2},rest:{health:2,happy:4}};
     for(const[k,v]of Object.entries(effects[id]))s[k]=Math.min(100,s[k]+v);
-    const text={exercise:'你给自己留出时间活动身体，回来以后精神好了一点。',read:'你关掉手机，认真读了几页书，又学会了一点新东西。',family:'你和家人好好聊了一会儿。没有什么大事，但彼此都安心了一点。',travel:'你暂时离开熟悉的日常，出去走了走，带着一点新鲜感回来。',skill:'你报名上一门技能课，把学到的东西一点点用在生活和工作里。',rest:'你把能推迟的事暂时放下，认真休息了一天。'};
-    l.actions.push({age:l.age,id,label:o.label});log(l,'action',text[id],'good');return true;}
+    const text={exercise:'你给自己留出时间活动身体，回来以后精神好了一点。',read:'你关掉手机，认真读了几页书，又学会了一点新东西。',family:'你和家人好好聊了一会儿。没有什么大事，但彼此都安心了一点。',travel:'你暂时离开熟悉的日常，出去走了走，带着一点新鲜感回来。',rest:'你把能推迟的事暂时放下，认真休息了一天。'};
+    l.actions.push({age:l.age,id,label:o.label});
+    if(id==='skill'){
+      l.flags.studyYear=l.age;
+      log(l,'action',G.CNStudy.finishSkill(l,G.CNStudy.recommendedSkill(l)),'good');
+    }else log(l,'action',text[id],'good');
+    return true;
+  }
   function achievements(l){const all=[
     ['first','一生的起点','完成出生，开始这一生',!!l.started],['graduate','书页翻到下一章','完成高等教育',/本科|大专|硕士/.test(l.eduDone||'')],
     ['away','去远方看看','曾经离开出生城市生活',l.trail.some(t=>t.pref!==l.birthPref||t.city!==l.birthCity)],['family','新的牵挂','迎来自己的孩子',l.kids.length>0],

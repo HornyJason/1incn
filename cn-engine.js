@@ -522,6 +522,8 @@
     if(review!=null&&(!Number.isInteger(review)||!finite(review,20,117)))fail();
     if(maritalHome&&(!province(maritalHome.pref)||!text(maritalHome.city)||typeof maritalHome.rural!=='boolean'))fail();
     if(x.spouse?.maritalCar!=null&&typeof x.spouse.maritalCar!=='boolean')fail();
+    if(x.skillCourses&&(!list(x.skillCourses,G.CNStudy.skills.length,row=>row&&G.CNStudy.skillById(row.id)&&
+      Number.isInteger(row.age)&&finite(row.age,18,x.age))||new Set(x.skillCourses.map(row=>row.id)).size!==x.skillCourses.length))fail();
     if(x.actions&&(!Array.isArray(x.actions)||x.actions.length>116||x.actions.some(a=>!a||typeof a.id!=='string'||!Number.isInteger(a.age)||a.age<0||a.age>x.age)))fail();
     if(x.actions?.some(a=>a.id==='exploreInterest'&&(typeof a.label!=='string'||!a.label.trim()||a.label.length>24||a.age<6||a.age>=18)))fail();
     if(x.origin&&(typeof x.origin.settlement!=='string'||typeof x.origin.family!=='string'))fail();

@@ -1,9 +1,64 @@
 /* 半工半读升学：工资口径与考试、在读、毕业分开。 */
 (function(G){
+  const skillCost=4000;
+  const skills=[
+    {id:'office',name:'办公表格与门店记账',project:'做出一份能核对进货和回款的表',
+      match:/记账|财务|成本|结算|出纳|会计|行政|档案|数据录入/,fields:['accounting','business'],
+      city:['结算助理',1.25,'本地商贸公司'],local:['门店记账员',1.16,'乡镇商贸门店']},
+    {id:'repair',name:'设备巡检与维修',project:'跟师傅检查设备，写完一份故障交接单',
+      match:/维修|维保|机电|设备|装配|技术工|钳工|机械|模具|巡检|数控/,fields:['technical','mechanical'],
+      city:['设备巡检技工',1.42,'本地维保公司'],local:['设备维修学徒',1.23,'乡镇维修铺']},
+    {id:'logistics',name:'仓储盘点与配送排班',project:'排出一天的收发班次，找出两笔库存差错',
+      match:/仓|配送|运送|物流|调度|装卸|分拣|快递|寄递|港区|货运|客运/,fields:['transport'],
+      city:['仓储计划助理',1.32,'本地仓配公司'],local:['乡镇仓配助理',1.17,'乡镇寄递站点']},
+    {id:'digital',name:'软件测试与数据整理',project:'给常用软件写一组测试用例和复现记录',
+      match:/软件|测试|应用运营|数据标注|数据质检|嵌入式|程序|开发|运维/,fields:['engineering','environment'],
+      city:['软件测试助理',1.43,'本地信息服务公司'],local:['网店后台与商品数据员',1.17,'乡镇电商服务站']},
+    {id:'design',name:'图文排版与商品摄影',project:'拿一件商品做完拍摄、修图和版面样稿',
+      match:/排版|印务|制版|文印|平面|设计|建模|摄影|剪辑|制样|图文|宣传/,fields:['design','media'],
+      city:['图文制作助理',1.31,'本地图文工作室'],local:['图文排版店员',1.15,'乡镇文印店']},
+    {id:'food',name:'餐饮备货与食品质检',project:'做完一次备货盘点和批次留样记录',
+      match:/餐饮|西点|烘焙|厨师|食堂|食品|后厨|面包|品控|餐品/,fields:['food'],
+      city:['食品抽检助理',1.35,'本地食品工厂'],local:['食品厂检验助理',1.19,'乡镇食品加工厂']},
+    {id:'care',name:'养老照护与日常交接',project:'演练老人日常照护，写出下一班能直接用的交接单',
+      match:/照护|养老|护理|康复|服务班组|服务流程|上门助老/,fields:['medicine'],
+      city:['养老照护服务员',1.32,'本地照护机构'],local:['养老站照护服务员',1.15,'乡镇养老服务站']},
+    {id:'retail',name:'门店运营与商品陈列',project:'清点货架存货，给下一轮促销画一份陈列图',
+      match:/零售|门店|店员|商店|理货|柜员|商户|采购|陈列|营业|销售/,fields:['tourism','sport'],
+      city:['门店运营助理',1.32,'本地连锁门店'],local:['门店陈列与理货员',1.17,'乡镇零售网点']},
+    {id:'agriculture',name:'农产品分选与苗圃管理',project:'按收货规格分一批货，并把每筐的去处标清楚',
+      match:/农业|园艺|苗圃|农产|果品|农技|育苗|温室|种子|农资/,fields:['agriculture'],
+      city:['园艺苗圃管护员',1.27,'本地区域苗圃'],local:['农产品分选技术员',1.21,'乡镇农产品收购点']}
+  ];
+  const skillById=id=>skills.find(course=>course.id===id);
+  const recommendedSkill=(l,title=l.job?.title)=>
+    skills.find(course=>title&&course.match.test(title))||skills.find(course=>course.fields.includes(l.flags.major))||skills[0];
+  function trainedFor(l,title){
+    const mostRecent=l.skillCourses?.findLast(row=>{
+      const course=skillById(row.id);
+      return course&&(course.match.test(title)||title===course.city[0]||title===course.local[0]);
+    });
+    return mostRecent&&skillById(mostRecent.id);
+  }
+  const completedSkill=(l,id)=>l.skillCourses?.some(row=>row.id===id);
+  function finishSkill(l,course){
+    l.skillCourses.push({id:course.id,age:l.age});
+    return '你学完了「'+course.name+'」，'+course.project+'。找相关工作时可以把作品带去。';
+  }
+  function normalizeSkills(l){
+    if(l.skillCourses)return;
+    l.skillCourses=[];
+    for(const entry of l.log||[]){
+      if(entry.age<18||!['action','money'].includes(entry.c)||!/报名(职业技能课程|上一门技能课)/.test(entry.t))continue;
+      const previous=l.jobHist.findLast(row=>row.age<=entry.age);
+      const course=recommendedSkill(l,previous?.title||'');
+      if(!l.skillCourses.some(row=>row.id===course.id))l.skillCourses.push({id:course.id,age:entry.age});
+    }
+  }
   const ranks=['高中','大专','本科','硕士','博士'];
-  function rank(l){return Math.max(0,ranks.indexOf(l.eduDone||l.flags.degree));}
+  function rank(l){return Math.max(0,ranks.indexOf(G.CNEconomy.completedDegree(l)));}
   function target(l){return ranks[Math.min(4,rank(l)+1)];}
-  function normalize(l){const s=l.flags.furtherStudy;if(s&&!s.phase)s.phase='enrolled';return s;}
+  function normalize(l){normalizeSkills(l);const s=l.flags.furtherStudy;if(s&&!s.phase)s.phase='enrolled';return s;}
   function active(l){return !!normalize(l)||l.flags.studyReducedAge===l.age;}
   function begin(l){const targetDegree=target(l);l.flags.furtherStudy={phase:'prep',startAge:l.age,examAge:l.age+1,finishAge:l.age+4,target:targetDegree};return targetDegree;}
   function year(l,log){
@@ -77,5 +132,5 @@
       opt('查看结果','',l=>{const pass=l.r.chance(Math.min(.85,.25+l.stats.know*.006+rank(l)*.035));l.flags.studyReducedAge=l.age;if(!pass){delete l.flags.furtherStudy;return '这次没能进入录取名单。你收好复习资料，先把工作和生活安顿下来；以后还可以再试。';}s.phase='enrolled';s.finishAge=l.age+3;return `你被${s.target}阶段的非全日制学习项目录取了。接下来三年继续半工半读，完成课程和毕业要求后才能取得新的学历。期间工作收入按原岗位的七成领取。`;})
     ])];
   }
-  G.CNStudy={rank,target,normalize,active,begin,year,decisions,settleCampus,studentBudget};
+  G.CNStudy={skills,skillById,recommendedSkill,trainedFor,completedSkill,finishSkill,skillCost,rank,target,normalize,active,begin,year,decisions,settleCampus,studentBudget};
 })(typeof window!=='undefined'?window:globalThis);
