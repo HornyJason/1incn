@@ -73,7 +73,17 @@
     log(l,'work','公司业务收缩，决定裁撤你所在的岗位。你收到了裁员通知，工作收入暂时中断。','bad');return true;
   }
   function year(l,log){
-    normalize(l);if(!l.job||l.retired||l.job.sector==='self')return;const r=l.r,old=l.income,knowledge=l.stats.know,stable=civil(l),ageRisk=l.age>=35?Math.min(.009,(l.age-34)*.00035):0;
+    normalize(l);if(!l.job||l.retired)return;
+    if(l.job.sector==='self'){
+      if(G.CNCareerArcs?.runningBusiness(l))return;
+      const demand=G.CNQueer.draw(l.seed,0x434c494e+l.age*199);
+      const firstPay=l.jobHist.findLast(row=>row.age===l.job.sinceAge)?.income||l.income;
+      const demandPay=firstPay*(.79+demand*.42+(l.stats.social-50)*.004);
+      l.income=Math.round(Math.max(0,l.income*.7+demandPay*.3));
+      l.job.salaryHistory.push(l.income);if(l.job.salaryHistory.length>12)l.job.salaryHistory.shift();
+      return;
+    }
+    const r=l.r,old=l.income,knowledge=l.stats.know,stable=civil(l),ageRisk=l.age>=35?Math.min(.009,(l.age-34)*.00035):0;
     const last=l.employment.history.findLast(e=>e.event==='layoff');
     const layoffRisk=(.003+ageRisk+(100-knowledge)*.000045)*(last?.age==null?1:.45);
     if(canLayOff(l)&&(last?.age==null||l.age-last.age>=6)&&r.chance(layoffRisk)){layoff(l,log);return;}
@@ -84,11 +94,12 @@
     const location={'大城市':.013,'区域中心城市':.008,'普通城市':.006,'县级市城区':.004,'县城':.003,'镇区':.001}[region.tier]||0;
     const degree={专科:.003,大专:.003,本科:.007,硕士:.012,博士:.015}[l.eduDone||l.flags.degree]||0;
     const early=experience<8?.015:experience<20?.007:0;
-    const expectedGrowth=stable?.032+degree*.35:.026+occupation+location+degree+early+knowledge*.00007+(l.focus==='事业'?.008:0);
-    const ceiling=Math.max(.025,.082-Math.max(0,old/region.wage-1.8)*.019);
+    const localRate=l.rural?.64:l.town?.78:l.countySeat?.9:1;
+    const expectedGrowth=(stable?.032+degree*.35:.026+occupation+location+degree+early+knowledge*.00007+(l.focus==='事业'?.008:0))*localRate;
+    const ceiling=Math.max(.025,.082-Math.max(0,old/region.wage-1.8)*.019)*localRate;
     const factor=recession?cap(r.norm(stable?.985:.947,.016),.88,.997):
-      roll<(stable?.2:.15)?1:1+cap(r.norm(expectedGrowth,.011),Math.min(.028,ceiling),ceiling);
-    const catchup=old<region.wage*.65&&factor>1?1.008:1;
+      roll<(stable?.2:.15)?1:1+cap(r.norm(expectedGrowth,.011),Math.min(.028*localRate,ceiling),ceiling);
+    const catchup=old<region.wage*.65&&factor>1?1+.008*localRate:1;
     const shock=l.flags.workShock?.age===l.age?l.flags.workShock.factor:1;
     l.income=Math.round(Math.max(floor(l),old*factor*catchup*shock));
     l.job.salaryHistory.push(G.CNEconomy.earned(l));if(l.job.salaryHistory.length>12)l.job.salaryHistory.shift();
@@ -99,10 +110,6 @@
         ['市场转弱，单位调减了奖金和绩效。','几笔订单没能落实，年度奖金比原先预计的少。','单位重新核算项目成本，全年到账比预算低了一些。'];
       const reason=reasons[Math.floor(G.CNQueer.draw(l.seed,0x57414700+l.age)*reasons.length)];
       log(l,'work',reason+comparison,'bad');
-    }else if(l.income>old*1.025){
-      const reasons=['工作评估结束后，你在新工资单上看到了调整。','几项工作做完以后，单位重新核定了工资。','按新的工资档开始发薪。'];
-      const reason=reasons[Math.floor(G.CNQueer.draw(l.seed,0x57414700+l.age)*reasons.length)];
-      log(l,'work',reason+comparison,'good');
     }
   }
   const villageOpenings=[
@@ -147,12 +154,13 @@
   }
   function offerPay(l,row,r){
     if(row.rehire)return {income:Math.max(floor(l),row.rehire.income),reference:G.CNCareerArcs.referenceKey(row.rehire)};
-    const {income:base,educationBonus}=G.CNEconomy.payQuote(l,row.kind,row.job[1],r);
+    const {income:base,educationBonus,schoolBonus}=G.CNEconomy.payQuote(l,row.kind,row.job[1],r);
     const internship=row.internship;
     const internshipBonus=internship?Math.min(Math.round(base*(internship.strong?.12:.08)),internship.strong?18000:12000):0;
     const training=G.CNStudy.trainedFor(l,row.job[0]);
     const trainingBonus=training?Math.min(Math.round(base*.10),12000):0;
     return {income:base+internshipBonus+trainingBonus,...(educationBonus?{educationBonus}:{}),
+      ...(schoolBonus?{schoolBonus}:{}),
       ...(internshipBonus?{internshipBonus}:{}),...(trainingBonus?{trainingBonus,trainingName:training.name}:{})};
   }
   function addTrainingOffer(l,rows,local){
@@ -363,6 +371,7 @@
       if(o.required)details.push('学历要求 '+o.required);
       if(o.matched)details.push('专业相关');
       if(o.educationBonus)details.push('学历加薪 '+money(o.educationBonus/12)+'/月');
+      if(o.schoolBonus)details.push('含院校加薪 '+money(o.schoolBonus/12)+'/月');
       if(o.trainingBonus)details.push('技能课程加薪 '+money(o.trainingBonus/12)+'/月');
       if(o.internshipBonus)details.push('实习经历加薪 '+money(o.internshipBonus/12)+'/月');
       return opt('入职 '+o.title,details.join(' · '),l=>{

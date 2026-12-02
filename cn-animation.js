@@ -70,7 +70,14 @@
     const out=[],base={stats:{happy:72,health:80,know:40},alive:true,flags:{},hobbies:[],year:l.year};
     const person=(age,sex,name,side)=>({...base,age,sex,name,edu:{stage:age<6?'baby':age<12?'elem':age<15?'jhs':age<18?'hs':'work'},job:null,retired:age>=65,side,outfit:casualWear(sex,l.year+age)});
     const partner=l.spouse||l.partner;if(partner&&partner.alive!==false)out.push(person(Math.max(18,l.age+(partner.ageDiff||0)),partner.sex||(l.sex==='M'?'F':'M'),partner.name,'ahead'));
-    l.kids.filter(k=>k.alive!==false&&l.age-k.birthAge<22).slice(0,3).forEach(k=>out.push(person(l.age-k.birthAge,k.sex,k.name,'behind')));
+    l.kids.filter(k=>k.alive!==false&&(l.age-k.birthAge<22||k.atParents||l.flags.livingWithChild?.id===k.id)).slice(0,3).forEach(k=>{
+      out.push(person(l.age-k.birthAge,k.sex,k.name,'behind'));
+      if(k.atParents||l.flags.livingWithChild?.id===k.id){
+        const next=window.CNRaising?.childPartner(l,k);
+        if(next)out.push(person(next.age,next.sex,next.name,'behind'));
+        if(k.grandchild)out.push(person(l.age-k.grandchild.birthAge,k.grandchild.sex,k.grandchild.name,'behind'));
+      }
+    });
     if(l.age<18||l.flags.livesWithParents){for(const k of carersAtHome(l)){
       if(k==='guardian'){const name=l.villageFamily.guardian;out.push(person(62+l.age,/奶奶|外婆/.test(name)?'F':'M',name,'ahead'));continue;}
       const p=l.fam[k];out.push(person(p.age0+l.age,k==='father'?'M':'F',p.sei+p.name,k==='father'?'ahead':'behind'));

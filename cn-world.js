@@ -54,11 +54,20 @@
     if(internationalYear(l,log))return null;
     if(l.age<6||!l.r.chance(.02))return null;
     const kind=l.r.int(0,4);let text;
+    if(l.retired&&(kind===0||kind===4)){
+      log(l,'society',kind===0?'常走那条路多了几个带靠背的座椅。早上过去时，有人已经把买来的青菜搁在椅边。':
+        '附近的活动室改成上午也开门。以前只在傍晚见到的几个人，午饭前就到了。');
+      return kind;
+    }
     if(kind===0){text='街道的招聘栏添了几张新招工单，底下贴着免费的技能培训时间。有几个人站在牌子前抄电话。';if(l.job&&!G.CNCareer.civil(l))l.flags.workShock={age:l.age,factor:1.04};}
     if(kind===1){text='一轮传染病流行起来。常去的地方改了开放时间，原来排在这周的几件事不得不往后挪。';l.stats.health-=l.r.int(1,3);l.stats.happy-=2;if(l.job&&!G.CNCareer.civil(l))l.flags.workShock={age:l.age,factor:.94};}
     if(kind===2){text='公交站牌上贴了新的线路图。平常等的那一路车不再走这边，附近的人正在问该换到哪一站。';l.stats.happy-=1;}
     if(kind===3){text='股市连着跌了几天，平常很少说起炒股的人，也在问买的基金要不要先放着。';l.flags.marketShockAge=l.age;l.stats.happy-=1;}
-    if(kind===4){text='用工规则最近改了一次。有单位开始贴新的排班表，上面连交接该由谁签字也重新标了一遍。';if(l.job){l.stats.know+=1;l.stats.happy-=1;}}
+    if(kind===4){
+      text=l.job?'单位换了张交班表。以前领班签一次就行，现在接班的人也要签名。':
+        '离家近的市场把开门时间提早了。门口贴了张手写的纸，送货的人以后得提前半小时到。';
+      if(l.job){l.stats.know+=1;l.stats.happy-=1;}
+    }
     log(l,'society',text,kind===0?'good':kind===4?'neutral':'bad');return kind;
   }
   G.CNWorld={year,choices,costs};

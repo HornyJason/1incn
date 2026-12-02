@@ -17,6 +17,7 @@ const dayAges=new Set();
 let ruralBirths=0;
 for(let seed=0;seed<600;seed++){
   let l=start(seed);
+  const bornRural=l.rural;
   ruralBirths+=l.rural;
   while(l.alive&&l.age<6){
     const d=E.pendingDecisions(l)[0];
@@ -33,17 +34,17 @@ for(let seed=0;seed<600;seed++){
   if(l.age>=5){
     assert.equal(l.choices.filter(c=>c.id==='toddlerMoment').length,1);
     const school=l.log.filter(e=>e.c==='school'&&e.age<6);
-    assert.equal(school.length,1);
-    types.firstDay.add(school[0].t);dayAges.add(school[0].age);
+    assert.equal(school.length,bornRural?0:1);
+    if(school.length){types.firstDay.add(school[0].t);dayAges.add(school[0].age);}
   }
-  const birthday=l.log.find(e=>e.age===1&&e.c==='family');
+  const birthday=l.log.find(e=>e.age===1&&e.c==='family'&&e.t.includes('周岁'));
   if(birthday)types.birthdays.add(birthday.t);
 }
 assert.ok(ruralBirths>150&&ruralBirths<260);
 assert.equal(types.toddler.size,11);
 assert.ok(types.preschool.size>=15);
-assert.equal(types.firstDay.size,5);assert.deepEqual([...dayAges].sort(),[3,4]);
-assert.equal(types.birthdays.size,4);
+assert.equal(types.firstDay.size,12);assert.deepEqual([...dayAges].sort(),[3,4]);
+assert.equal(types.birthdays.size,8);
 
 const rural=age(start(11,{settlement:'rural',pref:'江西省'}),36);
 rural.edu.stage='work';rural.eduDone='本科';rural.flags.major='education';

@@ -75,8 +75,14 @@ for(let seed=0;seed<120;seed++){
   CNSociety.onParentDeath(l,'father',()=>{});
   const d=get(l,'funeral_');modes.add(CNInteractions.describe(l,d).kind);
   E.resolve(l,d,seed%2);
-  const copy=E.hydrate(E.serialize(l));copy.age++;copy.year++;
-  assert.ok(get(copy,'rememberParent_'));
+  const copy=E.hydrate(E.serialize(l));
+  for(let years=1;years<=9;years++){
+    copy.age++;copy.year++;
+    assert.equal(get(copy,'rememberParent_'),undefined);
+    CNSociety.year(copy,()=>{});
+    if(years===1)assert.ok(!copy.done.rememberParent_father);
+  }
+  assert.ok(copy.done.rememberParent_father);
 }
 assert.deepEqual([...modes].sort(),['call','line','notice']);
 console.log('概率和关键分支回归通过',counts);

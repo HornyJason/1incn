@@ -20,7 +20,8 @@
     const shock=draw(l,0x42555338+l.age*313);
     const multiplier=b.mode==='fixed'?.78+shock*.48:b.mode==='shared'?.69+shock*.65:
       shock<.20?.13+shock*.80:shock<.75?.53+shock*.85:1.52+(shock-.75)*2;
-    const pay=Math.round(b.base*multiplier*(1+Math.min(6,years-1)*.025));
+    const repeatClients=.85+l.stats.social*.003;
+    const pay=Math.round(b.base*multiplier*repeatClients*(1+Math.min(6,years-1)*.025));
     l.income=pay;
     b.weak=pay<b.base*.65?Math.min(4,(b.weak||0)+1):0;
     l.job.salaryHistory.push(pay);if(l.job.salaryHistory.length>12)l.job.salaryHistory.shift();

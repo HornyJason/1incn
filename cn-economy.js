@@ -98,14 +98,16 @@
     const p=profile(l),degree=completedDegree(l);
     let school=0;
     if(degreePay[degree]&&['大专','本科','硕士','博士'].includes(degree)){
-      school=({985:.14,211:.08,'一本':.04,'二本':.015,'专科':.01}[l.edu.tier]||0)*
+      school=({985:.18,211:.10}[l.edu.tier]||0)*
         (kind==='basic'?.15:kind==='skilled'?.55:1);
     }
     const experience=Math.min(.25,(l.careerYears||0)*.008),base=kind==='basic'?.61:kind==='skilled'?.76:.82;
     const raw=p.wage*base*(k/1.35)*(1+experience)*Math.exp(random.norm(0,.13)),floor=p.minMonthly*12;
     const baseline=Math.round(Math.max(floor,raw));
-    const income=Math.round(Math.max(floor,raw*(1+(degreePay[degree]?.[kind]||0)+school)));
-    return {income,educationBonus:income-baseline};
+    const degreeFactor=1+(degreePay[degree]?.[kind]||0);
+    const degreeIncome=Math.round(Math.max(floor,raw*degreeFactor));
+    const income=Math.round(Math.max(floor,raw*(degreeFactor+school)));
+    return {income,educationBonus:income-baseline,schoolBonus:income-degreeIncome};
   }
   const startingPay=(l,kind,k,random)=>payQuote(l,kind,k,random).income;
   function earned(l){

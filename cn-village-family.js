@@ -49,12 +49,12 @@
     // 成年后叙述已发生的童年经历，不根据几十年后的亲属生死改写记忆。
     if (l.age>=18) {
       if (f.route==='moved') return head+'上学时，你曾随家人搬到'+f.destination.city+'。';
-      if (f.route==='returned') return head+'小学时，'+parentName[f.returnedParent]+'回乡找了工作。';
+      if (f.route==='returned') return head+'小时候，'+parentName[f.returnedParent]+'回乡找了工作。';
       if (f.route==='visits') return head+'童年有过趁假期去'+f.destination.city+'探亲的日子。';
       return head;
     }
     const away=f.away.filter(k=>l.fam[k].alive);
-    return (f.route==='returned'?'小学时，'+parentName[f.returnedParent]+'回乡找了工作。':head)
+    return (f.route==='returned'?'小时候，'+parentName[f.returnedParent]+'回乡找了工作。':head)
       +(away.length&&f.route!=='moved'?away.map(k=>parentName[k]).join('和')+'在'+f.destination.city+'工作。':'')
       +'平日和'+carers(l)+'一起生活。';
   }
@@ -66,42 +66,36 @@
     l.trail.push({age:l.age,pref:d.pref,city:d.city,rural:false});
     if (l.edu.stage==='elem') l.edu.school=d.city+'某小学';
     l.stats.social+=3;
-    return '家人先落实了租住的房间和上学安排，再把你的书包、被褥搬到'+d.city+'。以后上学、交朋友，都从这里开始。';
+    return '家里在'+d.city+'租好了房，也找到了能上的小学。临走那天，大人把被子和你的书包装进了同一个袋子。';
+  }
+
+  function year(l,log) {
+    const f=l.villageFamily;
+    if(!f||f.route||l.done.villageBeforeSchool||l.age<5||l.age>6||!l.rural)return;
+    const away=f.away.filter(key=>l.fam[key].alive);
+    if(!away.length)return;
+    l.done.villageBeforeSchool=true;
+    l.done.villageReunion=true;
+    const roll=G.CNQueer.draw(l.seed,0x56464631),key=away[0],who=parentName[key];
+    const moveChance=away.length===2?.32:.21;
+    if(roll<moveChance){
+      log(l,'family',moveWithFamily(l));
+    }else if(roll<moveChance+.20){
+      f.away=f.away.filter(k=>k!==key);f.returnedParent=key;f.route='returned';
+      l.fam[key].job.title='镇上商店店员';l.flags.livesWithParents=true;
+      log(l,'family',who+'把在外地的房退了，回镇上的商店做事。下午放学，你从店门口过，柜台里就能看见'+who+'。');
+    }else if(roll<.77){
+      f.route='visits';
+      log(l,'family','家里把你的小学报在老家。'+who+'说等放假再来接你，顺手把往返的车次也发给了'+carers(l)+'。');
+    }else{
+      f.route='calls';
+      log(l,'family','小学报在老家，'+who+'还在'+f.destination.city+'上班。这阵子逢周末晚饭一过，家里的电话就会响。');
+    }
   }
 
   function decisions(l,{dec,opt}) {
     const f=l.villageFamily;
     if (!f || !l.alive) return null;
-    const away=f.away.filter(k=>l.fam[k].alive);
-    if (away.length && l.age===5 && !l.done.villageBeforeSchool) {
-      const city=f.destination.city, worker=away.map(k=>parentName[k]).join('和');
-      return [dec(l,'villageBeforeSchool','小学去哪里读',
-        worker+'打电话说，'+city+'的房东答应让家里多住一个人。明年上小学，可以去那边，也可以留在老家跟'+carers(l)+'住。家里想在报名前听听你的意思。',[
-        opt('想去一起生活，请大人安排搬家','随迁到'+city+'，入读当地学校，社交 +3',moveWithFamily),
-        opt('先留在老家，放假去探亲','留在原学校片区，记下假期往返的约定，心情 +3',l=>{
-          f.route='visits';l.stats.happy+=3;
-          return '家里把下次放假的日子圈起来。你问能不能在那里也留一只枕头，下次去的时候用。';
-        },2),
-        opt('在熟悉的地方读书，固定时间通话','在老家上学，约好每周聊一件小事，社交 +3',l=>{
-          f.route='calls';l.stats.social+=3;
-          return '你挑了一个不用赶集的晚上。以后电话接通，先讲你最近的一件事，再听大人说说他们那边的生活。';
-        })])];
-    }
-    if (away.length && l.age===10 && !l.done.villageReunion && ['visits','calls'].includes(f.route)) {
-      const key=away[0],who=parentName[key];
-      const reunion=f.route==='visits'?'你在家人务工的地方过了几周暑假。回程的车票已经买好，临走前':'这几年你们大多在电话里说话。这次家人休假回来，吃过饭';
-      return [dec(l,'villageReunion','开学前再商量一次',reunion+'，你们重新商量开学后的生活。',[
-        opt('搬到务工地，跟那边的家人一起住','迁居'+f.destination.city+'，转入当地小学，社交 +3',moveWithFamily),
-        opt('希望在家乡一起生活',who+'接下本地工作，留在原校，心情 +4',l=>{
-          f.away=f.away.filter(k=>k!==key);f.returnedParent=key;f.route='returned';
-          l.fam[key].job.title='镇上商店店员';l.flags.livesWithParents=true;l.stats.happy+=4;
-          return who+'原本就在等镇上商店的回信。这回接下工作，留在老家。放学路过柜台，你可以探头打声招呼。';
-        }),
-        opt('继续两头来往','继续在老家上学，社交 +3',l=>{
-          l.stats.social+=3;
-          return '你说出了最舍不得的人，也听到了大人留下工作的理由。大家留了份彼此的时间表，下次有人换班就及时说。';
-        },2)])];
-    }
     if (!['farm','mixed','local'].includes(f.kind)||l.age!==8||l.done.villageSkills) return null;
     const farm=f.kind!=='local';
     const topic=farm?'种养观察':'生活记账';
@@ -129,7 +123,7 @@
     if (f.route!=null&&(!migrant||l.age<5||!['calls','visits','moved','returned'].includes(f.route))) return false;
     const initialAway=f.kind==='oneAway'?1:f.kind==='bothAway'?2:0;
     if (f.away.length!==initialAway-(f.route==='returned'?1:0)) return false;
-    return f.route!=='returned'||(l.age>=10&&parentKeys.includes(f.returnedParent)&&!f.away.includes(f.returnedParent));
+    return f.route!=='returned'||(l.age>=5&&parentKeys.includes(f.returnedParent)&&!f.away.includes(f.returnedParent));
   }
-  G.CNVillageFamily={create,decisions,summary,birthText,valid,source};
+  G.CNVillageFamily={create,year,decisions,summary,birthText,valid,source};
 })(typeof window!=='undefined'?window:globalThis);

@@ -97,6 +97,10 @@
     const principal=loan.yearsLeft<=1?loan.balance:Math.min(loan.balance,Math.max(0,loan.annualPayment-interest));
     return {principal,interest,total:principal+interest};
   }
+  const monthlyRent=p=>{
+    const region=G.CNLocal.cityProfile(p);
+    return region.rent*(p.purchasePrice/region.homePrice);
+  };
   function year(l){
     normalize(l);let rentalIncome=0,propertyCost=0,valueChange=0;
     for(const p of l.properties){
@@ -105,8 +109,7 @@
       valueChange+=p.value-old;
       propertyCost+=Math.round(p.value*.003);
       if(p.use==='rent'){
-        const region=G.CNLocal.cityProfile(p),rent=region.rent*(p.purchasePrice/region.homePrice);
-        rentalIncome+=Math.round(rent*12*(l.r.chance(.12)?.5:.92));
+        rentalIncome+=Math.round(monthlyRent(p)*12*(l.r.chance(.12)?.5:.92));
       }
     }
     let carCost=0;
@@ -190,5 +193,5 @@
     const text=`积蓄足以覆盖剩余借款，你一次还清了 ${money(amount)}${student&&(housing||shortfall)?' 的教育与住房借款':student?' 的教育借款':' 的住房借款'}。`;
     l.assetHistory.push({age:l.age,year:l.year,kind:'repayDebt',text,delta:-amount});log(l,'money',text,'good');sync(l);return true;
   }
-  G.CNAssets={normalize,sync,quote,options,transact,year,settleHousing,canFinance,canOfferHousing,monthlyMortgageRoom,totals,cars,hasSpareRoom,mobilityDecision,clearAffordableDebt};
+  G.CNAssets={normalize,sync,quote,options,transact,year,settleHousing,canFinance,canOfferHousing,monthlyMortgageRoom,monthlyRent,totals,cars,hasSpareRoom,mobilityDecision,clearAffordableDebt};
 })(typeof window!=='undefined'?window:globalThis);

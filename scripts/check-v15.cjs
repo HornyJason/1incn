@@ -66,7 +66,7 @@ for(const settlement of Object.keys(repairCount)){
 }
 assert.equal(repairCount.urban+repairCount.town,0);
 assert.ok(repairCount.rural>=20&&repairCount.rural<=50);
-assert.equal(youth.size,9);
+assert.equal(youth.size,18);
 const rural=age(make(4,'rural'),14);rural.flags.workshopOpening=true;
 assert.equal(CNYouthStories.decisions(rural,kit),null);
 E.resolve(rural,CNWorkshop.decisions(rural,kit)[0],0);
@@ -123,4 +123,4 @@ for(const settlement of ['urban','town','rural']){
   age(l,30);CNCareer.startSearch(l);
   assert.ok(CNCareer.offers(l).every(o=>!o.internshipBonus));
 }
-console.log('31 省镇区出生、返乡和本地岗位，9 条放学故事及修车限制，多样合租与旧档，普通实习薪资均通过。',{towns:towns.length,repairCount,roommateNames:names.size});
+console.log('31 省镇区出生、返乡和本地岗位，18 条放学故事及修车限制，多样合租与旧档，普通实习薪资均通过。',{towns:towns.length,repairCount,roommateNames:names.size});

@@ -121,7 +121,7 @@
       const trained=G.CNStudy.trainedFor(l,base);
       const chance=Math.min(.87,.43+G.CNStudy.rank(l)*.036+l.stats.know*.001+l.stats.social*.0017+
         (job.track==='specialist'?.09:0)+(trained?.08:0));
-      options.push(opt('报名竞聘'+target,'约 '+Math.round(chance*100)+'% 通过，成功后月薪 '+money(Math.ceil(l.income*1.3)/12)+(trained?' · 相关课程作品计入评审':''),()=>{
+      options.push(opt('报名竞聘'+target,'晋升后月薪 '+money(Math.ceil(l.income*1.3)/12)+(trained?' · 相关课程作品可参加评审':''),()=>{
         cooldown();
         if(!l.r.chance(chance)){l.stats.know+=2;return '岗位最后给了另一位同事。你拿回点评，知道下次竞聘时该把哪段经验再讲清楚。';}
         const previous=job.title;

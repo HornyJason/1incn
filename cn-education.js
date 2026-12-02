@@ -117,9 +117,9 @@
       opt('和同学组学习小组','知识 +2，社交提升',()=>{l.stats.know+=5;l.stats.social+=4;return '小组里每个人讲一道题。轮到你，有同学追问中间怎么跳过去的，你回去把那一步重新算了一遍。';},2),
       opt('这段时间留给休息和兴趣','心情 +4',()=>{l.stats.happy+=4;return '你没在周末再排课。睡够了，再回学校听课时也没那么困。';})
     ];
-    if(G.CNSociety.parentsAlive(l)&&l.fam.estate.cash>=cost)options.unshift(opt('参加周末补习小班','家庭支出 '+cost.toLocaleString('zh-CN')+' 元，知识 +'+(junior?12:17)+'，心情 −3',()=>{
-      l.fam.estate.cash-=cost;l.stats.know+=junior?12:17;l.stats.happy-=3;
-      return '家里用存款报了班。你每周多做一套题，但原本空着的半天也要去上课。';
+    if(G.CNSociety.parentsAlive(l)&&l.fam.estate.cash>=cost)options.unshift(opt('去上周末补习班','家庭支出 '+cost.toLocaleString('zh-CN')+' 元，知识 +'+(junior?12:17)+'，心情 −10',()=>{
+      l.fam.estate.cash-=cost;l.stats.know+=junior?12:17;l.stats.happy-=10;
+      return '周六早上还是得设闹钟。第一周老师讲了那道作业里老扣分的题，下午原先约好的活动只好改天。';
     }));
     return dec(l,id,junior?'初中的题开始跟不上了':'除了上课，还想怎么准备？',
       '最近几次作业，有几道题总做不对。老师课后留时间答疑，同学也在组小组。要是周末报班，得先看家里能不能出这笔钱。',options);

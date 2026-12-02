@@ -100,15 +100,22 @@
       ['往边上坐一点，一起翻书','social','你挪出半个位置。对方翻页时，两个人都能看见纸上的图。']]}
   ];
   function kindergartenYear(l,log){
-    const start=G.CNQueer.draw(l.seed,0x4b494e44)<(l.rural?.68:.87)?3:4;
-    if(l.age!==start||l.edu.label==='幼儿园')return;
+    const start=G.CNQueer.draw(l.seed,0x4b494e44)<(l.town?.72:.87)?3:4;
+    if(l.rural||l.age<start||l.age>4||l.edu.label==='幼儿园')return;
     l.edu.label='幼儿园';
     const entries=[
-      '第一天上幼儿园，老师把你的杯子放进贴了小兔的格子。午饭后杯子洗干净了，你自己找回了那一格。',
-      '大人放下小被子就要走。你问放学在哪儿等，老师领你到门口，指了指家长进来的那扇门。',
-      '老师开始点名。你听见自己的名字，先举手，听到旁边的小朋友都喊了声到，才跟着喊。',
-      '到幼儿园的时候，玩具都还没拿出来。午饭前你才发现，大家会把自己那把小椅子端到桌边。',
-      '头几天到家，大人总从你包里翻到室内鞋。同班的小朋友指了自己那格，你才发现旁边空着的就是你的。'
+      '幼儿园开饭前，老师问谁还要汤。有个小朋友把手举得老高，另一只手还拽着快掉下桌的勺子。',
+      '送你来的人放下被子要走。老师指给你看放学开的是哪扇门。到了下午，你认出的第一样东西是家里那把伞。',
+      '老师点名，你先举了手。隔壁的小朋友小声提醒：“要喊到。”下一回轮到他，他光顾着提醒你，自己忘了喊。',
+      '午饭前要自己搬椅子。有人端来两把，叠在一起拔不开。最后老师把手伸到椅腿中间，帮他们分开了。',
+      '入园头几天，家里天天从书包里拿出没换过的鞋。老师后来把室内鞋放到了门边，进门就能看见。',
+      '老师教大家洗手，水开得猛了，最先排到的人湿了袖口。后面的人看着，一上前就先往后退半步。',
+      '午睡刚结束，有个小朋友穿着一只园里的拖鞋和一只自己的鞋，沿着床尾问那只是谁的。',
+      '家里接你晚了几分钟。老师让你在门卫室门口等，那儿有一本登记簿，每来一个家长就划掉一个名字。',
+      '操场上吹肥皂泡，风转过来，全飘到靠墙站的那排。平常不爱追的人伸手一接，袖子上沾了好几个小水圈。',
+      '老师发纸过生日用。一个小朋友说自己已经四岁了，旁边的人举着五根手指说：“我马上就五岁，差一点。”',
+      '门口那辆红色玩具车只有一个座。头一回说好轮流坐，等轮到最后一个小朋友，收玩具的铃已经响了。',
+      '放学下起雨。门口都是伞，老师叫了两遍名字，你才看见家里人蹲下来，从伞底下朝你招手。'
     ];
     log(l,'school',childhoodPick(l,0x4b494e54,entries),'good');
   }
@@ -150,9 +157,9 @@
       ['叫旁边的小朋友帮你拉一头','social','对方拉上面，你拉下面。你的叠好以后，你也过去帮他收了被角。'],
       ['把枕头放好，请老师搭把手','happy','你给枕头留出位置。老师扶住一头，你自己把另一头折了进去。']]},
     {title:'剪到耳朵旁边有点痒',text:'理发师给椅子加了一块坐垫，拿着剪刀站到你耳边。镜子里，你能看到大人一直在旁边等。',options:[
-      ['问先剪耳边还是后脑勺','know','理发师在镜子里给你指了顺序。剪到后脑勺前，你自己把头低了下去。'],
-      ['和理发师约好举手就停一下','social','你被碎头发弄痒了，马上举手。理发师先用刷子扫一扫，等你点头才继续。'],
-      ['看看镜子里头发一点点变短','happy','剪完以后，理发师拿小镜子照给你看。你特地扭头去看刚才没看见的后面。']]},
+      ['指着推子问「这是什么？」','know','理发师把推子拿远一点，让你先听了听声音。剪到耳朵旁边时，还是能听见嗡的一声。'],
+      ['说「痒，等一下」','social','理发师停下来，用刷子扫掉你脸边的碎头发，又问了一声「好了吗？」'],
+      ['接着看镜子','happy','剪完后，理发师拿来一面小镜子。大镜子里面一下有了两个你的后脑勺。']]},
     {title:'借画册，要自己签名字',text:'你挑了本想带回家的画册。管借书的大人把卡递给你，说这格写借书人的名字。',options:[
       ['照着自己的名签慢慢写','know','最后一笔伸到格子外面去了。还书那天，你一看就认出这一栏是自己写的。'],
       ['和也来借书的人互相看看封面','social','对方那本书有一页能揭开。你们各自借回去，约好下回见面交换看。'],
@@ -198,7 +205,26 @@
     {title:'广播的谜底要等到第二节课后',text:'午间广播念了道谜语。老师把谜面写在黑板上，猜到的人可以先把答案折好。',options:[
       ['把每个答案跟谜面对一遍','know','有一个答案前两句都像，第三句怎么都对不上。你把它划掉，只留了后来公布的那个。'],
       ['听听同桌是怎么猜的','social','平时不大说话的同桌指给你看，一个字有两种读法。你们听到答案才知道他想对了。'],
-      ['记下班里那个逗大家笑的答案','happy','你没猜中谜底。对照下午公布的答案，那条歪猜法还是比真的好笑。']]}
+      ['记下班里那个逗大家笑的答案','happy','公布答案时，同桌还在念你们班猜歪的那条。你抄了一份，夹进带回家的练习册。']]},
+    {title:'书包里多了一双一模一样的手套',text:'放学收东西的时候，窗台上有两双黑手套。坐前面的同学翻了两回抽屉，说自己那双不见了。',options:[
+      ['翻过来看看有没有记号','know','有一双右手的边缝是蓝线补的。前桌一看那道线，说他爷爷补的时候还问过他介不介意。'],
+      ['拿着两双去问前桌','social','前桌戴上试了试，往下拉的时候露出一截红绳。他说这就是自己那双，家里怕又丢才拴上的。']]},
+    {title:'接力赛少了一个人',text:'要跑第二棒的同学今天没来。体育老师问谁愿意先在操场试一趟，还得和后面的人对一下交棒的位置。',options:[
+      ['我跑这一棒','health','第一次伸手太早，棒子掉了。你们在地上找了一道线，第二次都跑到那儿才交。'],
+      ['帮他们站远一点看怎么交棒','know','你站到弯道外面，提醒大家接棒时别一起往里挤。下一趟，后面那个人也能放开跑了。'],
+      ['去问上回跑过的人肯不肯补上','social','那位同学原来说腿酸。听说只跑一小段，放下水杯先跟你来试了一趟。']]},
+    {title:'语文书里夹着一张去年春游的小票',text:'借来的书翻到一半，掉出一张小票。背面用铅笔写了「回车上记得叫我」。发书的老师问，是不是上届同学留下的。',options:[
+      ['看票上的日期，问老师那天去哪了','know','老师看了一眼说，那趟车绕了一个小时才到。你再翻回那页，发现书角还折着。'],
+      ['交给认识上届同学的人','social','隔壁班有人认得那句字。下午他来还书，说票上的人已经换到另一所学校了，想拍张照片发过去。']]},
+    {title:'等小巴时，书包落在小卖部',fits:l=>!!l.town||l.rural,text:'车在镇口等人。临上车，同行的同学才发现书包还在刚才买饼的小卖部，跑过去一趟不一定赶得回来。',options:[
+      ['和司机商量等半分钟','social','司机把门先开着。你站在台阶边，看到同学从路口跑回来，书包的拉链还敞着。'],
+      ['请店主先收好，明早上学再取','know','同学打电话报了书包的颜色。第二天店主把包放在柜台里，还问里面有没有夹当天要交的作业。']]},
+    {title:'教室外来了几盆别人不要的葱',text:'有人搬家，留了几盆东西在学校门口。老师捧来一盆，问值日的人这周愿不愿照顾一下。',options:[
+      ['问食堂阿姨该放在哪儿','know','阿姨先掐掉了软的叶子，把盆挪到有光的地方。几天后你去看，盆边又冒出两根细的。'],
+      ['请同桌一起管，轮到谁就画个勾','social','头一天两个人都浇了水。后来谁先浇过，就把盒子转到写了「已浇」的那一边。']]},
+    {title:'午饭后赶不上修鞋的人收摊',fits:l=>!l.rural,text:'同学开胶的鞋底一路响到校门口。修鞋的人下午就收摊，你们要是去一趟，可能赶不上进教室前的铃。',options:[
+      ['陪同学去，先问老师能不能晚两分钟','social','老师让你们走有红绿灯的路。鞋一粘好，你们在最后的铃声里进了楼。'],
+      ['先借双备用鞋，放学一起去修','know','体育器材室还有一双旧运动鞋。大了一码，同学把两边鞋带都打了两个结。']]}
   ];
   const childhoodStats={know:'知识',happy:'心情',social:'社交',health:'健康'};
   function sceneDecision(l,id,scene,{dec,opt}){
@@ -285,6 +311,50 @@
     const text=club?.invite||(current?`你前阵子花过一些时间做「${current}」。这个假期，你想继续做下去，还是换件事试试？`:'这个假期有几件事可以自己张罗。要不要找人搭个伴，一起做点什么？');
     return dec(l,'youthProject','这个假期，想做哪一件？',text,options);
   }
+  function summerDecision(l,{dec,opt}){
+    const home=G.CNHousehold.currentIncome(l);
+    const typical=G.CNHousehold.birthIncome({province:l.pref,rural:l.rural,town:!!l.town,wealth:0});
+    const town=!!l.town,village=l.rural;
+    const scenes=village?[
+      ['暑假第一天，家里照样早起','天刚亮，家里就准备去赶集。班上有个同学问你下午去不去村口打球。'],
+      ['小的那个也放暑假了','家里早上要出门干活，问你能不能陪家里小的那个写一上午作业。你和同学本来说好上午去借书。']
+    ]:town?[
+      ['镇上的球场下午才有空','放暑假了，同学把球拿到镇上，走到才发现上午已有一群人占着。有人提议先回家吃饭，晚一点再来。'],
+      ['暑假作业发下来了，大家还约着碰面','班主任让人八月来领新书。有人提起暑假不想天天闷家里，问以后要不要约在镇上的书店。']
+    ]:[
+      ['放暑假了，和谁约个时间','放学前，几个同学说市里的场馆放假要先预约。有人抄下开放时间，打算回家问问那天有没有别的事。'],
+      ['同学说放假第一周先别排满','暑假作业全发在一张纸上。有人打算先写掉一半，有人想把家附近的空球场约下来。']
+    ];
+    const possible=G.CNSociety.parentsAlive(l),others=l.fam.siblings.some(s=>s.alive!==false&&s.atHome&&s.age<0);
+    const [title,text]=childhoodPick(l,0x53554d41,others||!village?scenes:[scenes[0]]);
+    const options=[
+      opt('叫同学出来打球，天凉一点再去','社交 +4，心情 +3',()=>{
+        rememberHobby(l,'球类运动');l.stats.social+=4;l.stats.happy+=3;
+        return '你把时间往后挪了一个多钟头。临散场，最晚赶来的同学还问明天能不能接着用这块地。';
+      },2),
+      opt('把暑假作业先写一阵，不会的留着问','知识 +7',()=>{
+        l.stats.know+=7;
+        return '你先把能做的写了，几道卡住的夹了纸条。后来遇到同学，摊开本子正好从那页讲起。';
+      },2)
+    ];
+    if(village&&title===scenes[1][0])options.unshift(opt('先陪着写作业，下午再去找同学','上午留在家，社交 +3',()=>{
+      l.stats.social+=3;
+      return '有一页拖了半天，纸都快擦破了。你让家里小的那个把会做的先写完，下午出门前再给他看一次。';
+    }));
+    if(possible&&home<typical*1.12)options.push(opt(village?'早上帮家里装货，下午留给自己':town?'上午帮家里跑几趟，下午出去玩':'在家帮着买菜做饭，晚一点再出门',
+      '要空出几天上午，社交 +3',()=>{
+        l.stats.social+=3;
+        if(village){rememberHobby(l,'生活记账');return '你帮着把要带的东西装进筐。过秤时算错了一笔，大人把单子给你，从第一样重加了一次。';}
+        if(town)return '店还没全开，你照家里写的小单子跑了几家。下午碰见同学时，才想起来水还没喝。';
+        return '慢慢摸清了家里哪天最忙。出门前你先把饭盛好，热一热就能吃。';
+      },2));
+    const trip=home>=typical*1.48&&possible&&l.fam.estate.cash>=1800;
+    if(trip)options.push(opt('和家里去外地住两晚','家里出 1,800 元，心情 +5',()=>{
+      l.fam.estate.cash-=1800;l.stats.happy+=5;
+      return '家里定了两晚的房。第二天大家没赶早场，吃完早饭才出门。';
+    },2));
+    return dec(l,'youthProject',title,text,options);
+  }
   function growingUp(l,helpers){
     const {age,done}=l;
     const toddlerAge=childhoodPick(l,0x544f4444,[1,2,2]);
@@ -298,10 +368,12 @@
       return sceneDecision(l,'preschoolPlay',childhoodPick(l,3504,scenes),helpers);
     }
     if(age>=7&&age<=9&&!done.schoolLife&&age>=childhoodPick(l,3502,[7,8,9,Infinity])){
-      return sceneDecision(l,'schoolLife',childhoodPick(l,3505,schoolScenes),helpers);
+      return sceneDecision(l,'schoolLife',childhoodPick(l,3505,schoolScenes.filter(scene=>!scene.fits||scene.fits(l))),helpers);
     }
     if(age>=9&&age<=11&&!done.interest&&age>=childhoodPick(l,3501,[9,10,11,Infinity]))return interestDecision(l,helpers);
-    if([13,14,16].includes(age)&&!done.youthProject&&age>=childhoodPick(l,3503,[13,14,16,Infinity]))return youthDecision(l,helpers);
+    if([13,14,16,17].includes(age)&&!done.youthProject&&age>=childhoodPick(l,3503,[13,14,16,Infinity])){
+      return age>=16&&l.edu.stage==='hs'?summerDecision(l,helpers):youthDecision(l,helpers);
+    }
     return null;
   }
   function revisitOwnPlan(l,{dec,opt}){
@@ -525,8 +597,8 @@
     const investmentChange=G.CNFinance.year(l,log),{rentalIncome,propertyCost,carCost,valueChange}=G.CNAssets.year(l);
     let studentPay=0;if(!studying&&l.income>0&&l.studentDebt>0){studentPay=Math.min(l.studentDebt,Math.round(l.income*.08));l.studentDebt-=studentPay;}
     const worldCost=G.CNWorld.costs(l,daily,carCost);
-    const careerPostingCost=G.CNCareerArcs?.postingExpense(l)||0;
-    const essential=daily+rent+children+childcare+care+tuition+studentPay+propertyCost+carCost+worldCost+careerPostingCost;
+    const careerPostingCost=G.CNCareerArcs?.postingExpense(l)||0,pensionCost=G.CNPension.cost(l);
+    const essential=daily+rent+children+childcare+care+tuition+studentPay+propertyCost+carCost+worldCost+careerPostingCost+pensionCost;
     const received=pay+spousePay+support+tuitionSupport+campusPay+campusGrant+studentWork+loanFunding+rentalIncome+cohab.pay+careerRevenue;
     const {principal,interest,mortgagePay,assetIn,shortfallPay}=G.CNAssets.settleHousing(l,l.savings+received-essential,pay,log);
     const costs=essential+mortgagePay+shortfallPay;
@@ -535,25 +607,18 @@
     const balance=dependent?0:received+assetIn-expense;
     const savedRent=!campus&&independent&&(l.house||G.CNFamily.spouseHome(l))?Math.round(p.rent*12*(l.spouse?1.16:1)):0;
     l.savings+=balance;G.CNAssets.sync(l);
-    l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,children,childcare,childAllowance,cohabPay:cohab.pay,careerProjectPay:careerRevenue,careerPostingCost,worldCost,savedRent,care,tuition,mortgagePay,principal,interest,shortfallPay,assetIn,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
+    l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,children,childcare,childAllowance,cohabPay:cohab.pay,careerProjectPay:careerRevenue,careerPostingCost,pensionCost,worldCost,savedRent,care,tuition,mortgagePay,principal,interest,shortfallPay,assetIn,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
     if(!dependent&&(a===18||a%5===0))log(l,'money',`${l.year} 年的家庭账本：到账约${G.CNEngine.money(received-loanFunding)}，生活和还款约${G.CNEngine.money(expense)}。${balance>=0?'本年存下':'本年超支'}约${G.CNEngine.money(Math.abs(balance))}。`,'neutral','薪酬扣除、伴侣共同生活投入、租金、学费、照护和借款均为游戏估算，不对应真实政策或金融合同。');
     if(studying){G.CNAcademics?.year(l,log);G.CNAcademics?.beforeFinish(l,log);}
     const scheduledFinish=studying&&a===(l.flags.gradAge||22);
     if(scheduledFinish&&studyFunding)G.CNEducation.finishDegree(l,log);
     if(studying&&loanFunding>0&&scheduledFinish)log(l,'school',support>0?'家里分担了一部分求学费用，剩下的记为教育借款。你打算工作后慢慢还。':'你把这一学年尚未补足的求学费用记为教育借款，准备工作后慢慢还。','neutral');
-    if(a===1){
-      const birthdays=[
-        '周岁那天，大人在饭后拍了段小视频。镜头一直追着你跑，谁也没顾上摆姿势。',
-        '家里在晚饭时煮了几碗面。你把一根面条攥在手里，平时吃得最快的人反倒等着你慢慢吃。',
-        '有人在门框内侧划了条细线，写下今天的日期。后来每次路过，你都想用手摸摸那个记号。',
-        '周岁那天家人没能凑齐。看顾你的人用手机拍下你挥手的样子，等大家有空再发过去。'
-      ];
-      log(l,'family',childhoodPick(l,0x42445259,birthdays),'good');
-    }
-    if(a===16&&l.edu.stage==='voc')log(l,'school','实训课上，你第一次独立完成了一道工序。老师说，认真做事也是一种本事。','good');
-    if(a===19&&['univ','college','grad'].includes(l.edu.stage))log(l,'school',l.edu.campus?.lodging==='commute'?'课表夹在通学卡的卡套里。晚课散场时，你和同路的同学一起赶末班车。':'你住进宿舍，在食堂排队，在社团招新时犹豫，也开始和来自不同地方的人做朋友。','good');
-    if(a>=18&&a%12===0&&!confined){const c=culture[l.birthPref];log(l,'story',`一个想家的晚上，你忽然想吃${c[1]}。记忆里还有${c[2]}。`);}
-    if(a>=20&&a%11===0&&!confined&&l.pref!==l.birthPref&&G.CNSociety.parentsAlive(l))log(l,'family','你订好了回家的车票。车窗外的景色越来越熟悉，家人的消息也越来越密。','good');
+    G.CNEveryday?.birthday(l,log);
+    if(a===16&&l.edu.stage==='voc')log(l,'school',childhoodPick(l,0x564f4316,[
+      '实训课轮到你先做。老师看完第一遍，让你把拿工具的顺序换一下，省得中间再腾手。',
+      '课上要两个人一起交一件成品。走在前面的同学挺快，回来才发现，你们忘了在登记表上写名字。',
+      '下课前，老师留了一件刚拆下来的旧零件。旁边几个人围过来，等着看新件究竟和它差在哪儿。'
+    ]),'good');
     l.fam.siblings.forEach(s=>{const sa=s.age+a;if(s.alive!==false&&sa===18)log(l,'family',`家里的${s.sei||l.name.sei}${s.name}也成年了。饭桌上，你们开始聊起各自的打算。`);});
   }
   function contextualStory(l,group,pool){
@@ -576,7 +641,7 @@
     if(!l.alive)return [];
     return [
       {id:'exercise',label:l.age<18?'去操场动一动':'散步或锻炼',hint:'健康 +3，心情 +1',ok:l.age>=6,cost:0},
-      {id:'read',label:'读书学点新东西',hint:'知识 +1，心情 +1',ok:l.age>=6,cost:0},
+      {id:'read',label:'读书学点新东西',hint:'',ok:l.age>=6,cost:0},
       {id:'family',label:'和家人聊一会儿',hint:'社交 +4，心情 +2',ok:l.age>=6&&!G.CNMissingChild?.separated(l),cost:0},
       {id:'travel',label:l.age<18?'和同学出去走走':'给自己一个短假',hint:'心情 +6，花费 '+(l.age<18?'100':'1,200')+' 元',ok:l.age>=12,cost:l.age<18?100:1200},
       {id:'skill',label:'上一门技能课',hint:'知识 +2，获得课程作品，花费 2,000 元',ok:l.age>=18&&!l.retired&&l.flags.studyYear!==l.age&&!G.CNStudy.completedSkill(l,G.CNStudy.recommendedSkill(l).id),cost:2000},

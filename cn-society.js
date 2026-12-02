@@ -91,7 +91,7 @@
     if(parentsAlive(l)||l.fam.funeral?.length)return;const e=l.fam.estate,heirs=1+l.fam.siblings.filter(p=>p.alive).length;
     if(!e.cashSettled){const share=Math.round(e.cash/heirs);e.cashSettled=true;book(l,share);log(l,'family',`父母留下的存款按家人商定的份额分配，你继承了 ${G.CNEngine.money(share)}。`);}
     if (l.origin.settlement !== '城区' && /自建房|村里与家人合住的老屋/.test(l.fam.birthHome||l.fam.home) && e.homeValue > 0 && !e.homeSettled) {
-      if (!e.keptVillageHome) log(l,'family','家人把村里老屋的钥匙收好，商量由谁看顾。老屋保留作家里人回乡的住处。');
+      if (!e.keptVillageHome) log(l,'family','家里留着村里老屋，回去还有地方住。钥匙先交给附近的亲戚，托他们有空过去看看。');
       e.keptVillageHome=true;
       return;
     }
@@ -190,15 +190,22 @@
     };
     return d;
   }
-  function rememberParent(l,{dec,opt}){
-    if(l.age<6)return null;
-    const record=l.fam.remembrance?.find(row=>l.age>=row.age+1&&!l.done['rememberParent_'+row.key]);
-    if(!record)return null;
+  function rememberParent(l,log){
+    if(l.age<6)return;
+    const record=l.fam.remembrance?.find(row=>{
+      const lag=2+Math.floor(draw(l,0x4d454d31+row.age*29+(row.key==='mother'?50:0))*7);
+      return l.age>=row.age+lag&&!l.done['rememberParent_'+row.key];
+    });
+    if(!record)return;
+    l.done['rememberParent_'+record.key]=true;
     const who=parentTitle(record.key);
-    const text=record.choice==='kept'?'你翻东西时又找到'+record.memory+'。送别'+who+'以后，你一直把它收在这里。':'你经过一个熟悉的路口。以前'+who+'从这里回家，有时会停下来跟你说一会儿话。';
-    return dec(l,'rememberParent_'+record.key,'想起'+who+'的一天',text,[
-      opt('记下来，留给自己慢慢回看','心情 +3',()=>{l.stats.happy+=3;return '你找了页空纸，写下当时在哪儿、说了什么。写了几行，就把纸夹回本子里。';}),
-      opt('按平时的节奏过完这一天','心情 +2',()=>{l.stats.happy+=2;return '你把原来要做的事一件一件做完。走路时慢了一些，就让那段记忆陪你走了一程。';},2)]);
+    const scenes=[
+      '收拾旧书时，一张合影从夹页里掉下来。照片背面是'+who+'的字，写着那天去的是哪儿。',
+      '家里翻出一把备用钥匙。钥匙圈上还缠着'+who+'贴的胶布，写的是早就换掉的门牌号。',
+      '亲戚发来一张老照片，说好不容易找到了原图。那天大家都看镜头，只有'+who+'侧着脸，手里还端着没放下的碗。',
+      '翻旧衣服时摸出一张买菜的单子。'+who+'在「葱」后面又添了两个字，写的是「少买」。'
+    ];
+    log(l,'family',scenes[Math.floor(draw(l,0x4d454d32+record.age*37)*scenes.length)]);
   }
   function meet(l,source='朋友聚会'){
     normalize(l);if(G.CNCareerArcs?.confined(l)||l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age||l.partner||l.spouse||l.romance?.candidate)return false;
@@ -209,6 +216,7 @@
   }
   function year(l,log){
     normalize(l);const r=l.r;
+    rememberParent(l,log);
     l.fam.estate.cash+=Math.round(G.CNHousehold.currentIncome(l)*.07);
     for(const [i,s] of l.fam.siblings.entries()){
       const age=l.age+s.age,name=(s.sei||l.name.sei)+s.name;
@@ -262,7 +270,6 @@
   function decisions(l,{dec,opt,log}){
     normalize(l);const f=l.fam.funeral[0];
     if(f)return [funeralDecision(l,f,{dec,opt,log})];
-    const remembrance=l.choices.some(c=>c.age===l.age)?null:rememberParent(l,{dec,opt});if(remembrance)return [remembrance];
     const c=l.romance?.candidate;
     if(c){const can=c.confession||c.sex===G.CNQueer.partnerSex(l);return [dec(l,'relationship_'+l.age+'_'+l.romance.count,c.confession?'旧相识说出了心事':'愿意和这个人更进一步吗？',c.confession?`${c.name}等两个人单独说话时才开口：“我喜欢你。想了好一阵，还是想亲口跟你说。”`:`${c.name}刚讲完在${hometownLabel(c.hometown)}上学时的事。走到要分开的路口，对方问：“下回咱们单独约一次，算约会，可以吗？”`,[
       ...(can?[opt('试着认真交往','彼此了解，慢慢相处',l=>{if(c.confession)l.queer.openToBoth=true;beginRelationship(l,c);return `你答应和${c.name}交往。你们约好，有不舒服的事要坦诚地说。`;},2)]:[]),

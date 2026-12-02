@@ -25,28 +25,34 @@ assert.ok(farm.hobbies.includes('种养观察'));assert.ok(farm.stats.know>know)
 const shop=born(examples.local);
 setAge(shop,8);take(shop,'villageSkills',0);assert.ok(shop.hobbies.includes('生活记账'));
 for(const kind of ['oneAway','bothAway']){
-  for(const option of [0,1,2]){
-    const l=born(examples[kind]),f=l.villageFamily,home=l.birthCity;
+  const routes=new Set();
+  for(let seed=1;seed<1000&&routes.size<4;seed++){
+    const l=born(seed),f=l.villageFamily,home=l.birthCity;
+    if(f.kind!==kind)continue;
     const familyJobs=['father','mother'].map(k=>l.fam[k].job.title);
-    setAge(l,5);take(l,'villageBeforeSchool',option);
+    const notes=[];
+    setAge(l,5);V.year(l,(_life,_kind,text)=>notes.push(text));
     assert.ok(V.valid(l));assert.deepEqual(E.hydrate(E.serialize(l)).villageFamily,f);
-    if(option===0){
+    assert.equal(notes.length,1);routes.add(f.route);
+    assert.equal(l.birthCity,home);
+    if(f.route==='moved'){
       assert.equal(l.city,f.destination.city);assert.equal(l.rural,false);assert.equal(l.trail.at(-1).rural,false);
-      assert.ok(!l.employment.search);assert.equal(l.edu.stage,'baby');assert.equal(l.birthCity,home);
-      setAge(l,18);assert.match(V.summary(l),/随家人搬到/);
-      continue;
-    }
-    assert.equal(l.city,home);setAge(l,10);l.edu={stage:'elem',label:'小学',school:'乡镇小学'};
-    take(l,'villageReunion',option===1?0:1);
-    if(option===1) {
-      assert.equal(l.edu.stage,'elem');assert.equal(l.edu.school,f.destination.city+'某小学');assert.equal(l.rural,false);
+      assert.ok(!l.employment.search);assert.equal(l.edu.stage,'baby');
     }else{
-      assert.equal(l.edu.school,'乡镇小学');assert.equal(f.away.length,kind==='oneAway'?0:1);
-      assert.ok(!f.away.includes(f.returnedParent));assert.equal(l.fam[f.returnedParent].job.title,'镇上商店店员');
-      assert.notDeepEqual(['father','mother'].map(k=>l.fam[k].job.title),familyJobs);
+      assert.equal(l.city,home);
+      if(f.route==='returned'){
+        assert.equal(f.away.length,kind==='oneAway'?0:1);
+        assert.ok(!f.away.includes(f.returnedParent));assert.equal(l.fam[f.returnedParent].job.title,'镇上商店店员');
+        assert.notDeepEqual(['father','mother'].map(k=>l.fam[k].job.title),familyJobs);
+      }
     }
+    setAge(l,10);l.edu={stage:'elem',label:'小学',school:'乡镇小学'};
+    V.year(l,(_life,_kind,text)=>notes.push(text));
+    assert.equal(notes.length,1);
+    assert.ok(!E.pendingDecisions(l).some(d=>/villageBeforeSchool|villageReunion/.test(d.id)));
     assert.ok(V.valid(l));assert.equal(V.summary(E.hydrate(E.serialize(l))),V.summary(l));
   }
+  assert.deepEqual([...routes].sort(),['calls','moved','returned','visits']);
 }
 const bereaved=born(examples.bothAway);
 setAge(bereaved,5);for(const key of bereaved.villageFamily.away)bereaved.fam[key].alive=false;
