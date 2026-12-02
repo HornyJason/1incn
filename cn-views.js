@@ -9,8 +9,8 @@
     if(G.CNLocal.isDependent(l))return `<h3>家人撑起的日常</h3><p>你还在成长，日常开支由家庭承担。</p><dl class="famlist"><dt>父母当前年可支配收入</dt><dd>${m(G.CNHousehold.currentIncome(l))}</dd><dt>出生环境</dt><dd>${esc(l.origin.settlement)}</dd><dt>家庭底色</dt><dd>${esc(l.origin.family)}</dd></dl>`;
     const row=(title,value)=>`<div><span>${title}</span><b>${m(value)}</b></div>${title==='你的到账'&&f.severance?`<div><span>离职赔偿到账</span><b>${m(f.severance)}</b></div>`:''}`;
     const item=(title,key)=>f[key]?row(title,f[key]):'';
-    const received=item('家人资助返乡','moveSupport')+item('校内勤工助学','campusPay')+item('课余打工收入','studentWork')+item('假期实习报酬','internshipPay')+item('退回的日常支出','otherRefund')+item('校内困难补助','campusGrant')+item('旧书摊回款','marketIn')+item('零工收入','sideJobs')+item('成年子女分担家用','cohabPay')+item('收到彩礼','bridePriceIn')+item('收到陪嫁','dowryIn')+item('邻里和家事收入','homeStoryIn');
-    const extras=item('带孩子的开销','childcare')+item('子女大学生活费','childAllowance')+item('国际价格波动带来的开销','worldCost')+item('假期与异地交通','vacationCost')+item('邻里和家事开支','homeStoryOut')+item('旧书摊进货与摊费','marketOut')+item('支付彩礼','bridePriceOut')+item('支付陪嫁','dowryOut')+item('婚礼开支','weddingCost');
+    const received=item('家人资助返乡','moveSupport')+item('校内勤工助学','campusPay')+item('课余打工收入','studentWork')+item('假期实习报酬','internshipPay')+item('退回的日常支出','otherRefund')+item('校内困难补助','campusGrant')+item('旧书摊回款','marketIn')+item('零工收入','sideJobs')+item('职业项目与合作收入','careerProjectPay')+item('成年子女分担家用','cohabPay')+item('收到彩礼','bridePriceIn')+item('收到陪嫁','dowryIn')+item('邻里和家事收入','homeStoryIn');
+    const extras=item('带孩子的开销','childcare')+item('子女大学生活费','childAllowance')+item('国际价格波动带来的开销','worldCost')+item('假期与异地交通','vacationCost')+item('邻里和家事开支','homeStoryOut')+item('旧书摊进货与摊费','marketOut')+item('支付彩礼','bridePriceOut')+item('支付陪嫁','dowryOut')+item('婚礼开支','weddingCost')+item('职业项目及相关支出','careerProjectCost');
     return `<h3>${f.year} 年，家里的小账本</h3><p class="small muted">${esc(G.CNEconomy.locationName(l))} · ${esc(p.tier)} · 推进年份后更新</p><div class="cn-budget income">${row('你的到账',f.pay)}${received}${f.inheritance?row('继承遗产',f.inheritance):''}${f.spousePay?row('伴侣共同生活投入',f.spousePay):''}${f.support?row(f.tuitionSupport==null?'家庭求学支持':'父母给的生活费（每月约 '+E.money(f.support/12)+'）',f.support):''}${item('父母分担学费和住宿','tuitionSupport')}${f.loanFunding?row('教育借款到账',f.loanFunding):''}${f.rentalIncome?row('出租房租金到账',f.rentalIncome):''}${f.assetIn?row('出售资产净到账',f.assetIn):''}${f.investmentIn?row('资金账户取回',f.investmentIn):''}</div><div class="cn-budget">${row((l.spouse?'两人':'个人')+'吃饭、交通和日常',f.daily)}${f.rent?row(f.tuition?'学年住宿费':'住房租金',f.rent):''}${f.children?row('孩子的生活与学习',f.children):''}${f.care?row('父母照护',f.care):''}${f.tuition?row('学费',f.tuition):''}${f.mortgagePay?row('本年月供合计',f.mortgagePay):''}${item('偿还卖房后的差额','shortfallPay')}${f.studentPay?row('偿还教育借款',f.studentPay):''}${f.propertyCost?row('房产维护',f.propertyCost):''}${f.carCost?row('车辆使用与维护',f.carCost):''}${f.assetOut?row('购置资产及手续费',f.assetOut):''}${f.investmentOut?row('转入资金账户',f.investmentOut):''}${extras}${f.other?row('其他支出及选择',f.other):''}</div><p class="small muted">日常开支约每人每月 ${m(f.daily/(l.spouse?2:1)/12)}，住宿、孩子和还款另列。${f.savedRent?' 自住代替租房，本地同类租金约 '+m(f.savedRent)+' / 年。':''}</p><div class="cn-budget total">${row(f.balance>=0?'本年存下':'本年超支',Math.abs(f.balance))}${row('当前未还借款',l.debt)}${l.housingShortfall?row('其中：卖房后待还差额',l.housingShortfall):''}${row('资产净值（含房车）',E.assetTotals(l).netWorth)}</div>${f.valueChange?`<p class="small muted">本年房产估值变动：${f.valueChange>0?'+':''}${m(f.valueChange)}（未出售，不计入现金）</p>`:''}`;
   }
 
@@ -47,8 +47,26 @@
       <div class="mopts">${training}</div></details>`;
     return courses+workshop+services(l);
   }
+  function careerTrace(l){
+    const story=G.CNCareerArcs?.summary(l);
+    if(!story)return '';
+    const current=story.current;
+    const trail=episode=>{
+      const choices=l.choices.filter(c=>c.id.startsWith('careerArc_'+episode.id+'_'+episode.start+'_'));
+      return choices.length?'<ol class="cn-career-trace">'+choices.map(c=>'<li>'+c.age+' 岁 · '+esc(c.label)+'</li>').join('')+'</ol>':'';
+    };
+    const previous=story.history.map(row=>`<li><details><summary><strong>${esc(row.title)}</strong>
+      <small>${row.start}–${row.end} 岁 · ${esc(row.result)}</small></summary>${trail(row)}</details></li>`).join('');
+    const decisions=current?trail(current):'';
+    if(!current&&!previous)return '';
+    return `<details class="cn-move cn-career-history"><summary>我的职业经历</summary>${current?'<p class="small muted">正在经历</p><strong>'+esc(current.title)+'</strong>'+decisions:''}
+      ${previous?'<ol class="cn-career-trace">'+previous+'</ol>':''}</details>`;
+  }
   function workSpending(l){
     const button=assetButton,economy=G.CNEconomy;
+    const arc=G.CNCareerArcs?.summary(l),trace=careerTrace(l);
+    if(arc?.confined)return '<h4>目前在服刑</h4><p class="small muted">'+arc.until+' 岁可以重新安排住处和接下来的工作。目前没有工作工资。</p>'+trace;
+
     const seat=economy.homeCounty(l);
     const destinations=D.provinces.map(p=>({pref:p.name,city:p.cities[0]}));
     if((l.rural||l.countySeat||l.town)&&!destinations.some(p=>p.pref===l.pref&&p.city===l.city))destinations.unshift({pref:l.pref,city:l.city});
@@ -72,14 +90,14 @@
         +(local?'在本县域内通勤，已有的工作和学业可以继续。':l.retired?'退休安排照旧。':'原有工作结束，需在当地重新求职。');
       return button(esc(label)+' · '+E.money(cost),'moveCity',p,hint,!l.alive||l.savings+support<cost||l.flags.moveYear===l.age||economy.sameLocation(l,p));
     });
-    const job=l.job&&!l.retired?'<b>'+esc(l.job.title)+'</b><span>税前年收入 '+m(economy.earned(l))+'</span>':l.retired?'<b>退休生活</b>':'<b>暂无全职工作</b>';
+    const job=l.job&&!l.retired?'<b>'+esc(l.job.title)+'</b><span>'+(arc?.business?'经营年收入 ':'税前年收入 ')+m(economy.earned(l))+'</span>':l.retired?'<b>退休生活</b>':'<b>暂无全职工作</b>';
     const credential=G.CNEconomy.completedDegree(l);
     const skillNames=(l.skillCourses||[]).map(row=>G.CNStudy.skillById(row.id)?.name).filter(Boolean);
     const qualification='<p class="small muted">学历 '+esc(credential)+(skillNames.length?' · 已完成课程 '+esc(skillNames.join('、')):'')+'</p>';
     const searchStatus=l.employment?.searchStopped?'<p class="small muted">已停止自动求职。需要时可在这里重新开启。</p>':'';
     const resign=l.job&&!l.retired?button('辞去当前工作','resign',{},l.employment?.searchStopped?'辞职后停止领取工资，保持暂不求职。':'辞职后停止领取工资，进入本地求职。',!l.alive):'';
     const search=l.retired?'':`<div class="mopts">${button('重新找工作','jobSearch',{},l.job?'先保留目前的工作，比较岗位后选择入职。':'整理简历，比较岗位内容和薪资，选择一份工作。',!l.alive||!!l.employment?.gov||!!l.employment?.pending||l.flags.jobRequestAge===l.age)}${resign}</div>`;
-    return `<h4>当前工作</h4><div class="cn-asset-status">${job}</div>${qualification}${searchStatus}${search}<details class="cn-move"><summary>搬家与迁居</summary><p class="small muted">搬家后，租金和住房价格按新住处计算。自住房搬空后可以保留或出租。</p><div class="cn-asset-actions">${cities.join('')}</div></details>`;
+    return `<h4>当前工作</h4><div class="cn-asset-status">${job}</div>${qualification}${searchStatus}${search}${trace}<details class="cn-move"><summary>搬家与迁居</summary><p class="small muted">搬家后，租金和住房价格按新住处计算。自住房搬空后可以保留或出租。</p><div class="cn-asset-actions">${cities.join('')}</div></details>`;
   }
   function services(l,family=false){
     const rows=family?[
@@ -95,6 +113,7 @@
   }
   function assetSections(l){
     const daily={id:'daily',label:'学习日常',render:()=>dailySpending(l)};
+    if(G.CNCareerArcs?.confined(l))return [{id:'work',label:'工作迁居',render:()=>workSpending(l)}];
     if(l.age<18)return [daily];
     return [daily,
       {id:'work',label:'工作迁居',render:()=>workSpending(l)},

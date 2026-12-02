@@ -201,7 +201,7 @@
       opt('按平时的节奏过完这一天','心情 +2',()=>{l.stats.happy+=2;return '你把原来要做的事一件一件做完。走路时慢了一些，就让那段记忆陪你走了一程。';},2)]);
   }
   function meet(l,source='朋友聚会'){
-    normalize(l);if(l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age||l.partner||l.spouse||l.romance?.candidate)return false;
+    normalize(l);if(G.CNCareerArcs?.confined(l)||l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age||l.partner||l.spouse||l.romance?.candidate)return false;
     const old=l.friends.find(p=>p.alive&&p.sex===l.sex&&Math.abs(p.ageDiff)<=10&&l.age>=firstSeen(p));
     const confession=old&&l.r.chance(.05),sex=confession?l.sex:G.CNQueer.partnerSex(l);
     l.romance=l.romance||{};l.romance.proposal=false;l.romance.candidate={name:confession?old.name:full(l,sex,1001+l.age*7+(l.romance.count||0)),sex,ageDiff:0,alive:true,source,role:confession?old.role:undefined,contactId:confession?old.id:undefined,confession:!!confession};

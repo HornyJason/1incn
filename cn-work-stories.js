@@ -147,5 +147,5 @@
     const context='你现在做'+job.title+'。'+lead;
     return [dec(l,id,title,context,options)];
   }
-  G.CNWorkStories={advancement,forJob};
+  G.CNWorkStories={advancement,forJob,category:l=>l.job?category(l):''};
 })(typeof window!=='undefined'?window:globalThis);

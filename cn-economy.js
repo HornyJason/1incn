@@ -111,7 +111,7 @@
   function earned(l){
     if(!l.job||l.retired)return Math.round(l.income);
     const studyFactor=G.CNStudy.active(l)?.7:1;
-    return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1));
+    return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1)*(G.CNCareerArcs?.workPayFactor(l)??1));
   }
   const takeHome=l=>Math.round(earned(l)*(l.job&&!l.retired?.9:1));
   G.CNEconomy={profile,address,birthAddress,validTown,parentAddress,completedDegree,payQuote,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
