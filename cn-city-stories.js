@@ -124,6 +124,18 @@
     foodMap:{since:2016,title:'老摊搬了，常客还在原地找',urban:'周末市集搬了场地。摊主已经把货摆好了，熟客却还在老入口打电话，问现在要从哪个门进。',rural:'赶集的摊子往里挪了一排。头回来的人以为走到头了，摆菜的阿姨请你帮忙在路口留个指路的牌。',routes:[
       ['把公交站和入口画清楚','你拿草稿试着带人走了一遍，发现入口旁的箭头需要掉个方向。','市集下月还要换位置，希望你接手摊位指引。','社区导览','市集导览助理'],
       ['走一圈，核对大家的开摊时间','你从最早出摊的人问起，把夏天和冬天的不同营业时间都留在表里。','有人邀请你做商户联络。','摊位联络','商户联络专员']]},
+    busStop:{since:2015,title:'老站牌还没揭，车已经不来了',
+      urban:'小区边的公交站要挪到下一个路口。新站有遮雨棚，旧站还有人照常等车。站务人员请居民帮着看看哪块指路牌最容易看漏。',
+      rural:'进镇的小巴换了上车的地方。司机贴过一次通知，赶早班的人还是在原地等。镇上的客运点想找人走一遍，看看通知该挂在哪里。',
+      routes:[
+        ['从老站走到新站，画出两个拐弯','你从等车的人会站的地方走了一遍，才知道原来的箭头被广告牌遮住了。','客运点要换几处站牌图，请你帮忙看新稿。','公交路线记录','客运指引助理'],
+        ['问经常坐这趟车的人还在哪里等','你记下几段不同的上班时间。站务人员把最容易迟到的一班单独写大，贴在旧站醒目的地方。','客运点想把站点通知给几个常通勤的单位，请你帮着联系。','站点联络','客运站乘客服务员']]},
+    schoolHall:{since:2012,title:'礼堂借到了，还差一桌人发东西',
+      urban:'学校周末把礼堂借给几个附近的小组。有人带了纸笔、有人带了盖章的证明，两边都把东西搁在入口，来的人不知道先拿哪件。',
+      rural:'镇里的学校放假，礼堂借出来办活动。几个村带来的桌椅堆在同一扇门前，最早到的人正问从哪边进。',
+      routes:[
+        ['把入口分成报到和领用两队','你先留出一个空口让人过，再把两张桌分别搬到队头。来晚的人也能直接找到该站哪儿。','学校下次办活动想沿用这套入口安排，请你协助看一次现场。','活动场地布置','活动场地协管员'],
+        ['和带队的人约好各组先到哪扇门','你逐个确认了到场时间。迟到的那几个人没有白跑，按你写的路线从侧门进来了。','场地方下月还有一次活动，想请熟悉各组的人帮忙排时间。','活动报到','现场活动助理']]},
     sportsDay:{since:2015,title:'几支球队凑不出同一个下午',urban:'小区约好了周末打比赛。排到第三场时才发现，有人刚下夜班，有人必须在四点前接孩子，原来的表用不了。',rural:'几个村约好周末打球。上回有人下工赶到时比分已经报完了，这次大家想在赛前先问一遍什么时候能到。',routes:[
       ['做一份人人看得懂的赛程','你先问清大家能来的时段，再把候补也排进表里。','这次赛程很顺，有场馆请你协助办下一轮比赛。','赛事安排','场馆活动助理'],
       ['负责联络报名和替补','你给临时缺人的队伍找到替补，也让第一次上场的人知道该去哪里集合。','办活动的人记住了你，问你要不要负责赛事联络。','活动联络','赛事联络助理']]}
@@ -216,19 +228,23 @@
       if(l.age-last.age<8)return null;
     }
     if(l.age<20||l.age>68||entered.length>=2)return null;
-    if(G.CNQueer.draw(l.seed,92019+l.age*7919)>=.13)return null;
     const available=(key,project)=>l.year>=project.since&&!entered.some(c=>c.id.startsWith(prefix+key+'_'));
     const interest=G.CNEducation.interests(l);
     const majorId=l.flags.major||interest?.major.id;
+    const repairTraining=['engineering','technical','mechanical'].includes(majorId)||/维修|机修|机电|装配|设备/.test(l.job?.title||'');
+    const repairAge=26+Math.floor(G.CNQueer.draw(l.seed,0x52455031)*20);
+    const repairOpening=!l.rural&&repairTraining&&l.age===repairAge&&
+      available('repairs',projects.repairs)&&G.CNQueer.draw(l.seed,0x52455032)<.20;
+    if(!repairOpening&&G.CNQueer.draw(l.seed,92019+l.age*7919)>=.13)return null;
     const villageCareer={engineering:'machineQueue',technical:'machineQueue',business:'sharedOrders',design:'produceGrade',education:'parcel'};
     const careerKey=l.rural?villageCareer[majorId]:'career-'+majorId;
     const careerProject=projects[careerKey];
     const personal=careerProject&&available(careerKey,careerProject)&&G.CNQueer.draw(l.seed,0x50524a34+l.age*7717)<.4;
     const regional=!l.countySeat&&!l.town&&entries.find(([key,p])=>p.city===l.city&&(!l.rural||p.villageWork)&&available(key,p));
-    const pool=l.rural?Object.keys(villageProjects).concat('parcel'):Object.keys(variedProjects).concat('repairs');
+    const pool=l.rural?Object.keys(villageProjects).concat('parcel'):Object.keys(variedProjects);
     const general=pool.filter(key=>available(key,projects[key]));
     const generic=general[Math.floor(G.CNQueer.draw(l.seed,0x56415259+l.age)*general.length)];
-    const key=personal?careerKey:regional?.[0]||generic;
+    const key=repairOpening?'repairs':personal?careerKey:regional?.[0]||generic;
     if(!key)return null;
     const p=projects[key];
     const options=p.routes.map(([label,result],i)=>kit.opt(label,i===0?'知识 +5，来年可能接到新的邀请':'社交 +3，来年可能接到新的邀请',l=>{

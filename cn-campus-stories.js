@@ -136,10 +136,13 @@
     ])];
   }
   function roommate(l,{dec,opt}){
-    if(!inSchool(l)||!l.edu.campus||l.edu.campus.lodging!=='dorm'||l.age<=(l.edu.funding?.startAge??18))return null;
+    if(!inSchool(l)||l.edu.campus?.lodging!=='dorm')return null;
+    const start=l.edu.funding?.startAge??18;
+    const dormYear=Math.min(start+(draw(l,0x444f5259)<.7?2:3),(l.flags.gradAge||22)-1);
     const key='campusDorm',c=l.choices.find(x=>x.id===key);
     let contact=l.friends.find(x=>x.id==='campus-roommate');
     if(!c&&!l.done[key]){
+      if(l.age<Math.max(start+2,dormYear))return null;
       const pool=[...sharedDorm,...sexDorm[l.sex]],x=pool[Math.floor(draw(l,0x444f524d)*pool.length)];
       return [dec(l,key,x[0],x[1],[
         opt(x[2],'认识一个室友，以后还有交集',()=>{
@@ -150,7 +153,7 @@
         opt(x[3],'先照顾自己的安排',()=>{l.stats.happy+=2;return x[5];})
       ])];
     }
-    if(!l.done.campusDormLater&&contact?.alive&&c&&l.age>=c.age+2&&G.CNEngine.sameHome(l)===false&&draw(l,0x444f524e)<.65){
+    if(!l.done.campusDormLater&&contact?.alive&&c&&l.age>=c.age+1&&G.CNEngine.sameHome(l)===false&&draw(l,0x444f524e)<.65){
       return [dec(l,'campusDormLater','室友问你要不要看看单位的招聘',contact.name+'发来一张招聘截图：“我实习这组下个月招应届生。你要是还想留在这儿，我先帮你问问。”',[
         opt('约个时间去看看','这座城求职时可看室友推荐的岗位',()=>{
           l.flags.dormReferral={pref:l.pref,city:l.city,age:l.age};contact.lastContactAge=l.age;

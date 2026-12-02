@@ -50,11 +50,13 @@ student.edu={stage:'univ',label:'本科在读',campus:{pref:'内蒙古自治区'
 student.flags.gradAge=22;
 assert.equal(CNCampusStories.decisions(student,kit),null);
 setAge(student,19);
+assert.equal(CNCampusStories.decisions(student,kit),null);
+setAge(student,21);
 const dorm=CNCampusStories.decisions(student,kit)[0];assert.equal(dorm.id,'campusDorm');
 assert.ok(dorm.options.every(o=>o.apply instanceof Function));
 const delayed=setAge(revive(student),20);delayed.edu.funding.startAge=20;
 assert.equal(CNCampusStories.decisions(delayed,kit),null);
-student.edu.trip={pref:'四川省',city:'成都',scene:1,detail:'馆子坐满了',age:19};
+student.edu.trip={pref:'四川省',city:'成都',scene:1,detail:'馆子坐满了',age:21};
 const travel=CNCampusStories.decisions(student,kit)[0];
 assert.match(travel.text,/拼桌认识/);assert.match(travel.text,/还能试着交往吗/);
 assert.equal(travel.id,'campusTrip');

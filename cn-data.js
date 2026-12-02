@@ -83,7 +83,7 @@
         ['用户调研助理',1.46,'市场调查公司'],['产品摄影师',1.34,'品牌电商公司'],['商务采购员',1.34,'商贸企业'],
         ['培训项目专员',1.34,'职业培训公司'],['博物馆展览助理',1.29,'展览服务公司'],['精算数据助理',1.51,'保险公司']]
     },
-    focus: {'平衡':{},'学习':{know:.3,happy:-.25},'健康':{health:1.4,happy:.3},'事业':{know:0,health:-.6,happy:-.3},'家人':{social:1.4,happy:.8},'兴趣':{happy:1.3,know:.1}},
+    focus: {'平衡':{},'学习':{happy:-.25},'健康':{health:1.4,happy:.3},'事业':{know:0,health:-.6,happy:-.3},'家人':{social:1.4,happy:.8},'兴趣':{happy:1.3,know:.1}},
     sources: [
       {title:'国务院关于调整城市规模划分标准的通知',url:'https://www.ndrc.gov.cn/xwdt/ztzl/xxczhjs/ghzc/201605/t20160509_971910.html',use:'异省志愿只从设有样本高校的大城市、特大城市和超大城市中抽取。'},
       {title:'中华人民共和国劳动法',url:'https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_d9aa750028b14b99a776cb93726a360d.html',use:'从未升入高中的角色年满 16 岁起，可在游戏中入职。'},

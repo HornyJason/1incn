@@ -31,7 +31,9 @@ assert.equal(CNCampusStories.holidayOption(poor,kit.opt),null);
 const roommateTitles={F:new Set(),M:new Set()};
 for(const sex of ['F','M'])for(let seed=0;seed<110;seed++){
   const l=student(seed,sex);
-  const d=E.pendingDecisions(l)[0];assert.equal(d.id,'campusDorm');
+  assert.ok(!E.pendingDecisions(l).some(d=>d.id==='campusDorm'));
+  age(l,CNQueer.draw(seed,0x444f5259)<.7?20:21);
+  const d=CNCampusStories.decisions(l,kit)[0];assert.equal(d.id,'campusDorm');
   roommateTitles[sex].add(d.title);choose(l,d,/.+/);
   assert.equal(revive(l).friends.find(f=>f.id==='campus-roommate').sex,sex);
 }

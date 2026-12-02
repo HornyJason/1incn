@@ -12,7 +12,12 @@
     const button=$('#'+id),menu=document.createElement('div');menu.className='cn-select-menu';menu.id=id+'List';menu.role='listbox';menu.setAttribute('aria-label',button.getAttribute('aria-label'));menu.hidden=true;button.setAttribute('aria-controls',menu.id);button.parentElement.append(menu);
     menu.innerHTML=items.map(([value,label])=>`<button type="button" role="option" data-value="${esc(value)}" aria-selected="false">${esc(label)}<span aria-hidden="true">✓</span></button>`).join('');
     const choices=[...menu.querySelectorAll('button')];
-    const update=value=>{button.value=value;button.innerHTML=esc(items.find(i=>i[0]===value)?.[1]||items[0][1])+'<span aria-hidden="true">⌄</span>';choices.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.value===value)));};
+    const update=value=>{
+      button.value=value;
+      const [,label,selectedLabel]=items.find(item=>item[0]===value)||items[0];
+      button.innerHTML=esc(selectedLabel||label)+'<span aria-hidden="true">⌄</span>';
+      choices.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.value===value)));
+    };
     const open=()=>{closeMenus();menu.hidden=false;button.setAttribute('aria-expanded','true');};
     button.onclick=()=>{if(menu.hidden)open();else closeMenus();};
     button.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();open();(choices.find(b=>b.dataset.value===button.value)||choices[0]).focus();}};
@@ -69,7 +74,7 @@
   $('#openingForm').onsubmit=e=>{e.preventDefault();newLife({pref:$('#openingProvince').value,opening:$('#openingStory').value});};
   $('#btnResume').onclick=()=>{try{openLife(store.get('current',null));}catch(e){toast(e.message||'存档无法读取，可以重新出生。');}};
   $('#btnStart').onclick=()=>{const sei=$('#inSei').value.trim(),mei=$('#inMei').value.trim();if(!sei||!mei){toast('请填写姓氏和名字。');return;}S.life.name.sei=sei;S.life.name.mei=mei;S.life.fam.father.sei=sei;S.life.started=true;S.paused=false;S.progress=0;save();go('life');};
-  selectWidget('selFocus',Object.keys(D.focus).map(n=>[n,n]),value=>{if(!S.life?.alive||S.life.age<6)return;S.life.focus=value;save();});
+  selectWidget('selFocus',Object.keys(D.focus).map(n=>[n,n==='学习'?'学习（每年知识 +1）':n,n]),value=>{if(!S.life?.alive||S.life.age<6)return;S.life.focus=value;save();});
   $('#chkAuto').onchange=e=>{S.auto=e.target.checked;store.set('auto',S.auto);if(S.auto&&!$('#modal').open&&S.life?.alive){processChoices();save();renderLife();}};
   S.auto=!!store.get('auto',false);$('#chkAuto').checked=S.auto;
   $$('[data-speed]').forEach(b=>b.onclick=()=>{S.speed=Number(b.dataset.speed);$$('[data-speed]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b));});});

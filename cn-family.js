@@ -187,6 +187,7 @@
       if(age>=24&&age<=45&&!k.grandchild&&r.chance(.06)){const sex=r.chance(.5)?'M':'F';k.grandchild={name:l.name.sei+r.pick(G.CN_DATA.given[sex]),sex,birthAge:l.age};log(l,'family',`${k.name}家迎来了孩子${k.grandchild.name}，你成了祖辈。`,'good');}
       if(l.retired&&l.age>=(G.CNRaising?.retireAge(l)??0)+1&&k.grandchild&&l.age-k.grandchild.birthAge<=6&&!k.careChecked){k.careChecked=true;if(draw(l,0x51a6bf+k.birthAge*97+i*31)<.5&&!s.care&&!l.flags.livingWithChild)s.care={childId:k.id,name:k.name,pref:k.pref||l.pref,city:k.city||l.city,grandchild:k.grandchild.name,dueAge:l.age};}
     }
+    if(G.CNSociety.bereaved(l))return;
     for(const [i,b] of l.fam.siblings.entries()){const age=l.age+b.age;if(b.alive!==false&&!b.married&&age>=22&&age<=45&&r.chance(.08)){b.married=true;const name=(b.sei||l.name.sei)+b.name;enqueue(l,'sibling_'+i,name,'兄弟姐妹婚礼',`${name}要结婚了，邀请你去喝喜酒。`);}}
     if(l.age>=23&&l.age<=45&&!l.flags.friendWeddingGift&&r.chance(.08)){const f=l.friends.find(f=>f.alive);if(f){l.flags.friendWeddingGift=true;f.married=true;enqueue(l,'friend_once',f.name,'朋友婚礼',`朋友${f.name}发来喜讯，邀请你参加婚礼。`);}}
   }
@@ -200,22 +201,24 @@
     if(c&&(c.dueAge==null||!l.choices.some(row=>row.age===l.age)))return [dec(l,'grandcare_'+c.childId+'_'+l.age,`${c.name}想请你帮忙带孩子`,`${c.name}打来电话：“我得回去上班了。${c.grandchild}白天没人看。你愿不愿来${c.city}住？先商量住多久，别把你的事也耽误了。”`,[
       opt(l.spouse?'和伴侣商量好，一起搬过去':'答应，搬过去帮忙照顾','搬到儿女家同住',l=>{const together=!!l.spouse;G.CNCareer.relocate(l,c.pref,c.city);l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');G.CNAssets.sync(l);l.flags.livesWithParents=false;l.flags.livingWithChild={id:c.childId,name:c.name,pref:c.pref,city:c.city};if(l.spouse){l.spouse.pref=c.pref;l.spouse.city=c.city;}s.care=null;return `你${together?'和伴侣一起':''}搬到了${c.city}的${c.name}家，开始帮忙照顾${c.grandchild}。原来的住处先保留下来，新的日常慢慢展开。`;}),
       opt('暂时不搬，按自己的节奏探望','保留目前的住处',l=>{s.care=null;return '你说明了自己的身体和生活安排，决定暂时不搬家。你们约好，有空时再去探望。';},2)])];
-    const p=s.pendingGifts[0];
+    const giftAt=s.pendingGifts.findIndex(p=>p.id.startsWith('college_')||!G.CNSociety.bereaved(l));
+    const p=s.pendingGifts[giftAt];
+    const removeGift=()=>s.pendingGifts.splice(giftAt,1);
     const child=p&&l.kids.find(k=>k.nextStep&&p.id==='college_'+k.id);
     if(child){
       const f=child.nextStep;
       if(f.route==='study'){
-        const finish=monthly=>{f.monthlyAllowance=monthly;f.support=monthly?'funds':'own';s.pendingGifts.shift();};
+        const finish=monthly=>{f.monthlyAllowance=monthly;f.support=monthly?'funds':'own';removeGift();};
         const options=G.CNRaising?.allowanceOptions(l,child,opt,finish)||[1200,800,400,0].map(monthly=>opt(monthly?'每月给 '+money(monthly)+' 生活费':'由孩子自行安排生活费',
           monthly?'每学年最多 '+money(monthly*12)+'，按实际积蓄结算':'可以申请补助或利用课余时间打工',()=>{
-            f.monthlyAllowance=monthly;f.support=monthly?'funds':'own';s.pendingGifts.shift();
+            f.monthlyAllowance=monthly;f.support=monthly?'funds':'own';removeGift();
             return monthly?'你和'+child.name+'一起算了伙食和交通，约定每月给 '+money(monthly)+' 生活费。':'你和'+child.name+'把账算了一遍。孩子打算先问学校的勤工助学岗位，有变化再一起商量。';
           },monthly===800?2:1));
         return [dec(l,'gift_'+p.id,'选一份给'+child.name+'的大学生活费',p.text,options)];
       }
       const fee=amounts(l)[0],yearly=allowance(f);
       const options=[];
-      const finish=how=>{f.support=how;s.pendingGifts.shift();};
+      const finish=how=>{f.support=how;removeGift();};
       if(l.savings>=fee)options.push(opt('按预算资助第一份用具',`现在送 ${money(fee)}`+(yearly?`，此后每年最多 ${money(yearly)}，至${f.route==='study'?'毕业':'出师'}，按可用积蓄量力给付`:'，以后的生活费由孩子自己安排'),l=>{
         if(!gift(l,{id:child.id,name:child.name},fee,p.kind)){finish('own');return '临出门重新核对预算，你们决定先各自安排，不勉强出钱。';}
         finish('funds');return '你把预算说清楚，让'+child.name+'自己挑最先用得上的东西。';
@@ -227,7 +230,7 @@
       },2));
       return [dec(l,'gift_'+p.id,p.kind+' · 自己选的路',p.text,options)];
     }
-    if(p){const options=amounts(l).filter(n=>n<=l.savings).map((n,i)=>opt(`包 ${money(n)} 红包`,'量力而行，送上祝福',l=>{s.pendingGifts.shift();const ok=gift(l,{id:p.id,name:p.name},n,p.kind);return ok?`你给${p.name}包了 ${money(n)} 红包，认真送上这份祝福。`:'你重新看了看预算，决定先送上祝福。';},i===0?3:1));options.push(opt('先送上祝福，暂时不包红包','保留日常生活的预算',l=>{s.pendingGifts.shift();return `你向${p.name}送上祝福，说明这次先不包红包。心意也留在了认真说出口的话里。`;}));return [dec(l,'gift_'+p.id,p.kind+' · 婚礼前要不要包红包',p.text,options)];}
+    if(p){const options=amounts(l).filter(n=>n<=l.savings).map((n,i)=>opt(`包 ${money(n)} 红包`,'量力而行，送上祝福',l=>{removeGift();const ok=gift(l,{id:p.id,name:p.name},n,p.kind);return ok?`你给${p.name}包了 ${money(n)} 红包，认真送上这份祝福。`:'你重新看了看预算，决定先送上祝福。';},i===0?3:1));options.push(opt('先送上祝福，暂时不包红包','保留日常生活的预算',l=>{removeGift();return `你向${p.name}送上祝福，说明这次先不包红包。心意也留在了认真说出口的话里。`;}));return [dec(l,'gift_'+p.id,p.kind+' · 婚礼前要不要包红包',p.text,options)];}
     return childDecisions(l,{dec,opt});
   }
   const weddingDraw=(l,n)=>draw(l,0x287cb31+(l.partner.sinceAge||0)*59+n);
@@ -308,13 +311,18 @@
   function weddingPlan(l,terms){
     const pay=l.sex==='M'?terms.bridePrice:terms.dowry;
     const mode=l.age<=75?'loan':'cash';
-    let home=null,car=null,available=true,otherShortfall=0;
+    let home=null,car=null,available=true,canPayMortgage=true,otherShortfall=0;
     if(l.sex==='M'){
       if(terms.home&&!l.properties.some(p=>p.use==='self'&&here(l,p))){
         const vacant=l.properties.find(p=>p.use==='vacant'&&here(l,p));
-        const q=G.CNAssets.quote(l,'small',mode);
-        home=vacant?{action:'useHome',args:{id:vacant.id,use:'self'},cost:0,label:'把空置住房改为自住'}:{action:'buyHome',args:{size:'small',mode,use:'self'},cost:q.down+q.fees,label:mode==='loan'?'购房首付及手续费':'全款购房及手续费'};
+        const cash=G.CNAssets.quote(l,'small','cash');
+        const loan=G.CNAssets.quote(l,'small','loan');
+        const canBorrow=G.CNAssets.canFinance(l,loan,'self');
+        const homeMode=mode==='cash'||!canBorrow&&l.savings>=cash.down+cash.fees?'cash':'loan';
+        const q=homeMode==='cash'?cash:loan;
+        home=vacant?{action:'useHome',args:{id:vacant.id,use:'self'},cost:0,label:'把空置住房改为自住'}:{action:'buyHome',args:{size:'small',mode:homeMode,use:'self'},cost:q.down+q.fees,label:homeMode==='loan'?'购房首付及手续费':'全款购房及手续费'};
         available=!!vacant||l.properties.length<5;
+        canPayMortgage=!!vacant||homeMode==='cash'||canBorrow;
       }
       if(terms.car&&!l.car){const c=G.CNAssets.cars[0];car={action:'buyCar',args:{id:c.id},cost:c.price,label:'全款买二手代步车'};}
     }else{
@@ -326,12 +334,13 @@
       otherShortfall=Math.max(0,terms.bridePrice+homeCost+carCost-otherBudget);
     }
     const shortfall=Math.max(0,pay+(home?.cost||0)+(car?.cost||0)-Math.max(0,l.savings));
-    return {home,car,pay,shortfall,otherShortfall,available,ready:available&&shortfall===0&&otherShortfall===0};
+    return {home,car,pay,shortfall,otherShortfall,available,canPayMortgage,ready:available&&canPayMortgage&&shortfall===0&&otherShortfall===0};
   }
   function weddingBudget(l,plan){
     const details=[plan.home,plan.car].filter(Boolean).map(p=>p.label+(p.cost?' '+weddingMoney(p.cost):''));
     if(plan.pay)details.push(`你需准备${l.sex==='M'?'彩礼':'陪嫁'} ${weddingMoney(plan.pay)}`);
     if(!plan.available)details.push('名下房产已满，暂时无法购置婚房');
+    if(!plan.canPayMortgage)details.push('这份月供超过目前收入能承担的金额');
     if(plan.shortfall)details.push(`你的积蓄还差 ${weddingMoney(plan.shortfall)}`);
     if(plan.otherShortfall)details.push(`男方的预算还差 ${weddingMoney(plan.otherShortfall)}`);
     return details.join('，')||'双方可以按这份方案安排';

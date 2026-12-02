@@ -107,49 +107,86 @@
     if(sibling)return {sender:(sibling.sei||l.name.sei)+sibling.name,said:parent[0]+'今天走了。'};
     return {sender:'家里的亲友',said:'你'+parent+'今天去世了。'};
   }
-  function onParentDeath(l,key,log){
+  function deathCause(l,age,salt){
+    const causes=age>=80?['年事已高，身体慢慢衰弱','感染后病情突然加重','夜里突发心脏病']:
+      age>=50?['突发脑出血','急病送医，没能抢救过来','心脏病突然发作']:
+      ['急病送医，没能抢救过来','遇到交通事故','病情恶化，没能抢救过来'];
+    return causes[Math.floor(draw(l,0x44454154+l.age*71+salt)*causes.length)];
+  }
+  function noteBereavement(l){
     l.flags.familyCrisisAge=l.age;
-    const p=l.fam[key],who=parentTitle(key);
-    const mode=l.age<18||l.flags.livesWithParents?'home':draw(l,0x454e4400+l.age+(key==='father'?600:0))<.55?'call':'line';
-    l.fam.funeral.push({key,age:l.age,name:p.name,mode});
+    l.flags.lastBereavementAge=l.age;
+  }
+  const bereaved=l=>l.age-(l.flags.lastBereavementAge??-10)<2||l.fam.funeral?.some(f=>l.age-f.age<2);
+  function onParentDeath(l,key,log){
+    noteBereavement(l);
+    const p=l.fam[key],who=parentTitle(key),salt=key==='father'?600:0;
+    const mode=l.age<18||l.flags.livesWithParents?'home':draw(l,0x454e4400+l.age+salt)<.55?'call':'line';
+    const cause=G.CNParentCare?.terminal(l,key)?'癌症晚期，病情恶化':deathCause(l,p.deathAge,salt);
+    l.fam.funeral.push({key,age:l.age,name:p.name,mode,cause});
     if(G.CNMissingChild?.separated(l))return;
     const {sender,said}=deathNotice(l,key);
     const text=mode==='home'?who+'去世了，享年 '+p.deathAge+' 岁。':
       sender+(mode==='call'?'打来电话':'发来一条消息')+'：“'+said+'”';
-    log(l,'family',text,'bad');
+    log(l,'family',text+' '+cause+'。','bad');
+  }
+  function onRelativeDeath(l,key,name,deathAge,log){
+    noteBereavement(l);
+    const cause=deathCause(l,deathAge,key.length*53);
+    l.fam.funeral.push({key,age:l.age,name,mode:'home',cause});
+    l.stats.happy-=key.startsWith('sibling-')?5:10;
+    log(l,'family',name+'去世了，'+deathAge+' 岁。'+cause+'。','bad');
   }
   function funeralDecision(l,f,{dec,opt,log}){
-    const who=parentTitle(f.key);
-    const {sender,said}=deathNotice(l,f.key);
+    const isParent=f.key==='father'||f.key==='mother';
+    const who=isParent?parentTitle(f.key):f.name;
+    const {sender,said}=isParent?deathNotice(l,f.key):{sender:'家里人',said:''};
     const mode=f.mode||(l.age<18||l.flags.livesWithParents?'home':'call');
+    const away=isParent&&!G.CNEngine.sameHome(l)&&l.age>=18;
     const variant=Math.floor(draw(l,0x4300b34+f.age+(f.key==='father'?1000:0))*3);
     const memories=f.key==='father'?['衣袋里反复折过的公交时刻表','那个被修过几回的搪瓷杯','一张一直压在玻璃下面的合影']:['电话里留过的一段叮嘱','夹着旧价签的菜谱','针线盒旁那把总放在原位的剪刀'];
     const episode=l.fam.parentCare;
     const memory=(episode?.key===f.key&&episode.memory)||memories[variant];
-    const when=f.age===l.age?'今天':'前些天';
-    const message=said.replace('今天',when);
-    const recentCare=episode?.key===f.key&&episode.type==='late'&&episode.lastYear===f.age;
-    const setting=mode==='home'?sender+'把你叫到跟前，说'+who+'已经去世了。其他家人还在商量什么时候来送别。':
-      sender+(mode==='call'?'打来了电话。':'发来一条消息。');
-    const text=(recentCare?'你手机里还存着'+who+'下周复诊的预约。':'')+setting;
-    const opening=['你现在身边有人吗？','有件事得跟你说。','你找个地方坐下来，听我慢慢说。'][variant];
+    const recentCare=isParent&&episode?.key===f.key&&episode.type==='late'&&episode.lastYear===f.age;
+    const cause=f.cause||(recentCare?'癌症晚期，病情恶化':
+      isParent?deathCause(l,l.fam[f.key].deathAge??l.fam[f.key].age0+f.age,variant):'病情突然恶化');
+    const message=said.replace('今天',f.age===l.age?'今天':'前些天');
+    const opening=['你现在身边有人吗？','有件事得跟你说。','你先找个地方坐一下。'][variant];
+    const question='家里在等你一起定，告别仪式怎么办。';
+    const text=(recentCare?'手机里还存着'+who+'下周复诊的预约。':'')+
+      who+'去世了。'+cause+'。'+question;
     const finish=(choice,fee)=>{
-      l.fam.funeral.shift();
+      l.fam.funeral.shift();noteBereavement(l);
       if(l.age<18)l.fam.estate.cash=Math.max(0,l.fam.estate.cash-fee);
       else l.savings-=fee;
-      l.fam.remembrance=l.fam.remembrance||[];
-      l.fam.remembrance.push({key:f.key,age:l.age,choice,memory});
+      if(isParent){
+        l.fam.remembrance??=[];
+        l.fam.remembrance.push({key:f.key,age:l.age,choice,memory});
+      }
       estate(l,log||(()=>{}));
     };
+    const travel=away?1800:0,small=4500+travel,large=11000+travel;
+    const help=Math.min(1600,Math.max(0,Math.round(l.savings)));
     const options=l.age<18?[
-      opt('带一件小东西去送别','费用由家里长辈安排',()=>{finish('kept',10000);return '你请家人陪着自己，把想说的话慢慢说出来。';}),
-      opt('请信任的大人陪一会儿','保留自己的告别方式',()=>{finish('quiet',10000);return '大人留下来陪你。你们坐了一会儿，有些话今天还说不出口。';})]:[
-      opt(mode==='home'?'和家人留在一起，帮忙安排':'回家一趟，陪亲人送别',mode==='home'?'后事支出 10,000 元':'交通及后事支出 12,000 元',()=>{finish('kept',mode==='home'?10000:12000);l.stats.social+=3;return '忙完以后，你把'+memory+'收好。等屋子安静下来，你才有空想一想这几天发生的事。';},3),
-      opt(mode==='home'?'请亲友帮忙，给自己留一会儿':'请亲友帮忙，远程处理手续','后事支出 10,000 元',()=>{finish('quiet',10000);return '你把需要办的事逐项写下，请亲友分别帮忙。等合上本子时，你才发觉自己已经坐了很久。';})
+      opt('请家人带自己去送别','由家里长辈安排仪式',()=>{finish('kept',4500);return '家人在门口等你。你挑了一张照片带进去，站在认识的人旁边送了最后一程。';}),
+      opt('留在家里，和信任的大人待一会儿','由家里长辈安排仪式',()=>{finish('quiet',4500);return '大人陪你把想带的话写在纸上，答应替你带过去。';},2)
+    ]:[
+      ...(l.savings>=small?[opt('和家里人办一场小型告别','支出 '+G.CNEngine.money(small)+'，心情 +3',()=>{
+        finish('kept',small);l.stats.happy+=3;
+        return '你跟家人挑了张照片，只请最亲近的人过来。到场的人围在一起，挨个跟'+who+'道了别。';
+      },3)]:[]),
+      ...(l.savings>=large?[opt('主持告别仪式，请亲友来送一程','支出 '+G.CNEngine.money(large)+'，社交 +3',()=>{
+        finish('kept',large);l.stats.social+=3;
+        return '你挨个通知了亲友，定下时间，再请愿意讲话的人各讲一件记得的事。散场前，你把登记簿带回了家。';
+      })]:[]),
+      opt('请家里人代办，自己另找时间悼念',help?'分担 '+G.CNEngine.money(help)+'':'由亲友垫付费用',()=>{
+        finish('quiet',help);
+        return '你把知道的联系电话都交给主事的人。告别那天，你按约定打去一个电话，等有时间再回去看看。';
+      },2)
     ];
     const d=dec(l,'funeral_'+f.key+'_'+f.age,'送别'+who,text,options);
-    d.presentation=mode==='home'?{kind:'notice',doc:'家里的告别',from:sender,msgs:[text]}:{
-      kind:mode,from:sender,msgs:[...(mode==='call'?[opening]:[]),message,...(recentCare?['医院那边我说过了，下周不用再来。']:[]),'你要是回来，告诉我几点到。我找人去接你。']
+    d.presentation=mode==='home'?{kind:'notice',doc:'告别安排',from:sender,msgs:[text]}:{
+      kind:mode,from:sender,msgs:[...(mode==='call'?[opening]:[]),message,cause+'。',...(recentCare?['医院那边我说过了，下周不用再来。']:[]),'家里还没定怎么办。你想怎么办，就跟我说。']
     };
     return d;
   }
@@ -173,7 +210,15 @@
   function year(l,log){
     normalize(l);const r=l.r;
     l.fam.estate.cash+=Math.round(G.CNHousehold.currentIncome(l)*.07);
-    for(const s of l.fam.siblings){if(s.alive&&r.chance(G.CNEngine.qx(s.sex,l.age+s.age))){s.alive=false;s.deathAge=l.age+s.age;log(l,'family',`${s.sei||l.name.sei}${s.name}去世的消息传来，你想起了小时候一起生活的日子。`,'bad');}if(s.alive&&s.atHome&&l.age+s.age>=22&&r.chance(.08)){s.atHome=false;log(l,'family',`${s.sei||l.name.sei}${s.name}搬出了老家的房子，开始独立生活。`);}}
+    for(const [i,s] of l.fam.siblings.entries()){
+      const age=l.age+s.age,name=(s.sei||l.name.sei)+s.name;
+      if(s.alive&&r.chance(G.CNEngine.qx(s.sex,age))){
+        s.alive=false;s.deathAge=age;onRelativeDeath(l,'sibling-'+i,name,age,log);
+      }
+      if(s.alive&&s.atHome&&age>=22&&r.chance(.08)){
+        s.atHome=false;log(l,'family',name+'搬出了老家的房子，开始独立生活。');
+      }
+    }
     const notes=[
       '发来一张放歪的老照片，问你还认不认得右边那个人。',
       '问你还记不记得上次提到的那家小馆。经过的时候，店铺正在挂牌转租。',
@@ -193,8 +238,21 @@
         if(available.length){f.lastContactAge=l.age;log(l,'story',name+r.pick(available));}
       }
     }
-    for(const p of [l.partner,l.spouse])if(p&&p.alive!==false&&r.chance(G.CNEngine.qx(p.sex,l.age+(p.ageDiff||0)))){l.flags.familyCrisisAge=l.age;p.alive=false;p.deathAge=l.age+(p.ageDiff||0);const contact=linkedContact(l,p);if(contact){contact.alive=false;contact.deathAge=p.deathAge;}log(l,'family',`${p.name}离开了人世。那些一起过的日子，成了你舍不得翻完的回忆。`,'bad');if(p===l.partner)l.partner=null;else l.spouse=null;}
-    for(const k of l.kids)if(k.alive!==false&&r.chance(G.CNEngine.qx(k.sex,l.age-k.birthAge))){l.flags.familyCrisisAge=l.age;k.alive=false;log(l,'family',`孩子${k.name}去世的消息传来，你久久没有说话。`,'bad');}
+    for(const relation of ['partner','spouse']){
+      const p=l[relation],age=l.age+(p?.ageDiff||0);
+      if(!p||p.alive===false||!r.chance(G.CNEngine.qx(p.sex,age)))continue;
+      p.alive=false;p.deathAge=age;
+      const contact=linkedContact(l,p);
+      if(contact){contact.alive=false;contact.deathAge=age;}
+      onRelativeDeath(l,relation,p.name,age,log);
+      l[relation]=null;
+    }
+    for(const [i,k] of l.kids.entries()){
+      const age=l.age-k.birthAge;
+      if(k.alive!==false&&r.chance(G.CNEngine.qx(k.sex,age))){
+        k.alive=false;onRelativeDeath(l,'child-'+i,k.name,age,log);
+      }
+    }
     if(l.spouse&&l.age-l.spouse.marriedAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&r.chance(.008)){const name=l.spouse.name;rememberEx(l,l.spouse);l.spouse=null;l.flags.familyCrisisAge=l.age;delete l.done.marriage;delete l.done.commitment;l.stats.happy-=7;log(l,'family',`你和${name}经历了很长一段争执与沉默，最终决定分开生活。手续办完后，你开始重新整理日常。`,'bad');}
     if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=1&&r.chance((l.partner.distance&&l.age-(l.partner.distance.visitAge??-100)>1?.059:.046)-l.stats.social*.00023)){const name=l.partner.name;rememberEx(l,l.partner);l.partner=null;l.flags.familyCrisisAge=l.age;l.stats.happy-=5;log(l,'family',`${name}约你认真谈了一次，提出结束交往。你们向彼此道别，生活还要慢慢继续。`,'bad');}
     else if(l.partner&&!l.partner.distance&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=2&&r.chance(.12)){l.romance=l.romance||{};l.romance.proposal=true;}
@@ -216,5 +274,5 @@
       opt('还需要一点时间','继续交往',l=>{l.romance.proposal=false;return '你说出了自己的顾虑。对方听完以后，你们决定再相处一段时间。';},2)])];}
     return null;
   }
-  G.CNSociety={normalize,friend,companion,hasFamily,parentsAlive,onParentDeath,meet,year,estate,decisions,hometown,hometownLabel,personLabel,addContact,rememberEx,beginRelationship,firstSeen,isPartnerContact};
+  G.CNSociety={normalize,friend,companion,hasFamily,parentsAlive,onParentDeath,bereaved,meet,year,estate,decisions,hometown,hometownLabel,personLabel,addContact,rememberEx,beginRelationship,firstSeen,isPartnerContact};
 })(typeof window!=='undefined'?window:globalThis);

@@ -50,7 +50,7 @@ assert.equal(marriageLife.savings, -5000);
 // 按城市分档计价，并把每年的本金、利息与现金变动核对起来。
 const houseLife = E.createLife({seed:999,pref:'北京市',settlement:'urban',date});
 houseLife.age = 42; houseLife.year = houseLife.born.y + 42;
-houseLife.savings = 5000000; houseLife.income = 160000;
+houseLife.savings = 5000000; houseLife.income = 360000;
 houseLife.done.career = true; houseLife.done.social = true;
 const housing = E.pendingDecisions(houseLife)[0];
 assert.equal(housing.id, 'housing');

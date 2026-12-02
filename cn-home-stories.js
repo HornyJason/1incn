@@ -273,25 +273,35 @@
     const start=chose(l,'homeParentVisit');
     const alive=G.CNSociety.parentsAlive(l),wage=l.job&&!l.retired;
     if(!start&&l.age>=26&&l.age<=44&&!l.rural&&!G.CNEngine.sameHome(l)&&!l.flags.livesWithParents&&!sharedRent(l)&&alive){
-      const both=l.fam.mother.alive&&l.fam.father.alive;
-      const who=both?'爸妈':l.fam.mother.alive?'妈妈':'爸爸';
+      const who=l.fam.mother.alive&&l.fam.father.alive?'爸妈':l.fam.mother.alive?'妈妈':'爸爸';
       const fare=wage?Math.max(160,Math.round(l.income/450)):160;
-      return dec(l,'homeParentVisit',who+'带来的菜塞满了半个冰箱',
-        who+'来你这儿住两晚。早上说想自己找菜场，到了下午发来一张小区大门的照片：“我走到这儿了。这门进去是你那栋吗？”',[
-          opt(wage?'请半天假，先把人接回家':'去门口接人，把回来那条路走一遍','当年支出 '+money(fare)+'，家人记下这次接待',()=>{
-            cash(l,-fare,'homeStoryOut');return '你接到人以后没有马上回去，陪着沿平时那条路又走了一次。回家时，家里人已经能先指给你看在哪儿转弯。';
-          },2),
-          opt('带着坐一趟自己天天坐的公交','家人学会独立出门，以后更愿意来同城住',()=>{
-            return '你站在后门旁边，把哪一站下、过街后该往哪边走都写进手机。第二天，家里人果然自己坐回来一趟。';
-          },3),
-          opt('商量就住两晚，接下来改住附近旅店','保持现有居住安排，提前说好下次怎么住',()=>{
-            return '你们决定这次先分开住，白天再见。晚饭时带来的菜照样摆了半桌，只是大家把以后怎么安排讲得明白了一点。';
-          })]);
+      const sender=l.fam.mother.alive?'妈妈':'爸爸';
+      const options=[
+        opt(wage?'调半天班，去车站接人':'去车站接人','出行和改签 '+money(fare)+'，家人来住两晚',()=>{
+          cash(l,-fare,'homeStoryOut');l.stats.social+=3;
+          return '你把见面的出口和车牌发过去。车到站时，你已经在出口等着。晚上吃饭，'+who+'还问起你住的这栋楼是不是只走楼梯就能到。';
+        },2),
+        opt('改成白天到，发一份从车站过来的路线','家人来住两晚，往后愿意自己再来',()=>{
+          l.stats.know+=2;
+          return '你们换了白天的车，把换乘和下车的地方写在一条消息里。'+who+'到站后照着找到楼下，打电话喊你下来开门。';
+        },3),
+        opt('这周先别来，下次回老家见','保留这周的安排，另约团聚时间',()=>{
+          l.stats.happy+=2;
+          return '你把这周实在空不开的时间说了。'+who+'退了票，你们约好等你回老家，再留一顿饭慢慢聊。';
+        })
+      ];
+      const d=dec(l,'homeParentVisit','家里买了周五来你这儿的票',
+        who+'想来看看你现在住哪儿，先买了周五的票。车要晚上九点才到，你那时还有事。家里问，是晚一点来，还是改到白天。',options);
+      d.presentation={kind:'line',from:sender,msgs:[
+        (who==='爸妈'?'我跟你爸':'我')+'买了周五的票，想过去住两晚看看你。车要九点才到，你那时候方便吗？',
+        '白天还有一班，能改。你看哪趟合适？'
+      ]};
+      return d;
     }
     if(start&&!l.done.homeParentVisitAgain&&l.age>=start.age+8&&l.age<=start.age+15&&alive&&!l.rural&&!G.CNEngine.sameHome(l)){
-      const text=start.option===1?'家里打电话说想搬到离医院近一点的地方。那趟公交还记得怎么坐，想问能不能先来这儿住几天，看看买菜和看病方不方便。':
-        start.option===0?'家里问起你附近的房租。这回想住得近些，又怕跟上次一样，遇到去趟医院或菜场的小事，也得让你请假。':
-        '家里看过你附近的租房广告，问能不能租个小套间。平常各吃各的，哪天凑得上了再一起吃饭。';
+      const text=start.option===1?'家里打电话说想搬到离医院近一点的地方。上回自己找到了你家，想问能不能再来住几天，看看买菜和看病方不方便。':
+        start.option===0?'家里问起你附近的房租。这回想住得近些，也想先认熟路，免得每次出门都要你放下手头的事。':
+        '上次没凑出一起住的时间。这次家里问，要是在你附近单租个小套间，平时各忙各的，你觉得方不方便。';
       const options=[
         opt('先帮着找一周住处，让家人试住','出行和短住 1,400 元，照护时多一个家人接应',()=>{
           cash(l,-1400,'homeStoryOut');l.flags.parentsTriedCity={pref:l.pref,city:l.city};return '你提出先住一周。有一天你不在，他们自己去了趟菜场，把可能会常去的站认清了。';

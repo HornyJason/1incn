@@ -105,12 +105,13 @@ for(let seed=0;seed<5500;seed++){
 assert.ok(projects>600&&Math.abs(related/projects-.4)<.055);
 assert.ok(titles.size>=5);
 
-const mid=make(6,38);
+const mid=make(6,31);
 CNCareer.hire(mid,{title:'门店运营',kind:'skilled',income:80000});
-const promotion=latest(mid);assert.equal(promotion.id,'career');
+age(mid,38);
+const promotion=latest(mid);assert.match(promotion.id,/^career_/);
 mid.r.chance=()=>true;
-E.resolve(mid,promotion,promotion.options.find(o=>o.label==='争取晋升').i);
-assert.equal(mid.income,104000);
+E.resolve(mid,promotion,promotion.options.find(o=>o.label==='报名竞聘业务组长').i);
+assert.equal(mid.income,104000);assert.equal(mid.job.title,'业务组长');
 
 const sceneTitles=new Set(),emptySignatures=new Set();
 for(let seed=0;seed<400;seed++){

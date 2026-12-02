@@ -89,7 +89,7 @@ late.r.chance=()=>false;
 assert.ok(E.step(late));assert.equal(late.finances.care,2400);assert.equal(late.finances.gross,Math.round(late.income*.75));
 select(late,/留一个晚上/);
 assert.ok(E.step(late));assert.equal(late.fam.mother.alive,false);assert.match(E.pendingDecisions(late)[0].text,/下周复诊/);
-select(late,/送别|留在一起/);
+select(late,/小型告别/);
 assert.match(late.fam.remembrance[0].memory,/语音/);
 const bad=E.serialize(late);bad.fam.parentCare.plan='invalid';assert.throws(()=>E.hydrate(bad));
 const moved=care('sudden');

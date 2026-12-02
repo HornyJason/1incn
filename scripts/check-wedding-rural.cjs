@@ -22,7 +22,7 @@ function make(seed, sex='M', age=30) {
 function couple(seed, sex, savings) {
   const l = make(seed, sex);
   l.partner = {name:'陈清和', sex:sex==='M'?'F':'M', sinceAge:26, alive:true};
-  l.savings = savings;
+  l.savings = savings;l.income=180000;
   return l;
 }
 
@@ -161,7 +161,7 @@ for (const [age,id] of [[9,'ruralMarket'],[17,'ruralSummer'],[26,'ruralCoop']]) 
   assert.equal(scenario(town).some(d=>d.id===id),false);
 }
 const returning = make(1,'F',42);
-returning.rural = false;
+returning.rural = false;returning.income=360000;returning.savings=1000000;
 const housing = scenario(returning).find(d=>d.id==='housing');
 pick(returning,housing,'回到家乡');
 assert.equal(returning.rural,true,'同一地级市也可以从城区回到老家的村镇');

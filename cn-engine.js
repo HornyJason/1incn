@@ -220,14 +220,11 @@
     if(a>=31&&l.spouse&&a-l.spouse.marriedAge>=2&&l.flags.familyMilestoneAge!==a&&l.flags.familyCrisisAge!==a&&l.spouse.sex!==l.sex&&!l.done.children)return [dec(l,'children','现在要不要考虑生孩子？','你们在算家用。一提到要孩子，就得考虑谁能请假、白天请谁帮忙，还有每个月多出来的开支。',[
       opt('尝试迎接一个孩子','增加家庭开支，建立新的关系',l=>{l.flags.familyMilestoneAge=l.age;if(l.r.chance(.03)){l.flags.fertilityDifficulty=true;l.flags.familyCrisisAge=l.age;return '一段时间过去，还没有怀孕。你们去做了检查，医生说可能还需要进一步看生育方面的问题。回家后，你们先把这次检查的事说开，再决定何时复诊。';}if(l.r.chance(.85)){const sex=l.r.chance(.5)?'M':'F';const child={name:l.name.sei+l.r.pick(D.given[sex]),sex,birthAge:l.age};l.kids.push(child);s.happy+=9;return `${child.name}出生了。出院回家前，你们开始问接下来上班时谁能帮忙带孩子。`;}return '这段时间还没有怀孕。你们先照常生活，约好过一阵再聊要不要继续准备。';},2),
       opt('暂时不要孩子','更多时间与财务空间',l=>{s.happy+=4;return '这次先不要孩子。你们把原本空出来的时间给自己，也把那笔钱继续留在账户里。';})])];
-    if(a>=38&&l.job&&!l.done.career)return [dec(l,'career','想竞聘，还是把现在的工作做下去？','单位最近空出一个岗位，可以报名竞聘。你也看过附近的技能班，报班的话得拿出一笔钱和几个晚上。',[
-      opt('争取晋升','晋升成功，工资至少增加 30%',l=>{if(G.CNQueer.blocked(l))return '在这个单位里，公开身份后的歧视让这次晋升没有进入评审。你开始考虑争取支持或更换工作环境。';if(l.r.chance(Math.min(.8,.5+G.CNStudy.rank(l)*.035+s.know*.001+s.social*.0014+(l.flags.major&&[l.flags.projectExperience,l.flags.internship].some(p=>p?.field===l.flags.major)?.06:0)))){G.CNCareer.promote(l);s.happy+=4;return '竞聘通过了，工资上涨了 30%。下个月起，组里排班也由你负责。';}s.health-=3;return '名单贴出来，没有你的名字。你做完手上的事，先把攒下的几天假用掉了。';}),
-      opt('学习一项新技能','积蓄 -8,000 元，知识 +4',l=>{l.savings-=8000;s.know+=4;return '你下班去上课。回家后又照着课上的步骤练了一次，这回能自己做完了。';},2),
-      opt('保持现在的节奏','健康 +5，社交 +5',l=>{s.health+=5;s.social+=5;return '岗位照旧。下班以后你不再随时开着工作群提醒，也开始跟朋友约工作日的晚饭。';})])];
-    if(a>=42&&!l.done.housing)return [G.CNLocal.housing(l,{dec,opt})];
-    if(a>=60&&!l.done.retirement)return [dec(l,'retirement','今年要不要办退休？','单位来问你什么时候交接。你可以从今年起领养老金，也可以再做几年，把手上的活一起交完。',[
+    const workStory=G.CNWorkStories?.advancement(l,kit);if(workStory)return workStory;
+    if(!l.done.housing&&G.CNAssets.canOfferHousing(l))return [G.CNLocal.housing(l,{dec,opt})];
+    if(a>=60&&!l.done.retirement)return [dec(l,'retirement','今年要不要办退休？',l.job?'单位来问你什么时候交接。你可以从今年起领养老金，也可以再做几年，把手上的活交完。':'你到了可以办退休的年纪。现在办的话，从今年起就按已缴的年限领养老金。',[
       opt('逐步退休，留出生活',`每月养老金 ${money(G.CNPension.quote(l).monthly)}${G.CNPension.quote(l).annuity?'（含职业年金）':''}，健康 +7`,l=>{G.CNPension.retire(l);s.health+=7;s.happy+=6;return '你定下交接日期。手续办完，早晨可以随时出去走走，下午也有空做自己的事。';},2),
-      opt('再工作几年','65 岁结束全职工作',l=>{l.flags.retireAt=65;s.know+=3;return '你准备做到 65 岁。手上几件常遇到的事，你开始一件件带年轻同事做。';})])];
+      opt(l.job?'再工作几年':'65 岁再办退休',l.job?'65 岁结束全职工作':'65 岁开始领养老金',l=>{l.flags.retireAt=65;s.know+=3;return l.job?'你准备做到 65 岁。手上几件常遇到的事，你开始一件件带年轻同事做。':'你把退休手续要用的材料收好，准备 65 岁再去办。';})])];
     if(a>=72){
       const relative=[l.spouse,l.partner,...l.kids,...l.fam.siblings].find(p=>p&&p.alive!==false);
       const grandchild=l.kids.find(k=>k.grandchild)?.grandchild;
@@ -306,7 +303,7 @@
       if (delta) changes.push(label + (delta > 0 ? ' +' : ' −') + Math.abs(delta).toLocaleString('zh-CN') + (['savings','debt','income'].includes(key) ? ' 元' : ''));
     }
     if (after.city !== before.city) changes.push('迁居' + after.city);
-    if (after.job !== before.job && after.job) changes.push('入职' + after.job);
+    if (after.job !== before.job && after.job) changes.push((before.job?'转任':'入职') + after.job);
     if (after.school !== before.school && after.school && !after.job) changes.push(after.school);
     return changes.join(' · ');
   }
@@ -391,7 +388,7 @@
     if(a===3||a===4)G.CNLocal.kindergartenYear(l,log);
     if(a===6){l.edu={stage:'elem',label:'小学',school:l.town?l.town.name+'中心小学':l.rural?(l.birthVillage?.town||'乡镇')+'中心小学':l.city+'某小学'};log(l,'school',separated?'暂住的地方安排你到附近的小学读书。老师先帮你领了一套课本。':l.town?'你从镇街走到中心小学。门口卖包子的刚揭开蒸笼，家人让你下午放学在老地方等。':l.rural?'你背着新书包，沿着熟悉的小路走到乡镇小学。开学第一天，有同学在门口等你一起进去。':'你背着新书包走进小学，开始了自己的学生时代。','good');}
     if(a===12){l.edu={stage:'jhs',label:'初中',school:l.town?l.town.name+'中学':l.rural?(l.birthVillage?.town||'乡镇')+'中学':l.city+'某中学'};log(l,'school',l.town?'你开始在镇上读初中。放学比小学时晚了，有同学得赶回村的车，你可以走路回家。':l.rural?'你开始去镇上读初中。放学后，还得算着末班车的时间。':'你进入初中，科目变多了，也开始有自己的小秘密。','good');}
-    if(a>=6&&a<18&&!l.job)s.know+=Math.max(0,r.norm(l.focus==='学习'?1.25:.85,.3))*clamp(1-s.know/130,.25,1);
+    if(a>=6&&a<18&&!l.job)s.know+=Math.max(0,r.norm(.85,.3))*clamp(1-s.know/130,.25,1);
     if(['univ','college','grad'].includes(l.edu.stage)&&a<=(l.flags.gradAge||22))s.know+=Math.max(0,r.norm(1.1,.35));
     G.CNEducation.sitSchoolExam(l,log);
     if(a>=25&&l.focus!=='学习'&&!l.flags.furtherStudy)s.know-=.04+(s.know>60?.04:0);
@@ -399,7 +396,7 @@
     if(!separated)G.CNFamilyChanges?.year(l,log);
     G.CNWorld.year(l,log);
     if(l.job&&!l.retired){G.CNCareer?.year(l,log);if(r.chance(.045)){const cost=r.int(1000,7000);l.savings-=cost;log(l,'money',`计划外的支出让你花了${money(cost)}，你重新调整了这一年的预算。`,'neutral');}}
-    if(l.flags.retireAt&&a>=l.flags.retireAt&&!l.retired){G.CNPension.retire(l);log(l,'work','你结束了全职工作。第一次不用定闹钟的周一，还是醒得很早。','good');}
+    if(l.flags.retireAt&&a>=l.flags.retireAt&&!l.retired){const wasWorking=!!l.job;G.CNPension.retire(l);log(l,'work',wasWorking?'你结束了全职工作。第一次不用定闹钟的周一，还是醒得很早。':'退休手续办完了，第一笔养老金开始到账。','good');}
     G.CNParentCare?.year(l,log);
     G.CNLocal.year(l,{log});
     for(const key of ['father','mother']){
@@ -423,6 +420,7 @@
     for(const [k,v] of Object.entries(l.age>=6?D.focus[l.retired&&l.focus==='事业'?'平衡':l.focus]||{}:{}))s[k]+=k==='social'?v*socialFactor(l):v;
     s.happy+=(65-s.happy)*.075+r.norm(0,1);s.social+=(55-s.social)*(a<18?.012:.003);
     slowProgress(l,beforeAbility);
+    if(a>=6&&l.focus==='学习')s.know+=1;
     if(l.finances){const other=Math.round(openingSavings+l.finances.balance-l.savings);l.finances.other=(l.finances.other||0)+other;l.finances.expense+=other;l.finances.balance-=other;}
     clampStats(l);l.peak.income=Math.max(l.peak.income,l.income);l.peak.savings=Math.max(l.peak.savings,l.savings);
     if(a>=115||r.chance(qx(l.sex,a)*clamp(1+(60-s.health)/110,.65,1.9))){l.alive=false;l.deathAge=a;l.deathCause=a>=75?'生命自然走到了终点':'因疾病或意外离世';log(l,'death',`${l.year} 年，你的人生在 ${a} 岁这一年结束。${a>=75?'那些普通的日子，也是一生。':'有些路还没来得及走，但你留下的陪伴与记忆仍在。'}`,'neutral','寿命使用简化的年龄风险模型，尚未按中国生命表校准；不代表个人寿命预测。');}
@@ -473,8 +471,18 @@
     if(!Number.isInteger(x.born.m)||x.born.m<1||x.born.m>12||!Number.isInteger(x.born.d)||x.born.d<1||x.born.d>31||!finite(x.fam.parentHH,0,1e11)||!finite(x.peak.income,0,1e11)||!finite(x.peak.savings,0,1e12)||!Array.isArray(x.jobHist)||x.jobHist.length>300)fail();
     if(x.jobHist.some(j=>!j||typeof j.title!=='string'||!finite(j.income,0,1e11)||!Number.isInteger(j.age)||j.age<0||j.age>x.age)||x.hobbies.some(h=>typeof h!=='string'||h.length>100)||x.fam.siblings.some(p=>!p||typeof p.name!=='string'||!finite(p.age,0,30)))fail();
     if(x.job&&(typeof x.job.title!=='string'||typeof x.job.kind!=='string'))fail();
+    if(x.job?.promotions!=null&&(!Number.isInteger(x.job.promotions)||!finite(x.job.promotions,0,2)))fail();
+    if(x.job?.nextOpportunity!=null&&(!Number.isInteger(x.job.nextOpportunity)||!finite(x.job.nextOpportunity,22,121)))fail();
+    if(x.job?.seniorProjectDone!=null&&typeof x.job.seniorProjectDone!=='boolean')fail();
+    if(x.job?.baseTitle!=null&&!text(x.job.baseTitle))fail();
+    if(x.job?.track!=null&&!['lead','specialist'].includes(x.job.track))fail();
+    if(x.job?.workTrial){
+      const t=x.job.workTrial;
+      if(!Number.isInteger(t.age)||!finite(t.age,22,x.age)||!text(t.before)||!finite(t.pay,0,1e10)||
+        t.track!=null&&!['lead','specialist'].includes(t.track))fail();
+    }
     if(x.job?.salaryHistory&&(!Array.isArray(x.job.salaryHistory)||x.job.salaryHistory.length>12||x.job.salaryHistory.some(n=>!finite(n,0,1e10))))fail();
-    if(x.employment){const e=x.employment;if(!Array.isArray(e.history)||e.history.length>500)fail();if(e.search&&(!finite(e.search.since,0,x.age)||!finite(e.search.previousIncome,0,1e10)||typeof e.search.kind!=='string'))fail();if(e.pending&&(!finite(e.pending.age,0,x.age)||!finite(e.pending.monthly,0,1e10)||!finite(e.pending.due,0,1e12)||!finite(e.pending.years,1,115)||typeof e.pending.withheld!=='boolean'))fail();}
+    if(x.employment){const e=x.employment;if(!Array.isArray(e.history)||e.history.length>500)fail();if(e.search&&(!finite(e.search.since,0,x.age)||!finite(e.search.previousIncome,0,1e10)||typeof e.search.kind!=='string'))fail();if(e.searchStopped!=null&&typeof e.searchStopped!=='boolean')fail();if(e.pending&&(!finite(e.pending.age,0,x.age)||!finite(e.pending.monthly,0,1e10)||!finite(e.pending.due,0,1e12)||!finite(e.pending.years,1,115)||typeof e.pending.withheld!=='boolean'))fail();}
     if(x.playback&&(!Number.isInteger(x.playback.start)||!Number.isInteger(x.playback.end)||x.playback.start<0||x.playback.end<x.playback.start||x.playback.end>x.log.length||x.playback.age!==x.age||!finite(x.playback.progress,0,1)))fail();
     if(x.pension){const p=x.pension;if(!Number.isInteger(p.years)||!finite(p.years,0,100)||!finite(p.indexTotal,0,300)||!finite(p.personal,0,1e11)||!finite(p.annuity,0,1e11)||!finite(p.civilYears,0,p.years)||p.lastYear!=null&&!finite(p.lastYear,x.born.y,x.year)||typeof p.calculated!=='boolean'||!finite(p.monthly,0,1e9)||p.breakdown&&(!finite(p.breakdown.basic,0,1e9)||!finite(p.breakdown.personal,0,1e9)||!finite(p.breakdown.annuity,0,1e9)))fail();}
     if(x.investments&&(!list(x.investments,30,p=>p&&text(p.id)&&['deposit','balanced','equity'].includes(p.product)&&finite(p.principal,1000,1e12)&&finite(p.value,0,1e12)&&Number.isInteger(p.age)&&finite(p.age,18,x.age)&&(p.lastYear==null||finite(p.lastYear,x.born.y,x.year)))||new Set(x.investments.map(p=>p.id)).size!==x.investments.length))fail();
@@ -486,7 +494,7 @@
     if(x.friends&&(!list(x.friends,30,p=>person(p)&&text(p.id)&&text(p.role)&&finite(p.ageDiff,-10,65)&&finite(p.lastContactAge,-1,x.age))))fail();
     if([x.fam.father,x.fam.mother].some(p=>p.health!=null&&!finite(p.health,0,100)))fail();
     if(x.fam.estate&&(!finite(x.fam.estate.cash,0,1e12)||!finite(x.fam.estate.homeValue,0,1e12)||typeof x.fam.estate.cashSettled!=='boolean'||typeof x.fam.estate.homeSettled!=='boolean'))fail();
-    if(x.fam.funeral&&!list(x.fam.funeral,2,f=>f&&['father','mother'].includes(f.key)&&finite(f.age,0,x.age)&&text(f.name)))fail();
+    if(x.fam.funeral&&!list(x.fam.funeral,50,f=>f&&typeof f.key==='string'&&/^(father|mother|partner|spouse|sibling-\d+|child-\d+)$/.test(f.key)&&finite(f.age,0,x.age)&&text(f.name)&&(f.cause==null||text(f.cause))))fail();
     if(x.romance&&(x.romance.candidate&&!person(x.romance.candidate)||x.romance.count!=null&&!finite(x.romance.count,0,500)))fail();
     const location=p=>p&&province(p.pref)?.cities.includes(p.city);
     const yearAge=n=>Number.isInteger(n)&&finite(n,0,x.age);
@@ -518,6 +526,7 @@
     if(x.actions?.some(a=>a.id==='exploreInterest'&&(typeof a.label!=='string'||!a.label.trim()||a.label.length>24||a.age<6||a.age>=18)))fail();
     if(x.origin&&(typeof x.origin.settlement!=='string'||typeof x.origin.family!=='string'))fail();
     if(x.studentDebt!=null&&!finite(x.studentDebt,0,1e12))fail();
+    if(x.housingShortfall!=null&&!finite(x.housingShortfall,0,1e12))fail();
     if(x.mortgage&&(!finite(x.mortgage.balance,0,1e12)||!finite(x.mortgage.rate,0,.2)||!finite(x.mortgage.annualPayment,0,1e10)||!finite(x.mortgage.yearsLeft,0,50)))fail();
     if(x.properties&&(!Array.isArray(x.properties)||x.properties.length>5||x.properties.some(p=>!p||typeof p.id!=='string'||typeof p.name!=='string'||!province(p.pref)||typeof p.city!=='string'||!['self','rent','vacant'].includes(p.use)||!finite(p.value,0,1e11)||!finite(p.purchasePrice,1,1e11)||p.loan&&(!finite(p.loan.balance,0,1e12)||!finite(p.loan.rate,0,.2)||!finite(p.loan.annualPayment,0,1e10)||!finite(p.loan.yearsLeft,0,50)))||new Set(x.properties.map(p=>p.id)).size!==x.properties.length))fail();
     if(x.car&&(typeof x.car.name!=='string'||!finite(x.car.value,0,1e9)||!finite(x.car.purchasePrice,1,1e9)))fail();

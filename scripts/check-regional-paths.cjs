@@ -6,11 +6,13 @@ const E=CNEngine;
 const age=32;
 let seed=1;
 while(CNQueer.draw(seed,92019+age*7919)>=.13)seed++;
-function life(city,rural=false,year=2026){
+function life(city,rural=false,year=2026,repair=false){
   let start=seed;while(CNQueer.draw(start,92019+age*7919)>=.13||['武汉'].includes(city)&&CNQueer.draw(start,0x56415259+age)<.75)start++;
+  if(repair)while(26+Math.floor(CNQueer.draw(start,0x52455031)*20)!==age||CNQueer.draw(start,0x52455032)>=.20)start++;
   const l=E.createLife({seed:start,pref:CN_DATA.provinces.find(p=>p.cities.includes(city)).name,date:(year-age)+'-06-15T12:00:00'});
   Object.assign(l,{age,year,city,rural});
   l.edu.stage='work';
+  if(repair)l.flags.major='technical';
   l.done.jobEntry=true;
   CNCareer.hire(l,{title:'原岗位',kind:'skilled',income:60000});
   return l;
@@ -24,7 +26,7 @@ const cases=[['泉州','nanyin'],['齐齐哈尔','wetland'],['烟台','orchard']
 const jobs=new Set();
 for(const [city,key,rural] of cases){
   for(const index of [0,1,2]){
-    const l=life(city,rural);
+    const l=life(city,rural,2026,key==='repairs');
     const rng=l.rngCount;
     const entry=next(l);
     assert.equal(entry.id,'placeProject_'+key+'_'+city);

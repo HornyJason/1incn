@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
-for(const f of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-education','cn-society','cn-family','cn-city-stories','cn-assets','cn-queer','cn-career','cn-local','cn-engine','cn-views'])require('../'+f+'.js');
+for(const f of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-education','cn-society','cn-family','cn-city-stories','cn-assets','cn-queer','cn-career','cn-work-stories','cn-local','cn-engine','cn-views'])require('../'+f+'.js');
 const E=CNEngine,date='2026-10-23T12:00:00+08:00',make=seed=>E.createLife({seed,date,pref:'北京市',sex:'M'});
-function adult(seed=803){const l=make(seed);l.age=30;l.year=l.born.y+30;l.savings=10000000;l.income=200000;l.done={social:true,workStyle:true};l.flags.livesWithParents=false;l.finances={year:l.year,balance:0,expense:0};return l;}
+function adult(seed=803){const l=make(seed);l.age=30;l.year=l.born.y+30;l.savings=10000000;l.income=360000;l.done={social:true,workStyle:true};l.flags.livesWithParents=false;l.finances={year:l.year,balance:0,expense:0};return l;}
 const l=adult(),start=l.savings,net0=E.assetTotals(l).netWorth;
 const q=CNAssets.quote(l,'small','loan');
 assert.ok(E.transact(l,'buyHome',{size:'small',mode:'loan',use:'self'}).ok);
@@ -34,7 +34,9 @@ const gay=queerLife();const crush=E.pendingDecisions(gay)[0];assert.equal(crush.
 assert.equal(CNQueer.partnerSex(gay),'M');assert.ok(E.requestPrivate(gay,'friends'));let d=E.pendingDecisions(gay)[0];E.resolve(gay,d,0);assert.ok(gay.queer.out.friends);assert.equal(gay.queer.out.work,undefined,'向朋友公开不自动传给工作单位');
 assert.ok(E.requestPrivate(gay,'family'));d=E.pendingDecisions(gay)[0];E.resolve(gay,d,1);assert.equal(gay.queer.out.family,undefined);assert.ok(E.requestPrivate(gay,'family'),'暂不公开后以后仍可选择');gay.queer.pending=null;
 gay.job={title:'基层公共服务岗位',kind:'college',sector:'civil'};assert.ok(E.requestPrivate(gay,'work'));d=E.pendingDecisions(gay)[0];E.resolve(gay,d,0);assert.equal(CNQueer.blocked(gay),true);d=E.pendingDecisions(gay)[0];assert.equal(d.id,'workBias');E.resolve(gay,d,0);
-gay.age=38;gay.year=gay.born.y+38;gay.done.marriage=true;gay.done.children=true;const promotion=E.pendingDecisions(gay)[0];assert.equal(promotion.id,'career');const income=gay.income;E.resolve(gay,promotion,0);assert.equal(gay.income,income);
+gay.age=38;gay.year=gay.born.y+38;gay.done.marriage=true;gay.done.children=true;gay.job.sinceAge=30;const income=gay.income;
+assert.ok(!E.pendingDecisions(gay).some(d=>d.id.startsWith('career_')));
+assert.equal(gay.income,income);
 const straight=queerLife('admirer');d=E.pendingDecisions(straight)[0];assert.equal(d.id,'sameConfession');E.resolve(straight,d,d.options.find(o=>o.label.includes('明确地拒绝')).i);assert.equal(straight.queer.orientation,'straight');assert.equal(E.privateOptions(straight).length,0);
 const couple=queerLife();
 couple.done.queerCrush=true;

@@ -70,7 +70,7 @@ distant.pref='北京市';distant.city='北京';distant.rural=false;
 assert.ok(!get(distant,'ruralCoop'));
 const modes=new Set();
 for(let seed=0;seed<120;seed++){
-  const l=make(seed,40);l.flags.livesWithParents=seed%3===0;
+  const l=make(seed,40);l.savings=50000;l.flags.livesWithParents=seed%3===0;
   l.fam.father.alive=false;l.fam.father.deathAge=l.age+l.fam.father.age0;
   CNSociety.onParentDeath(l,'father',()=>{});
   const d=get(l,'funeral_');modes.add(CNInteractions.describe(l,d).kind);
