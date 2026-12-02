@@ -146,6 +146,7 @@
     return p.pref===place.pref&&p.city===place.city||p.travel||p.strong?p:null;
   }
   function offerPay(l,row,r){
+    if(row.rehire)return {income:Math.max(floor(l),row.rehire.income),reference:G.CNCareerArcs.referenceKey(row.rehire)};
     const {income:base,educationBonus}=G.CNEconomy.payQuote(l,row.kind,row.job[1],r);
     const internship=row.internship;
     const internshipBonus=internship?Math.min(Math.round(base*(internship.strong?.12:.08)),internship.strong?18000:12000):0;
@@ -162,16 +163,26 @@
     const job=local?course.local:course.city;
     rows[i]={job,kind:'skilled',matched:false,referral:'凭课程作品应聘 · '+job[2]};
   }
-  function addArcReferral(l,rows){
-    const r=G.CNCareerArcs?.referral(l);
-    if(!r)return;
-    const existing=rows.find(row=>row.job[0]===r.title);
-    if(existing){existing.referral=r.source;return;}
-    const row={job:[r.title,r.coefficient],kind:r.kind,matched:false,referral:r.source};
-    if(rows.length<4)rows.push(row);
-    else {
-      const i=rows.findLastIndex(o=>!o.required&&!o.referral&&!o.internship&&!o.matched);
-      if(i>=0)rows[i]=row;
+  function addArcReferrals(rows,references){
+    const used=new Set();
+    for(const r of references){
+      if(used.size>=2)break;
+      if(used.has(r.title))continue;
+      const existing=rows.find(row=>row.job[0]===r.title);
+      const rehire=r.scope==='return'?{rehire:r}:{};
+      if(existing){
+        if(existing.referral&&r.scope!=='return')continue;
+        Object.assign(existing,{referral:r.source,...rehire});
+      }else{
+        const row={job:[r.title,r.coefficient],kind:r.kind,matched:false,referral:r.source,...rehire};
+        if(rows.length<4)rows.push(row);
+        else {
+          const i=rows.findLastIndex(o=>!o.required&&!o.referral&&!o.internship&&!o.matched);
+          if(i<0)continue;
+          rows[i]=row;
+        }
+      }
+      used.add(r.title);
     }
   }
   const graduateJobs={
@@ -200,7 +211,7 @@
       matched:false,required:degree};
   }
   const internshipSource=p=>p.strong?'凭专业实习作品应聘':'凭假期实习证明应聘';
-  function localOffers(l,r,major,matched,social){
+  function localOffers(l,r,major,matched,social,references){
     const openings=(l.town?townOpenings:villageOpenings).slice();
     const rows=[];
     if(matched){
@@ -223,24 +234,26 @@
       const roommate=l.town&&G.CNHomeStories?.referral(l);
       if(roommate||social)rows.push({...openings[0],network:true,company:roommate||'熟人推荐 · '+openings[0].company});
     }
-    addArcReferral(l,rows);
     addTrainingOffer(l,rows,true);
+    addArcReferrals(rows,references);
     return rows.map((row,id)=>({id,title:row.job[0],kind:row.kind,matched:!!row.matched,
       ...offerPay(l,row,r),company:row.referral||row.company}));
   }
   function offers(l){
     const e=normalize(l),s=e.search,inPlace=!l.flags.campusJobCity,village=l.rural&&inPlace,town=l.town&&inPlace;
+    const jobMarket=inPlace?l:{...l,city:l.flags.campusJobCity,rural:false,countySeat:null,town:null};
     const degree=G.CNEconomy.completedDegree(l);
-    const market=(village?'village-v4':town?'town-v2':'city-v4')+'|'+degree+'|'+(l.skillCourses?.at(-1)?.id||'')+'|'+(G.CNCareerArcs?.referral(l)?.title||'');
+    const arc=G.CNCareerArcs,references=arc?.referrals(l,jobMarket)||[];
+    const market=[village?'village-v5':town?'town-v3':'city-v5',degree,l.skillCourses?.at(-1)?.id,
+      jobMarket.pref,G.CNEconomy.locationName(jobMarket),...references.map(r=>arc.referenceKey(r))].join('|');
     if(s.offersAge===l.age&&s.offers&&s.market===market)return s.offers;
     const D=G.CN_DATA,r=G.LifeEngine.R((l.seed+Math.imul(l.age+1,9013)+Math.imul(s.round||0,7981))>>>0);r.norm=(m=0,sd=1)=>m+sd*Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
     const major=D.majors.find(m=>m.id===l.flags.major),matched=!!major&&educated(l)&&r()<cap(.4+(l.stats.social-50)*.006,.12,.72),kind=['本科','硕士','博士'].includes(degree)?'college':['中职','大专'].includes(degree)?'skilled':'basic';
     if(village||town){
       const social=l.stats.social>=60&&r()<.35+(l.stats.social-60)*.012;
-      s.offers=localOffers(l,r,major,matched,social);s.offersAge=l.age;s.applied=[];s.market=market;
+      s.offers=localOffers(l,r,major,matched,social,references);s.offersAge=l.age;s.applied=[];s.market=market;
       return s.offers;
     }
-    const jobMarket=l.flags.campusJobCity?{...l,city:l.flags.campusJobCity,rural:false,countySeat:null,town:null}:l;
     const exclusions=new Set(['中小学教师','医务人员','护理人员','农业从业者','软件工程师','产品设计师','土木工程师',major?.job[0]]);
     const regional=[
       [/深圳|杭州|北京|上海|成都/,['应用运营专员',1.5,'本地互联网公司'],['硬件测试员',1.41,'消费电子公司']],
@@ -290,8 +303,8 @@
       const job=pool.find(candidate=>!already.has(candidate[0]));
       if(job)rows.push({job,kind,network:true,referral:roommate});
     }
-    addArcReferral(l,rows);
     addTrainingOffer(l,rows,false);
+    addArcReferrals(rows,references);
     s.offers=rows.map((row,i)=>({id:i,title:row.job[0],kind:row.kind,matched:row.matched,
       ...(row.required?{required:row.required}:{}),...offerPay(jobMarket,row,r),
       company:row.referral||(row.network?'熟人推荐 · '+(row.job[2]||'本地岗位'):row.job[2]||'本地用人单位')}));s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
@@ -354,9 +367,10 @@
       if(o.internshipBonus)details.push('实习经历加薪 '+money(o.internshipBonus/12)+'/月');
       return opt('入职 '+o.title,details.join(' · '),l=>{
         hire(l,o);
+        if(o.reference)G.CNCareerArcs?.useReference(l,o.reference);
         const reasons=[o.educationBonus?'学历档 '+money(o.educationBonus/12):'',o.trainingBonus?'技能课程 '+money(o.trainingBonus/12):'',
           o.internshipBonus?'实习 '+money(o.internshipBonus/12):''].filter(Boolean);
-        return '你接受了'+o.title+'这份工作，约定月薪 '+money(o.income/12)+'，年收入 '+money(l.income)+'。'+
+        return (o.reference?'你接受原单位返聘，回去做'+o.title+'。':'你接受了'+o.title+'这份工作，')+'约定月薪 '+money(o.income/12)+'，年收入 '+money(l.income)+'。'+
           (reasons.length?'月薪里包括'+reasons.join('、')+'带来的加薪。':'');
       },3);
     });

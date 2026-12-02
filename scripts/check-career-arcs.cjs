@@ -41,6 +41,15 @@ function startOf(id,condition=()=>true){
   assert.fail('no seed for '+id);
 }
 const next=l=>A.follow(at(l,l.careerArcs.active.due),kit)?.[0];
+function advanceYear(l){
+  for(let i=0;i<30;i++){
+    const d=E.pendingDecisions(l)[0];
+    if(!d){assert.ok(E.step(l));return;}
+    assert.doesNotMatch(d.id,/^career(?:Arc|Business)_/);
+    E.resolve(l,d,E.autoChoice(l,d));
+  }
+  assert.fail('too many unrelated decisions at '+l.age);
+}
 
 const visited=new Set(),results=new Set();let nodes=0;
 for(const id of Object.keys(CNCareerCases))for(const high of [false,true]){
@@ -135,3 +144,131 @@ const wrong=clone(transfer.l);
 wrong.careerArcs.active.stage='ruling';
 assert.throws(()=>E.hydrate(E.serialize(wrong)),/存档/);
 console.log('覆盖',Object.keys(CNCareerCases).length,'个行业开场，',visited.size,'个事件节点，',results.size,'种按行业区分的结局，',nodes,'个选项结算与存档回读。');
+
+const decline={
+  creator:/只做原来/,integrity:/拒绝，按正常/,venture:/放下这个机会/,incident:/自己不接后续/,
+  transfer:/不参加这轮/,recovery:/自己安排复查/,closure:/办完离职就走/
+};
+for(const id of Object.keys(CNCareerCases)){
+  let {l,d}=startOf(id);
+  const option=d.options.find(o=>decline[C(id).mode].test(o.label));
+  assert.ok(option,id);
+  E.resolve(l,d,option.i);
+  l=clone(l);
+  assert.equal(l.careerArcs.history[0].declined,true,id);
+  assert.equal(A.follow(l,kit),null,id);
+  const job=jobTitles[C(id).fields[0]];
+  at(l,45);CNCareer.hire(l,{title:job,kind:'skilled',income:96000});l.job.workField=C(id).fields[0];
+  for(let age=46;age<=62;age++)assert.equal(A.entry(at(l,age),kit),null,id+' after changing jobs');
+}
+
+const short=startOf('schoolMerger');
+short.l.kids.push({name:'何一禾',sex:'F',birthAge:33});
+const origin=CNEconomy.address(short.l);
+choose(short.l,short.d,/先过去看/);
+choose(short.l,next(short.l),/先外派两年/);
+let employee=clone(short.l);
+assert.ok(CNEconomy.sameLocation(employee,origin));
+const posting=employee.careerArcs.active.posting;
+assert.ok(posting.annual>2400);
+assert.equal(A.postingExpense(employee),0);
+for(let i=0;i<2;i++){
+  advanceYear(employee);
+  assert.equal(employee.finances.careerPostingCost,posting.annual);
+  assert.ok(employee.finances.expense>=posting.annual);
+  assert.ok(CNEconomy.sameLocation(employee,origin));
+  employee=clone(employee);
+}
+const completed=A.follow(employee,kit)[0];
+choose(employee,completed,/回原单位/);
+assert.equal(employee.job.title,C('schoolMerger').anchor);
+assert.equal(employee.job.sector,'private');
+assert.equal(CNEconomy.sameLocation(employee,origin),true);
+advanceYear(employee);
+assert.equal(employee.finances.careerPostingCost,0);
+assert.ok(CNViews.assetSections(employee).find(row=>row.id==='work').render().includes('回原单位上班'));
+assert.ok(!CNViews.assetSections(employee).find(row=>row.id==='work').render().includes('留在项目组'));
+
+const shortAgain=startOf('schoolMerger');
+shortAgain.l.kids.push({name:'何一禾',sex:'F',birthAge:33});
+choose(shortAgain.l,shortAgain.d,/先过去看/);
+choose(shortAgain.l,next(shortAgain.l),/先外派两年/);
+const shortTarget=shortAgain.l.careerArcs.active.target;
+const finishPosting=next(shortAgain.l),beforeMoving=shortAgain.l.savings;
+const expectedMove=CNEconomy.moveCost(shortAgain.l,shortTarget);
+choose(shortAgain.l,finishPosting,/留在项目组/);
+assert.ok(CNEconomy.sameLocation(shortAgain.l,shortTarget));
+assert.equal(shortAgain.l.savings,beforeMoving-expectedMove);
+assert.equal(A.postingExpense(shortAgain.l),0);
+
+const direct=startOf('schoolMerger');
+choose(direct.l,direct.d,/先过去看/);
+choose(direct.l,next(direct.l),/签合同/);
+// 0.18.0 的旧档可能已有一项别的职业经历，也可能保存了一条旧式推荐。
+direct.l.careerArcs.history.push({id:'productVideo',start:37,end:38,result:'整理作品'});
+direct.l.careerArcs.referral={title:'产品内容策划',kind:'skilled',coefficient:1.3,source:'凭作品应聘',
+  home:CNEconomy.address(direct.l),age:direct.l.age};
+direct.l=clone(direct.l);
+assert.ok(A.referrals(direct.l).some(r=>r.title==='产品内容策划'));
+choose(direct.l,next(direct.l),/搬回以前/);
+const rehire=A.referrals(direct.l).find(r=>r.scope==='return');
+assert.equal(rehire.title,C('schoolMerger').anchor);
+const elsewhere={pref:'广东省',city:'深圳',rural:false};
+assert.ok(!A.referrals(direct.l,elsewhere).some(r=>r.scope==='return'));
+assert.ok(A.referrals(direct.l,elsewhere).some(r=>r.scope==='portfolio'));
+const afterFourYears=clone(direct.l);
+at(afterFourYears,rehire.age+5);
+assert.ok(!A.referrals(afterFourYears).some(r=>r.scope==='return'));
+assert.ok(A.referrals(afterFourYears).some(r=>r.scope==='portfolio'));
+const market=CNCareer.offers(direct.l);
+assert.ok(market.length<=4);
+const accepted=market.find(o=>o.company==='原单位返聘');
+assert.ok(accepted);
+assert.equal(accepted.income,rehire.income);
+choose(direct.l,CNCareer.decisions(direct.l,kit)[0],new RegExp('^入职 '+rehire.title+'$'));
+assert.equal(direct.l.job.title,rehire.title);
+assert.equal(A.referrals(direct.l).find(r=>r.scope==='return'),undefined);
+assert.equal(A.entry(at(direct.l,61),kit),null);
+
+let laterNodes=0;
+for(const [id,scene] of Object.entries(CNCareerBusinessCases)){
+  for(const good of [true,false]){
+    const l=working(50,id);
+    const title=C(id).job||C(id).takeover||'短视频创作者';
+    CNCareer.hire(l,{title,kind:'skilled',sector:'self',income:92000});
+    l.careerArcs={history:[{id,start:40,end:41,result:'继续做这门生意'}],
+      business:{id,start:41,base:92000,title,mode:'variable',home:CNEconomy.address(l)}};
+    at(l,48);
+    for(let seed=1;seed<900;seed++){
+      const roll=CNQueer.draw(seed,0x42534554+48*397);
+      if(good?roll<.22:roll>.87){l.seed=seed;break;}
+    }
+    const initial=A.follow(l,kit)[0],cashBefore=l.savings;
+    assert.notEqual(initial.title,'');
+    choose(l,initial,new RegExp('^'+scene.bet+'$'));
+    assert.ok(l.savings<cashBefore);
+    assert.equal(l.finances.careerProjectCost,cashBefore-l.savings);
+    const base=l.careerArcs.business;
+    assert.equal(base.turn.due-l.age,scene.kind==='arrears'?1:2);
+    assert.equal(A.follow(l,kit),null);
+    for(let i=0;i<base.turn.due-48;i++)advanceYear(l);
+    const planned=clone(l);
+    const callback=A.follow(planned,kit)[0];
+    assert.match(callback.id,/_review$/);
+    assert.ok(callback.text.startsWith(good?scene.good:scene.bad),id+' expected market outcome');
+    for(const {i} of callback.options){
+      let branch=clone(planned);
+      const d=A.follow(branch,kit)[0],balance=branch.savings,booked=branch.finances.balance;
+      E.resolve(branch,d,i);
+      assert.equal(branch.savings-balance,branch.finances.balance-booked);
+      branch=clone(branch);
+      assert.equal(A.follow(branch,kit),null,id);
+      if(!branch.job){
+        assert.equal(branch.employment.search.availableAge,branch.age+1);
+        assert.ok(A.referrals(branch).length);
+      }else assert.equal(branch.careerArcs.business.turn.closed,true);
+      laterNodes++;
+    }
+  }
+}
+console.log('验证 36 个开场拒绝、旧档已用额度、外派扣账与去留、返聘地点和有效期，以及',laterNodes,'个经营后续选项。');

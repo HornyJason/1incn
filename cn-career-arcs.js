@@ -2,6 +2,7 @@
 (function(G){
   'use strict';
   const cases=G.CNCareerCases;
+  const business=G.CNCareerBusiness;
   const draw=(l,key)=>G.CNQueer.draw(l.seed,key);
   const money=n=>G.CNEngine.money(n);
   const cap=(n,min,max)=>Math.max(min,Math.min(max,n));
@@ -11,6 +12,7 @@
   const conviction=l=>state(l)?.record;
   const address=l=>G.CNEconomy.address(l);
   const suburb=l=>l.rural||!!l.town||!!l.countySeat;
+  const runningBusiness=l=>business.operating(l,state(l)?.business);
   function cash(l,amount){
     l.savings+=amount;
     const f=l.finances;
@@ -22,9 +24,9 @@
   }
   function familyCost(l){
     const child=l.kids.find(k=>k.alive!==false&&l.age-k.birthAge<12);
-    if(child)return ' 还要留出'+child.name+'的照看时间。';
-    if(G.CNParentCare?.annualCost(l)>0)return ' 家里现在还有陪诊和照护要安排。';
-    if(l.spouse)return ' 这件事也得和'+l.spouse.name+'把家用重新算一下。';
+    if(child)return ' 还得想想忙起来谁带'+child.name+'。';
+    if(G.CNParentCare?.annualCost(l)>0)return ' 家里有人需要陪着去医院。';
+    if(l.spouse)return ' '+l.spouse.name+'也想知道每个月还能拿出多少钱作家用。';
     return '';
   }
   const trained=(l,a)=>!!G.CNStudy.trainedFor(l,a.job);
@@ -45,8 +47,31 @@
     s.history.push({id:a.id,start:a.start,end:l.age,result,...(!a.stage?{declined:true}:{})});
     s.active=null;
   }
-  function referralTo(l,title,kind,coefficient,source){
-    state(l).referral={title,kind,coefficient,source,home:address(l),age:l.age};
+  const referenceYears={local:7,portfolio:10,return:4};
+  function referenceKey(r){
+    return [r.scope,r.title,r.age,r.home.pref,G.CNEconomy.locationName(r.home)].join('|');
+  }
+  function referralTo(l,title,kind,coefficient,source,{scope='local',home=address(l),income}={}){
+    const s=state(l);
+    if(scope==='local'&&s.referral?.title===title&&G.CNEconomy.sameLocation(s.referral.home,home))delete s.referral;
+    const r={title,kind,coefficient,source,home,age:l.age,scope,...(income?{income}:{})};
+    s.references=(s.references||[]).filter(old=>!(old.title===title&&old.scope===scope&&G.CNEconomy.sameLocation(old.home,home)));
+    s.references.push(r);
+    if(s.references.length>12)s.references.shift();
+  }
+  function earnedReferences(l){
+    const s=state(l);
+    const legacy=s?.referral?{...s.referral,scope:'local'}:null;
+    return [...(legacy?[legacy]:[]),...(s?.references||[])].filter(r=>l.age-r.age<=referenceYears[r.scope]);
+  }
+  function referrals(l,market=l){
+    return earnedReferences(l).reverse().filter(r=>G.CNEconomy.sameLocation(market,r.home)||
+      r.scope==='portfolio'&&!market.rural&&!market.town)
+      .sort((a,b)=>Number(b.scope==='return')-Number(a.scope==='return'));
+  }
+  function useReference(l,key){
+    const s=state(l);
+    if(key&&s?.references)s.references=s.references.filter(r=>r.scope!=='return'||referenceKey(r)!==key);
   }
   function switchRole(l,a,title,ratio){
     const pay=Math.round(Math.max(l.income,a.pay)*ratio);
@@ -61,16 +86,17 @@
   }
   function selfEmployed(l,a,title,base,mode){
     G.CNCareer.hire(l,{title,kind:'skilled',sector:'self',income:base});
-    state(l).business={id:a.id,start:l.age,base,mode,title};
+    state(l).business={id:a.id,start:l.age,base,mode,title,home:address(l)};
   }
   function returnToMarket(l){
     delete state(l).business;
     endEmployment(l,'正在重新找工作');
     G.CNCareer.startSearch(l,1);
   }
+  const businessEffects={cash,referralTo,returnToMarket};
   const choices=(l,a,kit,title,text,options)=>[kit.dec(l,'careerArc_'+a.id+'_'+a.start+'_'+a.stage,title,text,options)];
   function opener(l,id,c,kit,options){
-    return [kit.dec(l,'careerArc_'+id+'_'+l.age+'_entry',c.title,'你现在做'+l.job.title+'。'+c.intro,options)];
+    return [kit.dec(l,'careerArc_'+id+'_'+l.age+'_entry',c.title,c.intro,options)];
   }
 
   function creatorEntry(l,id,c,kit){
@@ -82,10 +108,10 @@
       },2),
       opt('不上镜，帮着把片子做出来','留下成片，次年可能转做内容，知识 +3',()=>{
         const a=open(l,id);a.route='edit';next(l,a,'audience');l.stats.know+=3;
-        return '你照着实际做过的事写脚本，跟完一条成片。对方答应保留你参与过的版本。';
+        return '你写了脚本，一直帮忙改到能发。剪辑把定稿单独发了你一份。';
       },2),
       opt('只做原来的工作','保留岗位，结束这次机会',()=>{
-        const a=open(l,id);finish(l,a,'放下出镜机会');return '你说明手头的事腾不出来。这条片后来换了别人拍。';
+        const a=open(l,id);finish(l,a,'婉拒拍摄');return '你说手上的活还没做完。这条片后来找了别人拍。';
       },2)
     ]);
   }
@@ -97,7 +123,7 @@
       viral:c.clip+' 播放量上百万，两家要谈合作的人发来了报价。',
       steady:c.small+' 有人问能不能隔周再更新一次。',
       quiet:c.flop,
-      portfolio:'负责发布的人把你参与的版本单独存下来。过了几个月，又有人问能不能给下一个项目做同样的片子。'
+      portfolio:'成片发出去后，有人来问是谁写的脚本。过了几个月，又有个组拿着片子来找你。'
     }[reach];
     const options=[];
     const canSide=reach==='viral'||reach==='steady';
@@ -115,25 +141,25 @@
           cash(l,-cost);a.reach=reach;
           selfEmployed(l,a,'短视频创作者',first,'variable');
           next(l,a,'creatorReview');l.stats.social+=5;l.stats.health-=4;
-          return '第一笔合作到账后，你开始自己排选题、剪片和回款的时间。原来最忙的时候还可以把其中一件交给同事。';
+        return '第一笔合作款到了。拍的时候才发现，以前赶工还能请同事帮忙，现在连催款都得自己来。';
         },reach==='viral'?2:.75));
     }
     if(sameEmployer(l,a)&&a.sector!=='civil'&&(reach!=='quiet')){
       options.push(opt('留在单位，转做'+c.producer,'转岗，年薪加约 12%',()=>{
         switchRole(l,a,c.producer,1.12);l.stats.know+=4;
-        referralTo(l,c.producer,'skilled',1.32,'凭发布过的作品应聘');
+        referralTo(l,c.producer,'skilled',1.32,'凭发布过的作品应聘',{scope:'portfolio'});
         finish(l,a,'转做'+c.producer);
         return '你把已经做过的片子带去谈分工。今年的排班改了，固定有时间制作内容。';
       },2));
     }else if(reach==='portfolio'||reach==='quiet'){
       options.push(opt('把成片放进求职作品','以后可以凭作品投内容岗位，保持现有安排',()=>{
-        referralTo(l,c.producer,'skilled',1.29,'凭发布过的作品应聘');
+        referralTo(l,c.producer,'skilled',1.29,'凭发布过的作品应聘',{scope:'portfolio'});
         finish(l,a,'作品留在简历里');l.stats.know+=3;
         return '你挑了能公开的几段放进作品集。下回有人招聘内容岗，可以直接发给对方看。';
       },2));
     }
     options.push(opt('到这里为止，按原来的安排过','结束这次尝试',()=>{
-      finish(l,a,'离开拍摄项目');return '你婉拒了后面的合作，片子还留在原账号，平时照原先安排过。';
+      finish(l,a,'离开拍摄项目');return '你推了后面的合作。那条片还在原来的账号上，周一你照常上班。';
     }));
     return choices(l,a,kit,{viral:'一条片突然被全网转了',steady:'有人问下周还更不更新',
       quiet:'这次发出去，水花不大',portfolio:'有单位看过你做的成片'}[reach],body+familyCost(l),options);
@@ -145,7 +171,7 @@
     if(!own&&!a.side){
       return choices(l,a,kit,'那批旧片的合同到期了','你的主要工作已经换了。有人问之前的片子还要不要留作作品。',[
         opt('结清合同，保留自己有权公开的片子','保持目前的工作',()=>{
-          referralTo(l,c.producer,'skilled',1.30,'有已发布的内容作品');
+          referralTo(l,c.producer,'skilled',1.30,'有已发布的内容作品',{scope:'portfolio'});
           finish(l,a,'整理旧账号的作品');return '你结完这一轮，把已经确认能公开的成片留在了作品集。';
         })
       ]);
@@ -156,7 +182,7 @@
         opt('接保底合作，按约定交片','收入波动减小，仍要留出交片时间',()=>{
           if(own)b.mode='fixed';else a.side=Math.max(11000,Math.round(earned*.8));
           if(own)finish(l,a,'全职创作，签了保底合作');else next(l,a,'creatorLater',2);
-          return '你只答应能做完的期数，把收款日也写上。到时间照样得交片，但可以先排下个月的开支。';
+          return '你按自己拍得完的数量签了，还特意问清楚每月哪天打钱。';
         },3),
         opt('继续做自己的号，合作逐条谈','保留选题自由，收入随订单变化',()=>{
           if(own){b.mode='variable';finish(l,a,'独立做自媒体');}
@@ -175,13 +201,13 @@
     const offer=l.savings>=6500&&!l.retired;
     const options=[
       opt('保留作品，结束每周更新','结束副业，增加相关求职机会',()=>{
-        referralTo(l,c.producer,'skilled',1.34,'凭账号作品应聘');
+        referralTo(l,c.producer,'skilled',1.34,'凭账号作品应聘',{scope:'portfolio'});
         finish(l,a,'带着作品结束副业');return '你发了最后一条说明，以往能公开的成片留着，找相关工作时还能用。';
       },3)
     ];
     if(offer)options.unshift(opt('把副业变成正职','支出 6,500 元，之后收入另按接单结算',()=>{
       cash(l,-6500);selfEmployed(l,a,'短视频创作者',Math.round(cap(a.side*3,42000,165000)),'variable');
-      finish(l,a,'从副业转为全职创作');return '前几期做完都能按时结款，你这才交接原来的工作，开始按自己的排期接活。';
+      finish(l,a,'从副业转为全职创作');return '前几期都按时付了钱。你办完离职，头一回把周一上午也排给了拍摄。';
     },2));
     return choices(l,a,kit,'副业已经做过两轮','以前来看的人还会发消息，新合作却得靠你主动找。你抽了一晚把工资和账号的回款分开列。'+familyCost(l),options);
   }
@@ -195,7 +221,7 @@
       },4),
       opt('请有权限的人正式核查','可能调岗，也可能要换单位，社交 +2',()=>{
         const a=open(l,id);next(l,a,'reported');l.stats.social+=2;
-        return '你把自己看到的经过交给了负责核查的人。接下来怎么安排，要等查完再说。';
+        return '你找负责核查的人谈了一次，把自己看到的事讲了一遍。对方请你先照常上班。';
       },3),
       opt(c.action,'这次收到 '+money(c.gain)+'，后续可能被追责',()=>{
         const a=open(l,id);cash(l,c.gain);next(l,a,'questioned');l.stats.happy-=3;
@@ -224,7 +250,7 @@
   function questioned(l,a,c,kit){
     const options=[
       kit.opt('主动退回已收款项，如实配合','退回 '+money(c.gain)+'，处理时会考虑后续配合',()=>{
-        cash(l,-c.gain);a.repaid=true;next(l,a,'ruling');return '你归还了收下的钱，把自己经手的经过如实讲清楚。后续会另行通知。';
+        cash(l,-c.gain);a.repaid=true;next(l,a,'ruling');return '你把钱退了，把当时经手的事也照实说了。结果要等通知。';
       },3),
       kit.opt('请人看材料，等调查结论','支出 3,000 元，最终责任按调查结果决定',()=>{
         cash(l,-3000);next(l,a,'ruling');return '你拿到一份书面说明。什么时候出结论，要等后续通知。';
@@ -237,7 +263,7 @@
     const years=a.repaid?1+Math.floor(roll(l,a,50)*2):2+Math.floor(roll(l,a,50)*2);
     const fine=jail?(a.repaid?5000:12000):0;
     return choices(l,a,kit,jail?'法院送来了判决':'单位送来处理决定',
-      jail?'案件已经宣判。本次剧情中的服刑期为 '+years+' 年，原岗位解除，工作收入中断。':
+      jail?'法院判了 '+years+' 年。单位解除了劳动关系，从现在起停发工资。':
         '这笔钱和你在'+c.place+'中的责任已经查明。单位解除原岗位，决定和追缴结果一起发到你手里。',[
         kit.opt(jail?'让家人知道，开始服刑':'交接岗位，离开单位',
           (jail?'无工作收入 '+years+' 年，罚款 '+money(fine)+'。':'重新应聘。')+(!a.repaid?' 退回 '+money(c.gain)+'。':''),()=>{
@@ -284,7 +310,7 @@
         kit.opt('先回家安顿，过阵子由自己找活','暂不自动求职，心情 +3',()=>{
           begin();G.CNCareer.normalize(l).searchStopped=true;l.edu.label='暂不求职';
           finish(l,a,'出狱后先安顿生活');l.stats.happy+=3;
-          return '你先把住处和能求助的联系人定下来。手头的简历收好，等准备好再拉开下一页。';
+          return '你先找了一个能住下来的地方，把简历留着，打算过阵子再投。';
         })
       ]);
   }
@@ -294,9 +320,9 @@
     const trial=Math.round(c.stake*.15/100)*100;
     const reserve=G.CNEconomy.profile(l).food*6;
     const options=[
-      opt('用现职空出来的时间试一单','试单支出 '+money(trial)+'，保留原工资与岗位',()=>{
+      opt('下班以后试做一单','试单支出 '+money(trial)+'，保留原工资与岗位',()=>{
         const a=open(l,id);a.route='pilot';cash(l,-trial);l.stats.know+=4;
-        next(l,a,'ventureResult');return '你没先租地方，只'+c.work+'。钱单独记，做完看回款能不能盖住花销。';
+        next(l,a,'ventureResult');return '你先'+c.work+'。花了多少钱单独记，做完一起算。';
       },3),
       opt('先跟单位谈，把这件事做成项目','保留现职，次年看项目是否能立起来',()=>{
         const a=open(l,id);a.route='company';next(l,a,'ventureResult');l.stats.social+=3;
@@ -317,7 +343,7 @@
           return '你把手上的事交完，和商量好的人开始'+c.donation+'。以前固定发薪的那一天，现在要看客户有没有付款。';
         },.9));
     }
-    return opener(l,id,c,kit,options);
+    return options.length>1?opener(l,id,c,kit,options):null;
   }
   function ventureResult(l,a,c,kit){
     const {opt}=kit,b=state(l).business;
@@ -362,13 +388,13 @@
         if(own)returnToMarket(l);
         return '你把结款和没做成的地方记在一起。以后投相关工作，就把这份记录带上。';
       },2));
-    return choices(l,a,kit,good?'第一轮回款已经到了':'忙完才发现这单没赚到钱',
+    return choices(l,a,kit,good?'第一批交完，还有人来问':'忙完才发现这单没赚到钱',
       (good?c.success:c.shortfall)+' '+c.market+familyCost(l),options);
   }
   function ventureReview(l,a,c,kit){
     const b=state(l).business;
     if(!b||b.id!==a.id||l.job?.sector!=='self'){
-      return choices(l,a,kit,'以前合作的人把余下的账发过来了','你现在的工作已经换了。对方问，要不要把这段经历当一份已结的项目留着。',[
+      return choices(l,a,kit,'老客户把最后一张对账单发给你','你已经换了工作。老客户把一起做完的事列出来，请你看看还有没有漏项。',[
         kit.opt('确认结清，整理项目记录','保持现有工作',()=>{
           referralTo(l,c.contract,'skilled',1.29,'有相关项目交付经历');
           finish(l,a,'结清旧项目');return '你看过明细，把收到的最后一份单据和交付记录放在一起。';
@@ -390,7 +416,7 @@
         kit.opt('办完交接，回去找一份固定工作','次年重新求职，保留行业经历',()=>{
           referralTo(l,c.contract,'skilled',1.35,'有相关经营与交付经历');
           finish(l,a,'从经营回到固定岗位');returnToMarket(l);
-          return '你把手上的承诺逐项结清。找工作时，至少能说清一件事从报价到回款是怎么做完的。';
+          return '你把剩下的活交了。投简历时，挑了一单做完的，从第一次报价一直写到最后怎么结款。';
         },weak?3:1)
       ]);
   }
@@ -398,18 +424,22 @@
   function incidentEntry(l,id,c,kit){
     const {opt}=kit;
     return opener(l,id,c,kit,[
-      opt('提出暂停，当面把问题说明','当天进度受影响，次年等复查，健康 −2',()=>{
+      opt('先停下来，当面说清哪里有问题','当天进度受影响，次年等复查，健康 −2',()=>{
         const a=open(l,id);a.route='stop';l.stats.health-=2;next(l,a,'incidentReview');
-        return '你在见到能决定的人之前没签字，把'+c.concern+'当面讲清了。原来的日期只好重新定。';
+        return '你没签字，等负责人到了才当面说，'+c.concern+'。原来的日期只好另定。';
       },3),
-      opt('叫相关的人再查一轮，由另一组复核','多花时间核对，知识 +3',()=>{
+      opt('请另一组人重新查一遍','多花时间核对，知识 +3',()=>{
         const a=open(l,id);a.route='check';l.stats.know+=3;next(l,a,'incidentReview');
         return '你把两份说不清的记录分开，请不在这一班的人重新核了一遍，留下了单独的结论。';
       },3),
       opt(c.underPressure,'按原计划交接，保住本次绩效，有后续责任风险',()=>{
         const a=open(l,id);a.route='sign';cash(l,2600);next(l,a,'incidentReview');
         return '当天照原计划交了。绩效先发下来，后来又有人问你能不能来解释那次交接。';
-      },.7)
+      },.7),
+      opt('把问题交给负责人，自己不接后续','保留原来的工作',()=>{
+        const a=open(l,id);finish(l,a,'把异常交给负责人处理');
+        return '你把手里的记录交给负责人，说明了哪里对不上。后面的事由他们接手。';
+      },2)
     ]);
   }
   function incidentReview(l,a,c,kit){
@@ -472,12 +502,28 @@
       },2)
     ]);
   }
+  function postingReason(l){
+    const child=l.kids.find(k=>k.alive!==false&&l.age-k.birthAge<18);
+    if(child)return l.age-child.birthAge>=6?child.name+'还在这边上学。':child.name+'白天已经有人照看，搬过去要重新找人。';
+    if(l.spouse)return l.spouse.name+'在这边有工作，过去得重新找。';
+    if(G.CNParentCare?.annualCost(l)>0&&G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l)))return '家人还在这边复诊，临走前得有人接手。';
+    return '';
+  }
+  function postingOn(l,a){
+    return a.posting&&!l.retired&&l.job?.sinceAge===a.posting.start&&l.job.title===cases[a.id].arrival&&
+      G.CNEconomy.sameLocation(l,a.home);
+  }
+  function postingExpense(l){
+    const a=active(l);
+    return a&&postingOn(l,a)&&l.age>a.posting.start&&l.age<=a.due?a.posting.annual:0;
+  }
   function transferTerms(l,a,c,kit){
     const {opt}=kit;
     const target=a.target;
     const visit=!!target;
     const cost=visit?G.CNEconomy.moveCost(l,target):0;
     const salary=visit?Math.max(G.CNEconomy.profile(target).minMonthly*12,Math.round(a.pay*c.factor)):0;
+    const reason=visit?postingReason(l):'';
     const options=[];
     if(visit&&l.savings>=cost&&!l.retired&&!G.CNEconomy.sameLocation(l,target)){
       options.push(opt('签合同，去'+target.city+'工作',
@@ -486,8 +532,19 @@
           G.CNCareer.hire(l,{title:c.arrival,kind:a.kind,sector:a.sector==='civil'?'civil':'private',income:salary});
           delete l.employment.parentCheck;
           next(l,a,'transferReview',2);l.stats.health-=3;
-          return '你搬到'+target.city+'。行李先放到住处，第二天去看新一批人的排班，照旧要从头核一遍。';
+          return '你把行李搬到'+target.city+'。第二天就上班，先把同事的名字和各人管的事认全。';
         },2));
+    }
+    if(visit&&reason&&sameEmployer(l,a)&&!l.retired){
+      const annual=Math.round(G.CNEconomy.profile(target).rent*7/100)*100+(a.home.pref===target.pref?2400:4800);
+      const postedPay=Math.max(G.CNCareer.floor(l),Math.round(salary*.94));
+      options.push(opt('先外派两年，家里暂时不搬',
+        '到'+target.city+'支援，年薪 '+money(postedPay)+'。每年另花 '+money(annual)+' 住宿和往返',()=>{
+          G.CNCareer.hire(l,{title:c.arrival,kind:a.kind,sector:a.sector,income:postedPay});
+          a.posting={start:l.age,annual};
+          next(l,a,'transferReview',2);
+          return '单位在调令上写了两年。'+reason+' 你在'+target.city+'找了间离单位近的住处，家里的地址照旧。';
+        },3));
     }
     if(sameEmployer(l,a)){
       options.push(opt('留在本地，接下'+c.anchor+'的活',
@@ -500,14 +557,49 @@
       finish(l,a,'婉拒这轮调动');return '你答复说眼下排不开。最近要交的东西照常交，搬家的事没有再往下办。';
     },1));
     return choices(l,a,kit,visit?'看完住处，再决定往哪儿走':'留下来的岗位定了',
-      (visit?target.city+'那边的职位已经写进合同。'+c.detail:c.fallback)+familyCost(l),options);
+      (visit?target.city+'那边的职位已经写进合同。'+c.detail:c.fallback)+(reason?' '+reason:familyCost(l)),options);
+  }
+  function postingReview(l,a,c,kit){
+    const contact=()=>referralTo(l,c.arrival,a.kind,1.30,'凭两地项目的交付记录应聘',{scope:'portfolio'});
+    if(!postingOn(l,a)){
+      return choices(l,a,kit,'外派的交接单送到了','你已经离开那个岗位。原来的同事发来你做过的那部分，问履历里怎么写。',[
+        kit.opt('确认自己做过的部分','留下一份项目履历，现有工作照旧',()=>{
+          contact();finish(l,a,'离开外派岗位，留下参与记录');
+          return '你核对了名字和负责的日期，把那一页留了下来。';
+        })
+      ]);
+    }
+    const {target,home}=a;
+    const pay=Math.max(G.CNCareer.floor(l),Math.round(a.pay*1.08));
+    const cost=G.CNEconomy.moveCost(l,target);
+    const options=[kit.opt('结束外派，回原单位上班',
+      '在'+G.CNEconomy.locationName(home)+'转任 '+c.anchor+'，年薪 '+money(pay)+'，结束两地开销',()=>{
+        G.CNCareer.hire(l,{title:c.anchor,kind:a.kind,sector:a.sector,income:pay});
+        contact();finish(l,a,'外派结束，回原单位转岗');
+        return '你把宿舍钥匙交了回去。原单位按当初说好的给你留了位置，上班时还能走那条熟路。';
+      },3)];
+    if(l.savings>=cost){
+      const permanentPay=Math.max(l.income,Math.round(a.pay*c.factor));
+      options.push(kit.opt('把家搬到'+target.city+'，留在项目组',
+        '安置费 '+money(cost)+'，年薪 '+money(permanentPay)+'，结束两地开销',()=>{
+          G.CNCareer.relocate(l,target.pref,target.city,false);
+          cash(l,-cost);G.CNCareer.hire(l,{title:c.arrival,kind:a.kind,sector:a.sector,income:permanentPay});
+          delete l.employment.parentCheck;
+          contact();finish(l,a,'从短期外派转为在'+target.city+'长期工作');
+        return '你退了临时住处，搬家这回把常用的东西都带齐。以后周五不用一到下班就赶车。';
+        },2));
+    }
+    return choices(l,a,kit,'外派期满，两边都问你回不回去',
+      c.fallback+' '+(postingReason(l)||'你把这两年的房租和车票翻出来，又算了一遍。'),options);
   }
   function transferReview(l,a,c,kit){
+    if(a.posting)return postingReview(l,a,c,kit);
     const still=G.CNEconomy.sameLocation(l,a.target);
+    const completed=still&&l.job?.title===c.arrival;
     const cost=G.CNEconomy.moveCost(l,a.home);
     const options=[
       kit.opt('保持现在的住处和工作','把这段经历记入履历',()=>{
-        referralTo(l,c.arrival,a.kind,1.36,'有跨城项目的交付经历');
+        referralTo(l,c.arrival,a.kind,1.36,'凭跨城项目的交付记录应聘',{scope:'portfolio'});
         finish(l,a,'跨城项目结束后留在现居地');
         return '第一批人的名字已经能叫全了。你把以前用的两地车票收起来，接着过这里的日子。';
       },3)
@@ -517,8 +609,13 @@
         const home=a.home;
         G.CNCareer.relocate(l,home.pref,home.city,home.rural,home.countySeat,home.town);
         if(!l.job&&!l.employment.search)G.CNCareer.startSearch(l,1);
-        cash(l,-cost);referralTo(l,c.anchor,a.kind,1.29,'有跨城项目的交付经历');
-        finish(l,a,'回到原居地重新求职');return '你重新去看原单位和周边单位的招聘。项目做过，住在哪儿可以重选。';
+        cash(l,-cost);
+        referralTo(l,c.arrival,a.kind,1.36,'凭跨城项目的交付记录应聘',{scope:'portfolio'});
+        if(a.sector==='private'&&completed){
+          referralTo(l,c.anchor,a.kind,1,'原单位返聘',{scope:'return',home,income:Math.round(a.pay*1.08)});
+        }
+        finish(l,a,'回到原居地重新求职');
+        return a.sector==='private'&&completed?'原单位知道你要回来，愿意给你一个返聘名额。你可以先看完其他招聘再答复。':'你重新去看本地招聘，把在外地做的项目加进了简历。';
       }));
     }
     return choices(l,a,kit,'上一轮跨城项目已经做完',
@@ -530,19 +627,23 @@
     const {opt}=kit;
     const consult=2800;
     const options=[
-      opt('申请调到低负担的岗位','换成 '+c.coach+'，年薪减少约 13%，下一年再看身体',()=>{
+      opt('申请换个没那么累的岗位','换成 '+c.coach+'，年薪减少约 13%，下一年再看身体',()=>{
         const a=open(l,id);a.route='adjust';next(l,a,'recoveryReview');switchRole(l,a,c.coach,.87);
         l.stats.health+=4;
         return '你从原来的班上撤了下来。头一周不用再赶同样的工时，工资也按新的岗位算。';
       },3),
-      opt('请一段假，先把身体稳下来','支出 '+money(consult)+'，下一年工作到账按七成五结算',()=>{
+      opt('先请一段假，按医生说的休息','支出 '+money(consult)+'，下一年只领 75% 的工资',()=>{
         const a=open(l,id);a.route='rest';next(l,a,'recoveryReview');cash(l,-consult);
         l.stats.health+=5;return '你把几天需要换班的日子划出来。现在按检查后的安排先休，何时回去还得再看。';
       },3),
-      opt('旺季结束前先照常做','保留目前工资，身体可能继续变差',()=>{
+      opt('约好忙完再复诊，这轮班先上完','保留目前工资，明年再看身体恢复得怎么样',()=>{
         const a=open(l,id);a.route='push';next(l,a,'recoveryReview');l.stats.health-=5;
-        return '你把检查单收起来，先把眼下排好的班顶过去。下一次排班表发来时，几天都和之前一样长。';
-      },1)
+        return '你把复诊约到忙季后面。下一张排班表发来，连着几天还是早出晚归。';
+      },1),
+      opt('自己安排复查，工作暂时照旧','保留岗位和工资',()=>{
+        const a=open(l,id);finish(l,a,'自行安排复查，岗位照旧');
+        return '你把复查写进日历，暂时没跟单位换班。';
+      },2)
     ];
     if(l.savings<consult)options.splice(1,1);
     return opener(l,id,c,kit,options);
@@ -571,9 +672,9 @@
         referralTo(l,c.coach,'skilled',1.14,'有多年实操经历，考虑较轻体力的岗位');
         finish(l,a,'离开原行业，按身体情况重新找工作');
         if(sameEmployer(l,a))returnToMarket(l);
-        return '你不再把下一次排班当成已经答应的事。找工作时，先问这份活一天要站多久、有没有人换手。';
+        return '你把下回排班的位置让了出来。再找工作时，你先问一天得站多久，有没有人能换手。';
       },relapse?2:1));
-    return choices(l,a,kit,relapse?'身体还是接不住原来的班':'终于能按新的办法过一周',
+    return choices(l,a,kit,relapse?'上了几次班，老毛病又犯了':'这次上完班，身体松快了一点',
       (relapse?c.relapse:c.made)+familyCost(l),options);
   }
 
@@ -581,19 +682,24 @@
     const {opt}=kit;
     const owed=Math.round(cap(l.income*.125,4000,30000));
     return opener(l,id,c,kit,[
-      opt('先拿能结的部分，另找工作','先到账 '+money(Math.round(owed*.50))+'，保留后续结算单',()=>{
+      opt('先收一部分，留着单子等后续结算','先到账 '+money(Math.round(owed*.50))+'，离职后还能等下一笔',()=>{
         const a=open(l,id);a.route='leave';a.owed=owed;cash(l,Math.round(owed*.50));next(l,a,'closureTerms');
         returnToMarket(l);
-        return '你签下已经收到的部分，带走结算单。这周把工位清完，下周就开始看别的地方。';
+        return '你签了今天发的数，把结算单带走。这周收完东西，下周开始找工作。';
       },3),
       opt('跟同事一起核对工时，等统一结算','下一年工资可能短发，追回欠款的机会更大',()=>{
         const a=open(l,id);a.route='together';a.owed=owed;next(l,a,'closureTerms');l.stats.social+=3;
-        return '你们商量好各自把哪几天写出来，等能查明账的人来对。忙还是照常忙，拖着的钱还没到。';
+        return '同事翻出各自的排班，你们把少算的几天圈了出来，等人事来核对。';
       },3),
       opt('先问客户能否转到别处，给自己留条路','保留工作和业务联系人，次年决定是否换行',()=>{
         const a=open(l,id);a.route='clients';a.owed=owed;next(l,a,'closureTerms');
         l.stats.know+=3;
         return '你把做到哪一份、谁还在等交付写了下来。等结算通知的时候，有几位客户问你下一步去哪儿。';
+      },2),
+      opt('领走眼下能付的，办完离职就走','到账 '+money(Math.round(owed*.50))+'，下年按普通流程找工作',()=>{
+        const a=open(l,id);cash(l,Math.round(owed*.50));
+        finish(l,a,'收下当场结算的工资后离职');returnToMarket(l);
+        return '你收下今天发的这部分工资，交回了门卡。下一份工作打算自己找。';
       },2)
     ]);
   }
@@ -631,7 +737,7 @@
     if(a.route==='leave')options.push(opt('先用手里的结算款把生活安顿好',
       '保持当前工作或求职状态，心情 +3',()=>{
         if(payout)cash(l,payout);l.stats.happy+=3;finish(l,a,'关停后按自己的安排继续');
-        return '你把下个月非得花的钱先留出来。接下来的日子，按眼下已经定好的安排过。';
+        return '你先把下个月的房租和饭钱拨出来。其他开支等找到活再说。';
       }));
     return choices(l,a,kit,'原来的地方已经关了',
       c.team+' 这次还能补到 '+money(payout)+'。手里剩下的是'+c.dues+'的记录。',options);
@@ -649,7 +755,7 @@
       finish(l,a,'接手业务后回到招聘市场');
       return '你把还有承诺的几件事都交完。再有人问能不能直接接整组活，你知道该先问什么。';
     },2));
-    return choices(l,a,kit,'接下的这段活，做满了一年','原来的客户有些还在，有些已经换了人。要不要继续，要先看你愿不愿把下半年的时间也留出来。'+familyCost(l),options);
+    return choices(l,a,kit,'从原单位接来的活，已经做满一年','有几家老客户还在等你的报价。要是续，他们想把下半年的日期也一起定了。'+familyCost(l),options);
   }
 
   function workPayFactor(l){
@@ -662,6 +768,7 @@
   }
   function controlsEmployment(l){
     const a=active(l);
+    if(a&&postingOn(l,a)&&l.age<=a.due)return true;
     if(!a||!sameEmployer(l,a))return false;
     const mode=cases[a.id].mode;
     return mode==='closure'||mode==='integrity'&&['questioned','ruling'].includes(a.stage);
@@ -677,42 +784,25 @@
   }
   function entry(l,kit){
     const s=state(l);
-    if(!l.job||l.retired||l.age<23||l.age>62||s?.active||s?.record&&!s.record.released||
-      (s?.history?.length||0)>=7||s?.history.filter(row=>!row.declined).length>=3||l.choices.some(row=>row.age===l.age)||
-      l.flags.familyCrisisAge===l.age||l.employment?.pending||l.employment?.search||
-      l.age-(s?.history?.at(-1)?.end??-20)<(s?.history?.at(-1)?.declined?3:5))return null;
+    if(!l.job||l.retired||l.age<23||l.age>62||s?.active||s?.history.length||l.choices.some(row=>row.age===l.age)||
+      l.flags.familyCrisisAge===l.age||l.employment?.pending||l.employment?.search)return null;
     const field=G.CNWorkStories.category(l);
     if(!field)return null;
-    const catalog=Object.entries(cases).filter(([id,c])=>eligible(l,c,field)&&!s?.history.some(row=>row.id===id));
+    const catalog=Object.entries(cases).filter(([,c])=>eligible(l,c,field));
     if(!catalog.length||draw(l,0x41524301+l.age*127)>=.16)return null;
     const [id,c]=catalog[Math.floor(draw(l,0x41524302+l.age*127)*catalog.length)];
     return entryFor[c.mode](l,id,c,kit);
   }
   function follow(l,kit){
     const a=active(l);
-    if(!a||l.age<a.due)return null;
+    if(!a)return business.decisions(l,kit,businessEffects);
+    if(l.age<a.due)return null;
     return stages[a.stage](l,a,cases[a.id],kit);
   }
   function year(l,log){
     const s=state(l);
     if(!s||confined(l))return 0;
-    const b=s.business;
-    if(b&&(l.retired||l.job?.sector!=='self'||l.job?.title!==b.title))delete s.business;
-    else if(b&&l.age>b.start){
-      const phase=l.age-b.start;
-      const shock=draw(l,0x42555338+l.age*313);
-      const stable=b.mode==='fixed';
-      const multiplier=stable?.78+shock*.48:shock<.20?.13+shock*.80:shock<.75?.53+shock*.85:1.52+(shock-.75)*2;
-      const pay=Math.round(b.base*multiplier*(1+Math.min(6,phase-1)*.025));
-      l.income=pay;
-      l.job.salaryHistory.push(pay);if(l.job.salaryHistory.length>12)l.job.salaryHistory.shift();
-      if(multiplier<.55){
-        l.stats.happy-=3;
-        log(l,'work','这一年几笔单没接成。'+b.title+'的全年收入只有 '+money(pay)+'。','bad');
-      }else if(phase<=3||multiplier>1.5){
-        log(l,'work',b.title+'的几笔账结完了，全年收入 '+money(pay)+'。',multiplier>1.4?'good':'neutral');
-      }
-    }
+    business.year(l,log);
     const a=s.active;
     if(!a?.side)return 0;
     const amount=Math.round(a.side*(.77+draw(l,0x53494411+l.age*309)*.45));
@@ -721,10 +811,6 @@
     log(l,'work','工作之外做的几条内容结了款，今年多到账 '+money(amount)+'。','good');
     return amount;
   }
-  function referral(l){
-    const r=state(l)?.referral;
-    return r&&l.age-r.age<=7&&G.CNEconomy.sameLocation(l,r.home)?r:null;
-  }
   function summary(l){
     const s=state(l);
     if(!s)return null;
@@ -732,7 +818,9 @@
       current:s.active?{id:s.active.id,start:s.active.start,title:cases[s.active.id]?.title}:null,
       history:s.history.map(row=>({...row,title:cases[row.id]?.title})),
       record:!!s.record,confined:!!s.custody,until:s.custody?.until,
-      business:l.job?.sector==='self'&&!l.retired?s.business?.title||'':''
+      business:business.operating(l,s.business)?s.business.title:'',
+      posting:s.active&&postingOn(l,s.active)?{city:s.active.target.city,annual:s.active.posting.annual,until:s.active.due}:null,
+      references:earnedReferences(l).reverse().map(r=>({...r,until:r.age+referenceYears[r.scope]}))
     };
   }
   const paths={
@@ -766,6 +854,8 @@
       if(!routes||routes.length&&!routes.includes(a.route)||!routes.length&&a.route!=null)return false;
       if(s.history.some(row=>row.id===a.id)||s.history.length>=7||s.history.filter(row=>!row.declined).length>=3)return false;
       if(mode==='transfer'&&(a.route==='visit')!==!!a.target)return false;
+      if(a.posting!=null&&(a.stage!=='transferReview'||!number(a.posting.start,a.start+1,l.age)||
+        a.due!==a.posting.start+2||!number(a.posting.annual,2400,100000)))return false;
       if(mode==='closure'&&a.owed==null)return false;
       if(a.stage==='creatorLater'&&!a.side)return false;
       if(a.lastSide!=null&&!number(a.lastSide,0,200000)||a.repaid!=null&&typeof a.repaid!=='boolean')return false;
@@ -775,12 +865,15 @@
       !number(s.custody.until,s.record.age+1,s.record.age+3)))return false;
     if(s.record&&(!past(s.record.age)||s.record.released!=null&&!number(s.record.released,s.record.age+1,l.age)||
       !s.custody&&s.record.released==null))return false;
-    if(s.business&&(!caseExists(s.business.id)||!past(s.business.start)||!number(s.business.base,1,300000)||
-      !['fixed','variable'].includes(s.business.mode)||!text(s.business.title)))return false;
-    const r=s.referral;
-    if(r&&(!text(r.title)||!text(r.source)||!past(r.age)||!location(r.home)||!['basic','skilled','college'].includes(r.kind)||
-      !Number.isFinite(r.coefficient)||r.coefficient<.7||r.coefficient>2))return false;
+    if(!business.valid(l,s.business,location))return false;
+    const validReference=r=>r&&text(r.title)&&text(r.source)&&past(r.age)&&location(r.home)&&
+      ['basic','skilled','college'].includes(r.kind)&&Number.isFinite(r.coefficient)&&r.coefficient>=.7&&r.coefficient<=2;
+    if(s.referral&&!validReference(s.referral))return false;
+    if(s.references!=null&&(!Array.isArray(s.references)||s.references.length>12||
+      s.references.some(r=>!validReference(r)||!Object.hasOwn(referenceYears,r.scope)||
+        (r.scope==='return'?!number(r.income,1,1e10):r.income!=null))))return false;
     return true;
   }
-  G.CNCareerArcs={active,confined,conviction,controlsEmployment,workPayFactor,year,entry,follow,referral,summary,valid};
+  G.CNCareerArcs={active,confined,conviction,controlsEmployment,workPayFactor,postingExpense,runningBusiness,year,entry,follow,
+    referrals,referenceKey,useReference,summary,valid};
 })(typeof window!=='undefined'?window:globalThis);

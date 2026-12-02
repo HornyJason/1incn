@@ -223,7 +223,7 @@
       opt('尝试迎接一个孩子','增加家庭开支，建立新的关系',l=>{l.flags.familyMilestoneAge=l.age;if(l.r.chance(.03)){l.flags.fertilityDifficulty=true;l.flags.familyCrisisAge=l.age;return '一段时间过去，还没有怀孕。你们去做了检查，医生说可能还需要进一步看生育方面的问题。回家后，你们先把这次检查的事说开，再决定何时复诊。';}if(l.r.chance(.85)){const sex=l.r.chance(.5)?'M':'F';const child={name:l.name.sei+l.r.pick(D.given[sex]),sex,birthAge:l.age};l.kids.push(child);s.happy+=9;return `${child.name}出生了。出院回家前，你们开始问接下来上班时谁能帮忙带孩子。`;}return '这段时间还没有怀孕。你们先照常生活，约好过一阵再聊要不要继续准备。';},2),
       opt('暂时不要孩子','更多时间与财务空间',l=>{s.happy+=4;return '这次先不要孩子。你们把原本空出来的时间给自己，也把那笔钱继续留在账户里。';})])];
     const turningPoint=arc?.entry(l,kit);if(turningPoint)return turningPoint;
-    if(!arc?.active(l)){
+    if(!arc?.active(l)&&!arc?.runningBusiness(l)){
       const workStory=G.CNWorkStories?.advancement(l,kit);if(workStory)return workStory;
     }
     if(!arc?.active(l)&&!l.done.housing&&G.CNAssets.canOfferHousing(l))return [G.CNLocal.housing(l,{dec,opt})];

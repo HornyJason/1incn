@@ -114,7 +114,7 @@
       send.disabled=close.disabled=true;
       message.textContent='正在发送…';
       try {
-        await saveFeedback({...draft,issue,version:'0.18.0'});
+        await saveFeedback({...draft,issue,version:'0.19.0'});
         draft=null;
         dialog.close();
         setMarking(false,'已发送');

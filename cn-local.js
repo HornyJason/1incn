@@ -525,7 +525,8 @@
     const investmentChange=G.CNFinance.year(l,log),{rentalIncome,propertyCost,carCost,valueChange}=G.CNAssets.year(l);
     let studentPay=0;if(!studying&&l.income>0&&l.studentDebt>0){studentPay=Math.min(l.studentDebt,Math.round(l.income*.08));l.studentDebt-=studentPay;}
     const worldCost=G.CNWorld.costs(l,daily,carCost);
-    const essential=daily+rent+children+childcare+care+tuition+studentPay+propertyCost+carCost+worldCost;
+    const careerPostingCost=G.CNCareerArcs?.postingExpense(l)||0;
+    const essential=daily+rent+children+childcare+care+tuition+studentPay+propertyCost+carCost+worldCost+careerPostingCost;
     const received=pay+spousePay+support+tuitionSupport+campusPay+campusGrant+studentWork+loanFunding+rentalIncome+cohab.pay+careerRevenue;
     const {principal,interest,mortgagePay,assetIn,shortfallPay}=G.CNAssets.settleHousing(l,l.savings+received-essential,pay,log);
     const costs=essential+mortgagePay+shortfallPay;
@@ -534,7 +535,7 @@
     const balance=dependent?0:received+assetIn-expense;
     const savedRent=!campus&&independent&&(l.house||G.CNFamily.spouseHome(l))?Math.round(p.rent*12*(l.spouse?1.16:1)):0;
     l.savings+=balance;G.CNAssets.sync(l);
-    l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,children,childcare,childAllowance,cohabPay:cohab.pay,careerProjectPay:careerRevenue,worldCost,savedRent,care,tuition,mortgagePay,principal,interest,shortfallPay,assetIn,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
+    l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,children,childcare,childAllowance,cohabPay:cohab.pay,careerProjectPay:careerRevenue,careerPostingCost,worldCost,savedRent,care,tuition,mortgagePay,principal,interest,shortfallPay,assetIn,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
     if(!dependent&&(a===18||a%5===0))log(l,'money',`${l.year} 年的家庭账本：到账约${G.CNEngine.money(received-loanFunding)}，生活和还款约${G.CNEngine.money(expense)}。${balance>=0?'本年存下':'本年超支'}约${G.CNEngine.money(Math.abs(balance))}。`,'neutral','薪酬扣除、伴侣共同生活投入、租金、学费、照护和借款均为游戏估算，不对应真实政策或金融合同。');
     if(studying){G.CNAcademics?.year(l,log);G.CNAcademics?.beforeFinish(l,log);}
     const scheduledFinish=studying&&a===(l.flags.gradAge||22);
