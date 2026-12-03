@@ -111,6 +111,25 @@
   }
   const iconFor={birth:'baby',family:'family',school:'school',work:'work',choice:'turn',money:'coin',health:'hospital',death:'candle',story:'leaf',note:'book',action:'leaf'};
   function icon(c){const il=window.ILLUST||{};return il[iconFor[c]]||il.book||il.family||'';}
+  function renderFollowup(row,l,index){
+    let message=row.querySelector('.cn-followup');
+    const info=window.CNFollowups?.detail(l,index);
+    if(!info){message?.remove();return;}
+    if(!message){
+      message=document.createElement('details');
+      message.className='cn-followup';
+      message.innerHTML='<summary>读消息</summary><div class="cn-followup-body"></div>';
+      row.append(message);
+    }
+    const key=JSON.stringify(info);
+    if(message.dataset.content===key)return;
+    message.dataset.content=key;
+    message.querySelector('.cn-followup-body').innerHTML=
+      `<p><strong>${esc(info.from)}</strong></p><p>${esc(info.body)}</p>`+
+      (info.result?`<p class="cn-followup-result">${esc(info.result)}</p>`:'')+
+      (info.replies.length?`<p class="small muted">可在 ${info.until} 岁这一年结束前回复。</p><div class="cn-followup-replies">`+info.replies.map(o=>
+        `<button type="button" class="ghost small" data-followup-reply="${esc(o.id)}">${esc(o.label)}<small>${esc(o.hint)}</small></button>`).join('')+'</div>':'');
+  }
   function renderFeed(){const l=S.life;if(!l)return;
     const list=l.log.map((e,i)=>({...e,index:i})).filter(e=>CNPlayback.visible(l,e.index));
     const ages=[...new Set(list.map(e=>e.age))].sort((a,b)=>b-a),shown=S.feedExpanded?ages:ages.slice(0,8);
@@ -128,6 +147,7 @@
           words.textContent=e.t; words.dataset.story=e.t; words.dataset.effect=e.effect||'';
           if(e.effect){const small=document.createElement('small');small.className='cn-choice-effect';small.textContent=E.integerStats(e.effect);words.append(small);}
         }
+        renderFollowup(row,l,e.index);
         if(row!==rowCursor)sub.insertBefore(row,rowCursor);rowCursor=row.nextElementSibling;rows.delete(e.index);
       }
       rows.forEach(n=>n.remove());
@@ -138,7 +158,22 @@
     $('#feedMore button').textContent=`翻看更早的 ${Math.max(0,ages.length-8)} 个年份`;
   }
   $('#feedMore').onclick=()=>{S.feedExpanded=true;renderFeed();};
-  $('#feed').onclick=e=>{const star=e.target.closest('[data-star]');if(star){const row=S.life?.log[Number(star.dataset.star)];if(row){row.star=!row.star;saveAnnotations();renderFeed();renderExtraSide();}}if(e.target.closest('[data-more]')){S.feedExpanded=true;renderFeed();}};
+  $('#feed').onclick=e=>{
+    const reply=e.target.closest('[data-followup-reply]');
+    if(reply){
+      const row=reply.closest('[data-index]');
+      const result=E.transact(S.life,'replyFollowup',{logIndex:Number(row.dataset.index),option:reply.dataset.followupReply});
+      if(result.ok){save();renderLife();row.querySelector('.cn-followup summary')?.focus({preventScroll:true});}
+      else {renderFeed();toast(result.message);}
+      return;
+    }
+    const star=e.target.closest('[data-star]');
+    if(star){
+      const row=S.life?.log[Number(star.dataset.star)];
+      if(row){row.star=!row.star;saveAnnotations();renderFeed();renderExtraSide();}
+    }
+    if(e.target.closest('[data-more]')){S.feedExpanded=true;renderFeed();}
+  };
 
   const isAdopted=l=>['adopted','historical'].includes(l.careStory?.kind);
   function incomeContext(l) {

@@ -171,7 +171,7 @@
     const job=local?course.local:course.city;
     rows[i]={job,kind:'skilled',matched:false,referral:'凭课程作品应聘 · '+job[2]};
   }
-  function addArcReferrals(rows,references){
+  function addReferrals(rows,references){
     const used=new Set();
     for(const r of references){
       if(used.size>=2)break;
@@ -243,7 +243,7 @@
       if(roommate||social)rows.push({...openings[0],network:true,company:roommate||'熟人推荐 · '+openings[0].company});
     }
     addTrainingOffer(l,rows,true);
-    addArcReferrals(rows,references);
+    addReferrals(rows,references);
     return rows.map((row,id)=>({id,title:row.job[0],kind:row.kind,matched:!!row.matched,
       ...offerPay(l,row,r),company:row.referral||row.company}));
   }
@@ -251,9 +251,10 @@
     const e=normalize(l),s=e.search,inPlace=!l.flags.campusJobCity,village=l.rural&&inPlace,town=l.town&&inPlace;
     const jobMarket=inPlace?l:{...l,city:l.flags.campusJobCity,rural:false,countySeat:null,town:null};
     const degree=G.CNEconomy.completedDegree(l);
-    const arc=G.CNCareerArcs,references=arc?.referrals(l,jobMarket)||[];
+    const arc=G.CNCareerArcs;
+    const references=[...(arc?.referrals(l,jobMarket)||[]),...(G.CNFollowups?.referrals(l,jobMarket)||[])];
     const market=[village?'village-v5':town?'town-v3':'city-v5',degree,l.skillCourses?.at(-1)?.id,
-      jobMarket.pref,G.CNEconomy.locationName(jobMarket),...references.map(r=>arc.referenceKey(r))].join('|');
+      jobMarket.pref,G.CNEconomy.locationName(jobMarket),...references.map(r=>arc?.referenceKey(r)??r.title+'|'+r.age)].join('|');
     if(s.offersAge===l.age&&s.offers&&s.market===market)return s.offers;
     const D=G.CN_DATA,r=G.LifeEngine.R((l.seed+Math.imul(l.age+1,9013)+Math.imul(s.round||0,7981))>>>0);r.norm=(m=0,sd=1)=>m+sd*Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
     const major=D.majors.find(m=>m.id===l.flags.major),matched=!!major&&educated(l)&&r()<cap(.4+(l.stats.social-50)*.006,.12,.72),kind=['本科','硕士','博士'].includes(degree)?'college':['中职','大专'].includes(degree)?'skilled':'basic';
@@ -312,7 +313,7 @@
       if(job)rows.push({job,kind,network:true,referral:roommate});
     }
     addTrainingOffer(l,rows,false);
-    addArcReferrals(rows,references);
+    addReferrals(rows,references);
     s.offers=rows.map((row,i)=>({id:i,title:row.job[0],kind:row.kind,matched:row.matched,
       ...(row.required?{required:row.required}:{}),...offerPay(jobMarket,row,r),
       company:row.referral||(row.network?'熟人推荐 · '+(row.job[2]||'本地岗位'):row.job[2]||'本地用人单位')}));s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
