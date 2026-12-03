@@ -171,6 +171,7 @@
     }
     l.flags.livesWithParents=false;
     delete l.flags.livingWithChild;
+    G.CNHousehold.leaveHome(l);
   }
   function arrival(l){
     if(l.edu.campus?.lodging==='commute'){
@@ -307,6 +308,7 @@
       return;
     }
     study.outcome='completed';
+    if(l.edu.graduate)l.edu.graduate.progress=5;
     l.eduDone=l.flags.degree||l.eduDone;
     log(l,'school','你完成了'+l.edu.school+'的学业，取得'+l.eduDone+'学历。毕业后先留在'+l.city+'看当地岗位。','good');
   }

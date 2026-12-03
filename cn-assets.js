@@ -1,7 +1,8 @@
 /* 房产与车辆：游戏经济，不对应真实报价。现金、借款和资产市值分别记账。 */
 (function(G){
   const cap=(v,a,b)=>Math.max(a,Math.min(b,v)), money=n=>G.CNEngine.money(n);
-  const homes={small:{name:'普通两居',factor:1},family:{name:'改善型三居',factor:1.55},flat:{name:'大平层',factor:2.6},villa:{name:'别墅',factor:4.5}};
+  const homes={small:{name:'普通两居',factor:1,rooms:2},family:{name:'改善型三居',factor:1.55,rooms:3},flat:{name:'大平层',factor:2.6,rooms:4},villa:{name:'别墅',factor:4.5,rooms:5}};
+  const homeRooms=p=>homes[p.size]?.rooms||Object.values(homes).find(h=>h.name===p.name)?.rooms||(/三居/.test(p.name)?3:2);
   const cars=[{id:'used',name:'二手代步车',price:40000},{id:'compact',name:'经济型新车',price:90000},{id:'family',name:'家庭用车',price:160000}];
   function sync(l){
     // 旧记录里同市城乡搬家可能留下一套仍标作自住的原住房。
@@ -25,20 +26,21 @@
     const price=Math.round(G.CNLocal.cityProfile(l).homePrice*(homes[size]?.factor||1));
     const years=Math.min(25,80-l.age),down=mode==='cash'?price:Math.round(price*.3),balance=price-down,rate=.035;
     const annualPayment=balance&&years>0?Math.round(balance*rate/(1-Math.pow(1+rate,-years))):0;
-    return {price,down,fees:Math.round(price*.02),balance,rate,years,annualPayment};
+    return {price,down,fees:Math.round(price*.02),balance,rate,years,annualPayment,rooms:homes[size]?.rooms||2};
   }
-  function monthlyMortgageRoom(l,use='self'){
+  function monthlyMortgageRoom(l,use='self',rooms=Infinity){
     const pay=G.CNEconomy.takeHome(l);
     const p=G.CNEconomy.profile(l),f=l.finances?.year===l.year?l.finances:{};
-    const rents=use==='rent'&&!l.house&&!G.CNFamily.spouseHome(l)&&!l.flags.livesWithParents&&!l.flags.livingWithChild;
-    const needs=p.food*12+(rents?p.rent*12:0)+
+    const housing=G.CNHousehold.housing(l);
+    const monthlyRent=use==='rent'?housing.monthly:housing.guests&&rooms<housing.rooms?G.CNHousehold.rentalPrice(l,housing.rooms):0;
+    const needs=(p.food+monthlyRent)*12+
       G.CNFamily.childExpenses(l)+(G.CNRaising?.careExpense(l)??f.childcare??0)+
       (G.CNParentCare?.annualCost(l)??f.care??0)+(l.car?3000+Math.round(l.car.purchasePrice*.025):0);
     const otherLoans=l.properties.reduce((sum,property)=>sum+(property.loan?.balance?property.loan.annualPayment:0),0)+
       (l.legacyMortgage?.balance?l.legacyMortgage.annualPayment:0)+Math.min(l.housingShortfall||0,Math.round(pay*.12));
     return Math.max(0,Math.floor((pay-needs-otherLoans)/12));
   }
-  const canFinance=(l,q,use)=>q.years>=5&&Math.ceil(q.annualPayment/12)<=monthlyMortgageRoom(l,use);
+  const canFinance=(l,q,use)=>q.years>=5&&Math.ceil(q.annualPayment/12)<=monthlyMortgageRoom(l,use,q.rooms);
   function canOfferHousing(l){
     if(l.age<42||l.age>=65||l.retired||l.income<=0||l.house||l.properties.length>=5)return false;
     const q=quote(l);
@@ -59,7 +61,7 @@
       const q=quote(l,args.size,args.mode);if(args.mode==='loan'&&q.years<5)return fail('该年龄仅支持全款购房。');
       if(l.savings<q.down+q.fees)return fail('存款不足以支付房款和手续费。');
       if(args.mode==='loan'&&!canFinance(l,q,args.use))return fail('这套房月供约 '+money(Math.ceil(q.annualPayment/12))+
-        '，按目前收入和已有开支，每月最多能承担 '+money(monthlyMortgageRoom(l,args.use))+'。');
+        '，按目前收入和已有开支，每月最多能承担 '+money(monthlyMortgageRoom(l,args.use,q.rooms))+'。');
       if(args.use==='self')l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');
       const p={id:'home-'+(++l.assetSerial),name:homes[args.size].name,value:q.price,purchasePrice:q.price,purchaseYear:l.year,...G.CNEconomy.address(l),use:args.use,loan:q.balance?{balance:q.balance,rate:q.rate,yearsLeft:q.years,annualPayment:q.annualPayment}:null};
       l.properties.push(p);l.done.housing=true;if(args.use==='self'){l.flags.livesWithParents=false;delete l.flags.livingWithChild;}
@@ -97,10 +99,7 @@
     const principal=loan.yearsLeft<=1?loan.balance:Math.min(loan.balance,Math.max(0,loan.annualPayment-interest));
     return {principal,interest,total:principal+interest};
   }
-  const monthlyRent=p=>{
-    const region=G.CNLocal.cityProfile(p);
-    return region.rent*(p.purchasePrice/region.homePrice);
-  };
+  const monthlyRent=p=>G.CNHousehold.rentalPrice(p,homeRooms(p));
   function year(l){
     normalize(l);let rentalIncome=0,propertyCost=0,valueChange=0;
     for(const p of l.properties){
@@ -165,12 +164,8 @@
   }
   function totals(l){normalize(l);const propertyValue=l.properties.reduce((s,p)=>s+p.value,0),carValue=l.car?.value||0;return {propertyValue,carValue,debt:l.debt,investmentValue:G.CNFinance.value(l),netWorth:Math.round(l.savings+propertyValue+carValue+G.CNFinance.value(l)-l.debt)};}
   function hasSpareRoom(l){
-    const self=l.house||l.properties.find(p=>p.use==='self');
-    if(self){
-      const rooms=/三居|大平层|别墅/.test(self.name)?3:2;
-      return 1+l.kids.filter(k=>k.alive!==false&&(l.age-k.birthAge<18||k.atParents)).length<rooms;
-    }
-    return !!G.CNFamily.spouseHome(l);
+    const h=G.CNHousehold.housing(l);
+    return h.capacity>h.rooms;
   }
   function mobilityDecision(l,{dec,opt}){
     if(!l.car||!l.alive||l.retired||l.age<22||l.done.carDelivery)return null;
@@ -193,5 +188,5 @@
     const text=`积蓄足以覆盖剩余借款，你一次还清了 ${money(amount)}${student&&(housing||shortfall)?' 的教育与住房借款':student?' 的教育借款':' 的住房借款'}。`;
     l.assetHistory.push({age:l.age,year:l.year,kind:'repayDebt',text,delta:-amount});log(l,'money',text,'good');sync(l);return true;
   }
-  G.CNAssets={normalize,sync,quote,options,transact,year,settleHousing,canFinance,canOfferHousing,monthlyMortgageRoom,monthlyRent,totals,cars,hasSpareRoom,mobilityDecision,clearAffordableDebt};
+  G.CNAssets={normalize,sync,quote,options,transact,year,settleHousing,canFinance,canOfferHousing,monthlyMortgageRoom,monthlyRent,totals,cars,hasSpareRoom,homeRooms,mobilityDecision,clearAffordableDebt};
 })(typeof window!=='undefined'?window:globalThis);

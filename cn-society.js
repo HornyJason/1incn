@@ -118,17 +118,13 @@
     l.flags.lastBereavementAge=l.age;
   }
   const bereaved=l=>l.age-(l.flags.lastBereavementAge??-10)<2||l.fam.funeral?.some(f=>l.age-f.age<2);
-  function onParentDeath(l,key,log){
+  function onParentDeath(l,key,_log,sharedHome){
     noteBereavement(l);
-    const p=l.fam[key],who=parentTitle(key),salt=key==='father'?600:0;
-    const mode=l.age<18||l.flags.livesWithParents?'home':draw(l,0x454e4400+l.age+salt)<.55?'call':'line';
+    const p=l.fam[key],salt=key==='father'?600:0;
+    const atHome=sharedHome??(l.age<18||l.flags.livesWithParents);
+    const mode=atHome?'home':draw(l,0x454e4400+l.age+salt)<.55?'call':'line';
     const cause=G.CNParentCare?.terminal(l,key)?'癌症晚期，病情恶化':deathCause(l,p.deathAge,salt);
-    l.fam.funeral.push({key,age:l.age,name:p.name,mode,cause});
-    if(G.CNMissingChild?.separated(l))return;
-    const {sender,said}=deathNotice(l,key);
-    const text=mode==='home'?who+'去世了，享年 '+p.deathAge+' 岁。':
-      sender+(mode==='call'?'打来电话':'发来一条消息')+'：“'+said+'”';
-    log(l,'family',text+' '+cause+'。','bad');
+    l.fam.funeral.push({key,age:l.age,name:p.name,mode,cause,noticePending:true});
   }
   function onRelativeDeath(l,key,name,deathAge,log){
     noteBereavement(l);
@@ -137,12 +133,23 @@
     l.stats.happy-=key.startsWith('sibling-')?5:10;
     log(l,'family',name+'去世了，'+deathAge+' 岁。'+cause+'。','bad');
   }
+  function atHomeDeath(l,who,cause,variant){
+    if(cause.includes('交通事故'))return '到了饭点，'+who+'还没回来。打过去一直没人接。你赶到医院才知道，路上出了事故，人没救回来。';
+    if(cause.includes('癌症'))return '你陪'+who+'住院时，把回家的衣服也带去了。到最后一天，医生请你进去，你就坐在床边，握了一会儿手。';
+    if(cause.includes('感染')||cause.includes('衰弱')||cause.includes('病情恶化'))return '这几天'+who+'大多躺着。早上你端水进去，看见昨晚那杯还满着。医生来看过，告诉你人已经走了。';
+    const arrival=[
+      (l.age<18?'放学':'回家')+'时，厨房灯还亮着。你喊了两声，屋里都没人应。',
+      '你给'+who+'打了两次电话，都没人接。推门进去，才听见手机还在桌上响。',
+      '早饭端出来了，'+who+'还没从屋里出来。你敲了两下门，等了一会儿才进去。'
+    ][variant];
+    return arrival+'救护车赶到以后，还是没能把人救回来。';
+  }
   function funeralDecision(l,f,{dec,opt,log}){
     const isParent=f.key==='father'||f.key==='mother';
     const who=isParent?parentTitle(f.key):f.name;
     const {sender,said}=isParent?deathNotice(l,f.key):{sender:'家里人',said:''};
     const mode=f.mode||(l.age<18||l.flags.livesWithParents?'home':'call');
-    const away=isParent&&!G.CNEngine.sameHome(l)&&l.age>=18;
+    const away=isParent&&mode!=='home'&&!G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))&&l.age>=18;
     const variant=Math.floor(draw(l,0x4300b34+f.age+(f.key==='father'?1000:0))*3);
     const memories=f.key==='father'?['衣袋里反复折过的公交时刻表','那个被修过几回的搪瓷杯','一张一直压在玻璃下面的合影']:['电话里留过的一段叮嘱','夹着旧价签的菜谱','针线盒旁那把总放在原位的剪刀'];
     const episode=l.fam.parentCare;
@@ -153,9 +160,19 @@
     const message=said.replace('今天',f.age===l.age?'今天':'前些天');
     const opening=['你现在身边有人吗？','有件事得跟你说。','你先找个地方坐一下。'][variant];
     const question='家里在等你一起定，告别仪式怎么办。';
-    const text=(recentCare?'手机里还存着'+who+'下周复诊的预约。':'')+
-      who+'去世了。'+cause+'。'+question;
+    const atHome=isParent&&mode==='home';
+    const discovery=atHome?atHomeDeath(l,who,cause,variant):'';
+    const text=(discovery||(recentCare?'手机里还留着'+who+'下周复诊的预约。':'')+who+'去世了。'+cause+'。')+question;
+    const notify=()=>{
+      if(!isParent||!f.noticePending)return false;
+      delete f.noticePending;
+      const notice=atHome?discovery+' '+who+'去世了，享年 '+l.fam[f.key].deathAge+' 岁。':
+        sender+(mode==='call'?'打来电话':'发来一条消息')+'：“'+message+'” '+cause+'。';
+      log?.(l,'family',notice,'bad');
+      return true;
+    };
     const finish=(choice,fee)=>{
+      notify();
       l.fam.funeral.shift();noteBereavement(l);
       if(l.age<18)l.fam.estate.cash=Math.max(0,l.fam.estate.cash-fee);
       else l.savings-=fee;
@@ -181,12 +198,15 @@
       })]:[]),
       opt('请家里人代办，自己另找时间悼念',help?'分担 '+G.CNEngine.money(help)+'':'由亲友垫付费用',()=>{
         finish('quiet',help);
-        return '你把知道的联系电话都交给主事的人。告别那天，你按约定打去一个电话，等有时间再回去看看。';
+        return away?'你把亲友的号码交给主事的人。告别那天，你给那边打了个电话，约好有空再回去。':
+          '家里人接下了张罗仪式的事。你留在住处，把那几张要带去的照片挑了出来。';
       },2)
     ];
     const d=dec(l,'funeral_'+f.key+'_'+f.age,'送别'+who,text,options);
-    d.presentation=mode==='home'?{kind:'notice',doc:'告别安排',from:sender,msgs:[text]}:{
-      kind:mode,from:sender,msgs:[...(mode==='call'?[opening]:[]),message,cause+'。',...(recentCare?['医院那边我说过了，下周不用再来。']:[]),'家里还没定怎么办。你想怎么办，就跟我说。']
+    d.reveal=notify;
+    d.presentation=mode==='home'?{kind:'notice',doc:atHome?'家里的事':'告别安排',from:atHome?'':sender,msgs:[text],noticeLine:0}:{
+      kind:mode,title:mode==='call'?'家里来电话了':'收到家里的消息',text:'',from:sender,noticeLine:mode==='call'?1:0,
+      msgs:[...(mode==='call'?[opening]:[]),message,cause+'。',...(recentCare?['下周复诊，我已经打电话取消了。']:[]),'家里还没定告别怎么办。你想怎么办，就跟我说。']
     };
     return d;
   }

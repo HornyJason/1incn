@@ -418,7 +418,8 @@
       if(!p.alive)continue;
       const naturalDeath=r.chance(qx(key==='father'?'M':'F',p.age0+a)*(p.health>=80?.7:1));
       if(naturalDeath||G.CNParentCare?.terminal(l,key)){
-        p.alive=false;p.deathAge=p.age0+a;s.happy-=12;G.CNSociety.onParentDeath(l,key,log);
+        const sharedHome=G.CNHousehold.parentResidents(l).includes(key);
+        p.alive=false;p.deathAge=p.age0+a;s.happy-=12;G.CNSociety.onParentDeath(l,key,log,sharedHome);
       }
     }
     if(!separated){G.CNSociety.year(l,log);G.CNFamily?.year(l,log);if(!confined)G.CNCityStories.year(l,log);}
@@ -449,7 +450,11 @@
     if(a>=115||r.chance(qx(l.sex,a)*clamp(1+(60-s.health)/110,.65,1.9))){l.alive=false;l.deathAge=a;l.deathCause=a>=75?'生命自然走到了终点':'因疾病或意外离世';log(l,'death',`${l.year} 年，你的人生在 ${a} 岁这一年结束。${a>=75?'那些普通的日子，也是一生。':'有些路还没来得及走，但你留下的陪伴与记忆仍在。'}`,'neutral','寿命使用简化的年龄风险模型，尚未按中国生命表校准；不代表个人寿命预测。');}
     snapshot(l);return true;
   }
-  function snapshot(l){l.snaps[l.age]={age:l.age,health:Math.round(l.stats.health),happy:Math.round(l.stats.happy),know:Math.round(l.stats.know),social:Math.round(l.stats.social),savings:l.savings,pref:l.pref};}
+  function snapshot(l){
+    l.snaps[l.age]={age:l.age,health:Math.round(l.stats.health),happy:Math.round(l.stats.happy),
+      know:Math.round(l.stats.know),social:Math.round(l.stats.social),savings:l.savings,
+      netWorth:G.CNAssets.totals(l).netWorth,pref:l.pref};
+  }
   function statusLabel(l){if(!l.alive)return l.playback?'回望这一年':`${l.deathAge} 岁 · ${l.deathCause}`;if(G.CNCareerArcs?.confined(l))return '服刑中';if(l.retired)return '退休生活';if(l.job)return l.job.title;if(l.employment?.search)return '寻找新的工作';if(l.age<3)return '在家人的照顾下长大';if(l.edu.stage==='elem')return `小学 ${Math.min(6,l.age-5)} 年级`;if(l.edu.stage==='jhs')return l.age<15?`初中 ${l.age-11} 年级`:'中考后的路口';return l.edu.label||'寻找下一步';}
   function runAuto(l,maxAge=120){for(let n=0;l.alive&&l.age<maxAge&&n<1000;n++){let ds=pendingDecisions(l);if(ds.length){for(const d of ds)resolve(l,d,autoChoice(l,d));}else step(l);}return l;}
   function serialize(l){return JSON.parse(JSON.stringify(l,(k,v)=>k==='r'?undefined:v));}
@@ -467,6 +472,7 @@
       const p=c.presentation;if(p==null)continue;
       if(!['letter','line','call','mail','exam','sign','notice','payslip','sheet'].includes(p.kind)||!text(p.title)||!text(p.text)||!text(p.name)||!text(p.surname)||!Number.isInteger(p.age)||p.age<0||p.age>x.age||p.year!==x.born.y+p.age||!list(p.options,20,o=>o&&Number.isInteger(o.i)&&text(o.label)&&text(o.hint)))fail();
       if(['from','doc','head','sub'].some(k=>p[k]!=null&&!text(p[k]))||['msgs','terms'].some(k=>p[k]!=null&&!list(p[k],20,text))||p.result!=null&&!list(p.result,100,e=>e&&text(e.t))||p.replies!=null&&!list(p.replies,20,r=>r&&text(r.say)&&text(r.reply)))fail();
+      if(p.noticeLine!=null&&(!Number.isInteger(p.noticeLine)||p.noticeLine<0||p.noticeLine>=(p.msgs?.length||0)))fail();
     }
     if(!x.fam||!x.fam.father||!x.fam.mother||!Array.isArray(x.fam.siblings)||!x.edu||!x.done||typeof x.done!=='object'||!x.flags||typeof x.flags!=='object'||!x.peak||!Array.isArray(x.hobbies)||typeof x.city!=='string'||typeof x.birthCity!=='string')fail();
     const finite=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
@@ -477,6 +483,7 @@
     const funding=x.edu.funding;
     if(funding&&(!Number.isInteger(funding.startAge)||!finite(funding.startAge,18,x.age)||!Number.isInteger(funding.yearsWorked)||!finite(funding.yearsWorked,0,x.age-funding.startAge)||funding.delayed!=null&&funding.delayed!==true||funding.outcome!=null&&!['completed','unfinished'].includes(funding.outcome)))fail();
     if(G.CNParentCare&&!G.CNParentCare.valid(x))fail();
+    if(!G.CNHousehold.validHosting(x))fail();
     if(G.CNFollowups&&!G.CNFollowups.valid(x))fail();
     if(x.fam.remembrance&&!list(x.fam.remembrance,2,r=>r&&['father','mother'].includes(r.key)&&Number.isInteger(r.age)&&finite(r.age,0,x.age)&&['kept','quiet'].includes(r.choice)&&text(r.memory)))fail();
 
@@ -493,7 +500,7 @@
     if(x.flags.pensionPlan!=null&&!['resident','employee','none'].includes(x.flags.pensionPlan))fail();
     if(x.flags.livingWithChild&&(!text(x.flags.livingWithChild.id)||!text(x.flags.livingWithChild.name)||!province(x.flags.livingWithChild.pref)||!text(x.flags.livingWithChild.city)))fail();
     if([x.fam.father,x.fam.mother].some(p=>!finite(p.age0,14,65)||typeof p.name!=='string'||typeof p.alive!=='boolean'||!p.job||typeof p.job.title!=='string'))fail();
-    if(x.kids.some(k=>typeof k.name!=='string'||!Number.isInteger(k.birthAge)||k.birthAge<18||k.birthAge>x.age)||x.trail.some(t=>!province(t.pref)||typeof t.city!=='string'||!Number.isInteger(t.age)||t.age<0||t.age>x.age)||x.notes.some(n=>typeof n.t!=='string'||n.t.length>300)||x.snaps.some(s=>s&&(!finite(s.age,0,x.age)||!finite(s.health,0,100)||!finite(s.happy,0,100))))fail();
+    if(x.kids.some(k=>typeof k.name!=='string'||!Number.isInteger(k.birthAge)||k.birthAge<18||k.birthAge>x.age)||x.trail.some(t=>!province(t.pref)||typeof t.city!=='string'||!Number.isInteger(t.age)||t.age<0||t.age>x.age)||x.notes.some(n=>typeof n.t!=='string'||n.t.length>300)||x.snaps.some(s=>s&&(!finite(s.age,0,x.age)||!finite(s.health,0,100)||!finite(s.happy,0,100)||s.netWorth!=null&&!finite(s.netWorth,-1e13,1e13))))fail();
     if(!Number.isInteger(x.born.m)||x.born.m<1||x.born.m>12||!Number.isInteger(x.born.d)||x.born.d<1||x.born.d>31||!finite(x.fam.parentHH,0,1e11)||!finite(x.peak.income,0,1e11)||!finite(x.peak.savings,0,1e12)||!Array.isArray(x.jobHist)||x.jobHist.length>300)fail();
     if(x.jobHist.some(j=>!j||typeof j.title!=='string'||!finite(j.income,0,1e11)||!Number.isInteger(j.age)||j.age<0||j.age>x.age)||x.hobbies.some(h=>typeof h!=='string'||h.length>100)||x.fam.siblings.some(p=>!p||typeof p.name!=='string'||!finite(p.age,0,30)))fail();
     if(x.job&&(typeof x.job.title!=='string'||typeof x.job.kind!=='string'))fail();
@@ -520,7 +527,7 @@
     if(x.friends&&(!list(x.friends,30,p=>person(p)&&text(p.id)&&text(p.role)&&finite(p.ageDiff,-10,65)&&finite(p.lastContactAge,-1,x.age))))fail();
     if([x.fam.father,x.fam.mother].some(p=>p.health!=null&&!finite(p.health,0,100)))fail();
     if(x.fam.estate&&(!finite(x.fam.estate.cash,0,1e12)||!finite(x.fam.estate.homeValue,0,1e12)||typeof x.fam.estate.cashSettled!=='boolean'||typeof x.fam.estate.homeSettled!=='boolean'))fail();
-    if(x.fam.funeral&&!list(x.fam.funeral,50,f=>f&&typeof f.key==='string'&&/^(father|mother|partner|spouse|sibling-\d+|child-\d+)$/.test(f.key)&&finite(f.age,0,x.age)&&text(f.name)&&(f.cause==null||text(f.cause))))fail();
+    if(x.fam.funeral&&!list(x.fam.funeral,50,f=>f&&typeof f.key==='string'&&/^(father|mother|partner|spouse|sibling-\d+|child-\d+)$/.test(f.key)&&finite(f.age,0,x.age)&&text(f.name)&&(f.cause==null||text(f.cause))&&(f.noticePending==null||f.noticePending===true&&['father','mother'].includes(f.key))))fail();
     if(x.romance&&(x.romance.candidate&&!person(x.romance.candidate)||x.romance.count!=null&&!finite(x.romance.count,0,500)))fail();
     const location=p=>p&&province(p.pref)?.cities.includes(p.city);
     const yearAge=n=>Number.isInteger(n)&&finite(n,0,x.age);
@@ -530,7 +537,8 @@
     const childcare=x.kinship?.childcare;
     if(childcare&&(!yearAge(childcare.since)||!x.kids.some(k=>k.id===childcare.id)||
       !['self','spouse','grandparent','nanny','refused'].includes(childcare.mode)||
-      childcare.mode==='spouse'&&!text(childcare.name)||childcare.mode==='grandparent'&&!['father','mother'].includes(childcare.key)))fail();
+      childcare.mode==='spouse'&&!text(childcare.name)||childcare.mode==='grandparent'&&(!['father','mother'].includes(childcare.key)||
+        childcare.home!=null&&!G.CNHousehold.validAddress(childcare.home))))fail();
     if(x.kids.some(k=>k.atParents&&(!yearAge(k.atParents.age)||typeof k.atParents.extraRent!=='boolean')))fail();
     if(x.flags.retiredAge!=null&&!yearAge(x.flags.retiredAge))fail();
     const world=x.flags.worldPrices;
@@ -584,7 +592,7 @@
     const result=action==='replyFollowup'?G.CNFollowups.reply(l,args,log):
       ['marketStart','marketBuy','marketSell','marketClose'].includes(action)?G.CNMarket.transact(l,action,args,log):
       ['invest','redeem'].includes(action)?G.CNFinance.transact(l,action,args,log):
-      ['adopt','gift'].includes(action)?G.CNFamily.request(l,action,args,log):
+      ['adopt','gift','hostParents'].includes(action)?G.CNFamily.request(l,action,args,log):
       action==='jobSearch'?G.CNCareer.requestSearch(l):action==='resign'?G.CNCareer.requestResign(l):
       action==='pensionPlan'?G.CNPension.request(l,args?.id):
       ['study','moveCity','wellbeing','exploreInterest'].includes(action)?G.CNLocal.spend(l,action,args,log):G.CNAssets.transact(l,action,args,log);

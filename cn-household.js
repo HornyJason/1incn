@@ -61,5 +61,105 @@
     const living=Number(l.fam.father.alive)+Number(l.fam.mother.alive);
     return Math.round(l.fam.parentHH*living/2*(l.fam.incomeChange?.factor??1)*(l.fam.separation&&living===2?.67:1));
   }
-  G.CNHousehold={income,birthIncome,currentIncome,provinces,sources};
+  const parents=['father','mother'];
+  const parentName=key=>key==='father'?'爸爸':'妈妈';
+  const parentPlace=(l,age)=>l.trail.findLast(t=>t.age<=age)||G.CNEconomy.address(l);
+  const near=(l,home)=>!!home&&G.CNEconomy.sameLocation(l,home);
+  const pendingDeath=(l,key)=>l.fam.funeral?.some(f=>f.key===key&&f.noticePending);
+  const campusLife=l=>l.age>=18&&!l.job&&['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||22);
+  function parentResidents(l){
+    if(G.CNMissingChild?.separated(l)||campusLife(l)&&l.edu.campus?.lodging!=='commute')return [];
+    const atHome=l.flags.livesWithParents&&near(l,G.CNEconomy.parentAddress(l));
+    const away=l.villageFamily;
+    const hosted=l.fam.hostedParents;
+    const child=l.kinship?.childcare,care=l.fam.parentCare;
+    return parents.filter(key=>l.fam[key].alive&&(
+      atHome&&(!l.fam.separation||l.fam.separation.primary===key)&&
+        (!away||l.age>=18||(away.route==='moved')===away.away.includes(key))||
+      hosted?.keys.includes(key)&&near(l,hosted.home)||
+      child?.mode==='grandparent'&&child.key===key&&G.CNRaising?.childcareAtHome(l,child)||
+      care?.key===key&&care.plan==='room'&&!care.closed&&l.age<=care.until&&near(l,care.home||parentPlace(l,care.planAge))
+    ));
+  }
+  function rentalPrice(place,rooms){
+    const sqm=[0,45,68,90,115,140][rooms]??140+(rooms-5)*22;
+    return Math.round(G.CNEconomy.profile(place).rent*sqm/450)*10;
+  }
+  const rentMoney=amount=>Math.round(amount).toLocaleString('zh-CN')+' 元';
+  const childrenAtHome=l=>l.kids.filter(k=>k.alive!==false&&(l.age-k.birthAge<18||k.atParents));
+  function housing(l,{addParents=[],addChild=null,omitParents=[]}={}){
+    if(campusLife(l)){
+      const fee=G.CNEducation.annualDormFee(l);
+      return {kind:l.edu.campus?.lodging==='commute'?'commute':'dorm',rooms:0,monthly:0,fee};
+    }
+    if(l.flags.livingWithChild)return {kind:'childHome',rooms:0,monthly:0};
+    const residentParents=[...new Set([...parentResidents(l),...addParents])].filter(key=>!omitParents.includes(key));
+    const kids=childrenAtHome(l);
+    if(addChild)kids.push(addChild);
+    const rooms=1+kids.length+kids.filter(k=>k.grandchild&&(k.atParents||k===addChild)).length+
+      (l.fam.separation?residentParents.length:Number(residentParents.length>0));
+    const originHome=l.flags.livesWithParents&&near(l,G.CNEconomy.parentAddress(l));
+    const shownParents=residentParents.some(key=>addParents.includes(key)||!originHome||l.fam.separation&&l.fam.separation.primary!==key);
+    const guests=shownParents||addChild!=null||kids.some(k=>k.atParents);
+    const self=l.house,spouseHome=G.CNFamily.spouseHome(l);
+    const familyHome=l.flags.livesWithParents||G.CNLocal.isDependent(l);
+    const owned=self||spouseHome;
+    const capacity=self?G.CNAssets.homeRooms(self):spouseHome?(l.spouse.maritalHome.familyShared?3:2):
+      familyHome?(/自建|老屋/.test(l.fam.home)?3:2):0;
+    const base={rooms,capacity,guests,residentParents};
+    if(capacity&&(!guests||rooms<=capacity))return {...base,kind:owned?'owned':'family',monthly:0};
+    const factor=rooms===1?(G.CNHomeStories?.rentFactor(l)??1):1;
+    return {...base,kind:capacity?'upsize':factor<1?'shared':'rent',monthly:Math.round(rentalPrice(l,rooms)*factor)};
+  }
+  function rentChange(l,options){
+    const current=housing(l),next=housing(l,options);
+    const change=next.monthly-current.monthly;
+    if(change===0)return next.monthly?'现有住处够住，房租照旧':'现有住处够住，房租 0 元';
+    if(change>0)return '换租 '+next.rooms+' 居，每月租金 '+rentMoney(next.monthly)+'（多 '+rentMoney(change)+'）';
+    return '每月租金降到 '+rentMoney(next.monthly);
+  }
+  function hostingOptions(l){
+    if(!l.alive||l.age<18||G.CNLocal.isDependent(l)||campusLife(l)||l.flags.livingWithChild||G.CNMissingChild?.separated(l))return [];
+    const current=(l.fam.hostedParents?.keys||[]).filter(key=>l.fam[key].alive);
+    const together=l.flags.livesWithParents?parentResidents(l).filter(key=>near(l,G.CNEconomy.parentAddress(l))):[];
+    const invite=parents.filter(key=>l.fam[key].alive&&!current.includes(key)&&!together.includes(key));
+    const options=invite.map(key=>({id:key,label:'接'+parentName(key)+'来同住',hint:rentChange(l,{addParents:[key]})}));
+    if(invite.length===2&&!l.fam.separation)options.push({id:'both',label:'接父母来同住',hint:rentChange(l,{addParents:parents})});
+    if(current.length)options.push({id:'end',label:'结束这次同住',hint:'商量好后回各自的住处，带孩子或陪护仍按原安排。'});
+    return options;
+  }
+  function host(l,id,log){
+    const option=hostingOptions(l).find(o=>o.id===id);
+    if(!option)return {ok:false,message:'目前不能更改这项同住安排。'};
+    if(id==='end'){
+      delete l.fam.hostedParents;
+      log(l,'family','你们把回去的日子商量好，接下来各住各的。');
+    }else{
+      const added=id==='both'?parents:[id];
+      const keys=[...new Set([...(l.fam.hostedParents?.keys||[]),...added])].filter(key=>l.fam[key].alive);
+      l.fam.hostedParents={keys,home:G.CNEconomy.address(l)};
+      log(l,'family',(id==='both'?'爸妈':parentName(id))+'把衣服和洗漱用品搬了过来，以后和你一起住。'+option.hint+'。');
+    }
+    return {ok:true,message:'同住安排已记下。'};
+  }
+  function validHosting(l){
+    const h=l.fam.hostedParents;
+    return h==null||Array.isArray(h.keys)&&h.keys.length>=1&&h.keys.length<=2&&new Set(h.keys).size===h.keys.length&&
+      h.keys.every(key=>parents.includes(key))&&validAddress(h.home);
+  }
+  function validAddress(home){
+    const economy=G.CNEconomy;
+    return !!home&&typeof home.rural==='boolean'&&G.CN_DATA.provinces.some(p=>p.name===home.pref&&p.cities.includes(home.city))&&
+      economy.validCountySeat(home)&&(home.town==null||economy.validTown(home));
+  }
+  function leaveHome(l){
+    delete l.fam.hostedParents;
+    const care=l.fam.parentCare;
+    if(care?.plan==='room'){
+      care.plan='remote';
+      delete care.home;
+    }
+  }
+  G.CNHousehold={income,birthIncome,currentIncome,provinces,sources,parentName,parentPlace,parentResidents,pendingDeath,
+    rentalPrice,rentMoney,housing,rentChange,hostingOptions,host,validHosting,validAddress,leaveHome};
 })(typeof window!=='undefined'?window:globalThis);

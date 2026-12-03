@@ -140,15 +140,15 @@
     const start=l.edu.funding?.startAge??18;
     const dormYear=Math.min(start+(draw(l,0x444f5259)<.7?2:3),(l.flags.gradAge||22)-1);
     const key='campusDorm',c=l.choices.find(x=>x.id===key);
-    let contact=l.friends.find(x=>x.id==='campus-roommate');
+    const contact=l.friends.find(x=>x.id==='campus-roommate');
     if(!c&&!l.done[key]){
       if(l.age<Math.max(start+2,dormYear))return null;
       const pool=[...sharedDorm,...sexDorm[l.sex]],x=pool[Math.floor(draw(l,0x444f524d)*pool.length)];
       return [dec(l,key,x[0],x[1],[
-        opt(x[2],'认识一个室友，以后还有交集',()=>{
-          contact=G.CNSociety.addContact(l,'campus-roommate','大学室友',{sex:l.sex});
+        opt(x[2],'和室友更熟，社交 +5',()=>{
+          G.CNSociety.addContact(l,'campus-roommate','大学室友',{sex:l.sex});
           l.stats.social+=5;
-          return x[4]+(contact?' 你也记住了这位室友的名字，'+contact.name+'。':'');
+          return x[4];
         },2),
         opt(x[3],'先照顾自己的安排',()=>{l.stats.happy+=2;return x[5];})
       ])];

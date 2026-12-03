@@ -36,6 +36,7 @@
     if(G.CNEconomy.sameLocation(l,target))return false;
     if(!l.retired&&!G.CNEconomy.localCountyMove(l,target))leave(l);
     else if(l.employment?.search){delete l.employment.search.offers;delete l.employment.search.offersAge;}
+    G.CNHousehold.leaveHome(l);
     delete l.flags.livingWithChild;delete l.countySeat;delete l.town;
     Object.assign(l,target);delete l.flags.campusJobCity;
     l.flags.livesWithParents=G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))&&G.CNSociety.parentsAlive(l);
@@ -371,14 +372,13 @@
       const details=[o.company,workCity,'月薪 '+money(o.income/12)];
       if(o.required)details.push('学历要求 '+o.required);
       if(o.matched)details.push('专业相关');
-      if(o.educationBonus)details.push('学历加薪 '+money(o.educationBonus/12)+'/月');
-      if(o.schoolBonus)details.push('含院校加薪 '+money(o.schoolBonus/12)+'/月');
+      if(o.educationBonus)details.push('学历加薪（含院校） '+money(o.educationBonus/12)+'/月');
       if(o.trainingBonus)details.push('技能课程加薪 '+money(o.trainingBonus/12)+'/月');
       if(o.internshipBonus)details.push('实习经历加薪 '+money(o.internshipBonus/12)+'/月');
       return opt('入职 '+o.title,details.join(' · '),l=>{
         hire(l,o);
         if(o.reference)G.CNCareerArcs?.useReference(l,o.reference);
-        const reasons=[o.educationBonus?'学历档 '+money(o.educationBonus/12):'',o.trainingBonus?'技能课程 '+money(o.trainingBonus/12):'',
+        const reasons=[o.educationBonus?'学历（含院校） '+money(o.educationBonus/12):'',o.trainingBonus?'技能课程 '+money(o.trainingBonus/12):'',
           o.internshipBonus?'实习 '+money(o.internshipBonus/12):''].filter(Boolean);
         return (o.reference?'你接受原单位返聘，回去做'+o.title+'。':'你接受了'+o.title+'这份工作，')+'约定月薪 '+money(o.income/12)+'，年收入 '+money(l.income)+'。'+
           (reasons.length?'月薪里包括'+reasons.join('、')+'带来的加薪。':'');

@@ -83,6 +83,19 @@ for(const id of Object.keys(CNCareerCases))for(const high of [false,true]){
 assert.ok(Object.keys(CNCareerCases).length>=34);
 assert.ok(visited.size>=105&&results.size>=120,`nodes ${visited.size}, endings ${results.size}`);
 
+for(const serious of [false,true]){
+  const signed=startOf('upgradeHalt',l=>(CNQueer.draw(l.seed,0x41524300+41*719+71)<.77)===serious);
+  E.resolve(signed.l,signed.d,2);
+  const review=next(signed.l),pay=signed.l.income;
+  assert.equal(review.title,serious?'处理结果出来了':'复查的人带回了结果');
+  for(const option of review.options){
+    assert.doesNotMatch(option.hint,/加薪|年薪加|岗位推荐/);
+    const current=clone(signed.l);
+    E.resolve(current,A.follow(current,kit)[0],option.i);
+    assert.ok(current.income<=pay);
+  }
+}
+
 const viral=startOf('productVideo',l=>CNQueer.draw(l.seed,0x41524300+41*719+9)<.10);
 choose(viral.l,viral.d,/自己出镜/);
 const hits=next(viral.l);

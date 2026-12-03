@@ -37,7 +37,7 @@
   function report(l){
     const record=l.edu.academic;
     const postgraduate=l.edu.graduate;
-    if(postgraduate&&l.edu.stage==='grad')return '论文进度 '+Math.min(postgraduate.progress,5)+'/5';
+    if(postgraduate&&l.edu.stage==='grad')return '论文进度 '+Math.min(postgraduate.progress*20,100)+'%';
     if(record?.years&&stages.includes(l.edu.stage))return '累计均分 '+average(l)+' 分'+(fit(l)>=7?' · 专业和兴趣相符':'');
     return '';
   }
@@ -145,9 +145,9 @@
        ['接两个月晚班，把房租和饭钱补齐',0,2,0,'晚班做了两个月，拿到 3,600 元。有几次访谈改期以后，受访者一直没再约到一起。',3600],
        ['先砍掉开销，留时间把手头写完',2,1,-1,'你推掉了几顿饭，每天买最便宜的吃。初稿赶上期限交了，组里的朋友已经好一阵没碰见你。']]],
     [2,'author','投出去前，你发现自己排到了第二','提纲和主要几张图都是你做的。投稿前传来的那版封面上，你的位置却变了，第一位是后来加进来的同门。',
-      [['带初稿、记录和对方把贡献列清楚',2,1,0,'你带着记录和对方过了一遍，导师也一起核了两个人做过的事。顺序重新定完，稿件赶在那天投了。'],
-       ['先让稿件出去，保住毕业时间',2,0,-2,'文章按准备提交的顺序送出去了。你把自己做过的图另存了一份，求职时还能说清自己负责哪部分。'],
-       ['先撤回，另做一稿只用自己的结果',1,1,0,'你撤下合做的材料，另外补一组数据。署名可以重定，写完它只剩一个学期。']]],
+      [['带上初稿和记录，请导师一起核对',2,3,-6,'你把初稿和每张图的修改记录都带去了。当晚三个人重新定了署名，赶在截止前投了出去。'],
+       ['先按这个顺序投，赶上毕业送审',2,1,-9,'稿件投了出去，你还是第二作者。你把原图另存了一份，以后面试要讲起这篇文章，还能翻出来。'],
+       ['暂停投稿，另写一篇只用自己的结果',1,4,-7,'导师同意先不投。你把合做的部分从稿里删掉，得在剩下一个学期里补一组数据。']]],
     [2,'advisor','论文没做完，导师要调走了','导师在组会上说要去别的单位。原来的场地只能用到暑假，院里请你尽早答复，后面打算在哪里做论文。',
       [['留在学校，找愿意接手的老师',2,1,0,'校内有位老师肯接手，但只带他熟悉的部分。你跟他重定了提纲，之后手续也能在学校办。'],
        ['跟着原团队，重新商量设备和通勤',2,2,0,'原导师答应继续带你。每周多出两趟车，设备还是熟悉的那套，做到一半的实验没停。'],
@@ -171,10 +171,11 @@
     const id='graduateStory_'+key;
     if(l.done[id])return null;
     return [dec(l,id,title,text,choices.map(([label,progress,strain,mood,after,pay,delay])=>{
-      const hint=['论文进度 +'+progress,strain?'健康 −'+(strain*2):'',mood?'心情 '+(mood>0?'+':'−')+Math.abs(mood):'',
+      const next=Math.min(5,g.progress+progress),progressText='论文进度 '+g.progress*20+'%'+(next>g.progress?' → '+next*20+'%':'（持平）');
+      const hint=[progressText,strain?'健康 −'+(strain*2):'',mood?'心情 '+(mood>0?'+':'−')+Math.abs(mood):'',
         pay?'补贴 '+G.CNEngine.money(pay):'',delay?'毕业推迟一年':''].filter(Boolean).join('，');
       return opt(label,hint,()=>{
-        g.progress+=progress;
+        g.progress=next;
         l.stats.health-=strain*2;l.stats.happy+=mood;
         if(pay){l.savings+=pay;if(l.finances?.year===l.year){l.finances.internshipPay=(l.finances.internshipPay||0)+pay;l.finances.balance+=pay;}}
         if(key==='offer'&&pay&&!l.flags.internship?.strong){

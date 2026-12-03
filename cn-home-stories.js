@@ -77,33 +77,42 @@
   function breakfast(l,{dec,opt}){
     const first=chose(l,'homeBreakfast'),last=chose(l,'homeBreakfastReturn');
     if(!first&&l.age>=8&&l.age<=12&&!l.rural&&l.origin.settlement==='城区'&&draw(l,0x43495459)>=.53){
-      return dec(l,'homeBreakfast','老板夹葱之前总看你一眼','去上学前，你跟家里人在楼下买早饭。老板刚要往碗里撒葱，柜台下面写作业的阿诚先冒了句话：“这碗别放。”',[
+      return dec(l,'homeBreakfast','老板放葱前总要问一声','上学前，你跟家里人在楼下买早饭。老板刚要往碗里撒葱，他儿子阿诚从作业本上抬起头：“这碗别放。”',[
         opt('坐到柜台边，和他对一下题','这个人会记得你，知识 +4',()=>{
-          G.CNSociety.addContact(l,'breakfast-kid','早餐铺的旧同学',{sex:'M',name:'阿诚',ageDiff:1});
+          G.CNSociety.addContact(l,'breakfast-kid','童年街坊',{sex:'M',name:'阿诚',ageDiff:1});
           l.stats.know+=4;return '你们常问到同一道题，答案却次次不一样。后来大人喊你的时候，他已经知道今天那碗不用放葱。';
         },2),
         opt('自己跟老板说清不要放葱','记住店家，社交 +3',()=>{l.stats.social+=3;return '老板听完，把葱碟往里挪了一点。以后你刚进门，他就先把你的碗放到另一边。';})]);
     }
+    const oldPlace=first&&l.trail.findLast(t=>t.age<=first.age);
+    const onVisit=oldPlace&&!G.CNEconomy.sameLocation(l,oldPlace);
     if(first&&!last&&l.age>=first.age+15&&l.age<=first.age+24&&friend(l,'breakfast-kid')?.alive!==false){
-      const d=dec(l,'homeBreakfastReturn','早餐铺换了老板，你那碗还是不放葱',
-        '你走进小时候那家早餐铺，刚坐下，新老板就问：“还是不放葱吧？”原来是阿诚。他指给你看门口那两张桌，问该不该撤掉，好腾地方给外卖骑手取餐。',[
-          opt('陪他试一个周末，留两桌给进店的人','周末帮忙挣 480 元，店里保留堂食',()=>{
-            cash(l,480,'homeStoryIn');G.CNSociety.addContact(l,'breakfast-kid','早餐铺老板',{sex:'M',name:'阿诚',ageDiff:1});
-            return '你把门口的队分了两边。第一个坐下的人吃得很慢，临走说明天还带个人来。收工时阿诚给了你 480 元。';
+      const reunion=first.option===0?'他认出了你，叫你坐下：“你那碗还不放葱？”':'你认出了以前在柜台里写作业的阿诚，点单时还是照旧说了句不要葱。';
+      return dec(l,'homeBreakfastReturn','阿诚接了他爸的早餐铺',
+        (onVisit?'回'+oldPlace.city+'办事，你顺路去小学旁边吃早饭。':'路过以前的小学，你又进了那家早餐铺。')+
+        reunion+'一位骑手来取餐，借过两次才挤到柜台。阿诚擦着桌子说：“我爸以前只管店里这几桌，现在外卖也得做。周末你有空吗？我想试试把两拨人分开，缺个人在门口帮忙。”',[
+          opt('周末来帮两个早上','工钱 480 元，试着分开堂食和取餐',()=>{
+            cash(l,480,'homeStoryIn');
+            const cheng=G.CNSociety.addContact(l,'breakfast-kid','早餐铺老板',{sex:'M',name:'阿诚',ageDiff:1});
+            if(cheng)cheng.role='早餐铺老板';
+            return '阿诚在窗边贴上取餐的牌子，你留在门口招呼进来吃饭的人。周日收摊，他把两天的工钱 480 元转给了你。';
           },2),
-          opt('把常去的办公区介绍给他','他试着另找店面，之后可能在写字楼再见',()=> '你把几栋人多的楼指给阿诚。他第二天就去看了看，说有些价钱得当面问。'),
-          opt('吃完这一碗，给他留句真话','各自继续生活，心情 +3',()=>{l.stats.happy+=3;return '你说自己平时也赶地铁，只是偶尔想回来坐着吃。阿诚记下这句话，把你原来的小桌擦了一遍。';})]);
-      return d;
+          opt('周末来不了，指给他看窗边的空位','阿诚自己试摆取餐架',()=> '你比了比窗边的宽度。阿诚隔着玻璃往外看了一眼，准备下午找一张窄桌试试。'),
+          opt('说声来不了，坐下来吃完早饭','心情 +3',()=>{l.stats.happy+=3;return '你跟他说了声周末有事。他端来一碗热的，问你现在还知不知道小学门口那条近路。';})]);
     }
     if(last&&last.option<2&&!l.done.homeBreakfastAgain&&l.age>=last.age+4&&(friend(l,'breakfast-kid')?.alive!==false)){
-      const text=last.option===0?'阿诚还是留着那两张桌。你走近才看见，有个小孩趴在当年同一张柜台下，铅笔一掉就滚到你脚边。':'你到写字楼楼下取早餐。阿诚从窗口认出你，先朝里面喊了一声：“等一下，这份别放葱。”';
+      const text=(onVisit?'这趟回来，你又经过那家早餐铺。':'经过早餐铺，你往里看了一眼。')+(last.option===0?
+        '阿诚还留着堂食的位子。柜台里有个小孩在写作业，铅笔掉下来，一路滚到你脚边。':
+        '取餐的架子摆在窗外，骑手从街上伸手就够得着。阿诚隔窗招呼你，问你今天在店里吃还是带走。');
       return dec(l,'homeBreakfastAgain','这回你的碗摆在另一头',text,[
         opt('停下来吃完，再走剩下的路','重续旧联系，社交 +4',()=>{l.stats.social+=4;return '你是真的吃完了才走。临走两个人重新加了联系方式，约好不光在叫餐的时候说话。';}),
         opt('替今天一起上班的人多带一份','把旧地方介绍给现在的人，心情 +3',()=>{l.stats.happy+=3;return '另一个人拿到热乎的那份，问你怎么这么熟。你讲起早上赶着上学的那条路。';})]);
     }
     return null;
   }
-  const canShare=l=>!l.rural&&!l.house&&!l.spouse&&!l.flags.livesWithParents&&!['univ','college','grad'].includes(l.edu.stage);
+  const canShare=l=>!l.rural&&!l.house&&!l.spouse&&!l.flags.livesWithParents&&!l.flags.livingWithChild&&
+    !['univ','college','grad'].includes(l.edu.stage)&&!l.kids.some(k=>k.alive!==false&&(l.age-k.birthAge<18||k.atParents))&&
+    !G.CNHousehold.parentResidents(l).length;
   const roommate=l=>friend(l,l.flags.sharedRental?.id||'yang-roommate');
   function sharedRent(l){
     const start=chose(l,'homeRentStart');

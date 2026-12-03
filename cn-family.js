@@ -6,7 +6,22 @@
     l.kids.forEach((k,i)=>{k.id=k.id||`child-${k.birthAge}-${i}`;});return l.kinship;
   }
   function amounts(l){const p=G.CNEconomy.profile(l);return p.tier==='大城市'?[600,3000,10000]:p.tier==='区域中心城市'?[400,2000,8000]:p.tier==='县镇'?[200,600,4000]:[200,1000,6000];}
-  function recipients(l){normalize(l);return [...l.kids.filter(k=>k.alive!==false).map(k=>({id:k.id,name:k.name})),...l.fam.siblings.filter(s=>s.alive!==false).map((s,i)=>({id:'sibling-'+i,name:(s.sei||l.name.sei)+s.name})),...l.friends.filter(f=>f.alive&&!G.CNSociety.isPartnerContact(l,f)).map(f=>({id:'friend-'+f.id,name:f.name})),...['father','mother'].filter(k=>l.fam[k].alive).map(k=>({id:k,name:(l.fam[k].sei||'')+l.fam[k].name}))];}
+  function recipients(l){
+    normalize(l);
+    const person=(id,name,relation)=>({id,name,label:name+'（'+relation+'）'});
+    return [
+      ...l.kids.filter(k=>k.alive!==false).map(k=>person(k.id,k.name,k.sex==='F'?'女儿':'儿子')),
+      ...l.fam.siblings.flatMap((s,i)=>{
+        if(s.alive===false||l.age+s.age<0)return [];
+        const relation=s.age>0?(s.sex==='M'?'哥哥':'姐姐'):(s.sex==='M'?'弟弟':'妹妹');
+        return [person('sibling-'+i,(s.sei||l.name.sei)+s.name,relation)];
+      }),
+      ...l.friends.filter(f=>f.alive&&l.age>=G.CNSociety.firstSeen(f)&&!G.CNSociety.isPartnerContact(l,f))
+        .map(f=>({id:'friend-'+f.id,name:f.name,label:G.CNSociety.personLabel(f,l)})),
+      ...['father','mother'].filter(k=>l.fam[k].alive)
+        .map(k=>person(k,(l.fam[k].sei||'')+l.fam[k].name,G.CNHousehold.parentName(k)))
+    ];
+  }
   function gift(l,to,amount,occasion='日常心意'){
     const s=normalize(l);if(!Number.isInteger(amount)||!amounts(l).includes(amount)||l.savings<amount)return false;
     l.savings-=amount;l.stats.social+=.5;s.gifts.push({age:l.age,to:to.id,name:to.name,amount,occasion});
@@ -14,6 +29,7 @@
   }
   function request(l,action,args,log){
     const s=normalize(l),fail=message=>({ok:false,message});if(!l.alive||l.age<18)return fail('成年后再安排这些家庭心意。');
+    if(action==='hostParents')return G.CNHousehold.host(l,args.id,log);
     if(action==='gift'){
       const to=recipients(l).find(p=>p.id===args.id);if(!to)return fail('暂时没有这个收红包的人。');
       if(s.gifts.some(g=>g.age===l.age&&g.to===to.id&&g.occasion==='日常心意'))return fail('今年已经给对方包过这份红包了。');
@@ -495,6 +511,8 @@
   function residence(l){
     const child=l.flags.livingWithChild;
     const location=G.CNEconomy.locationName(l)+' · ';
+    const housing=G.CNHousehold.housing(l);
+    if(housing.kind==='upsize')return location+'全家换租 '+housing.rooms+' 居';
     if(child)return location+'和'+child.name+'一家同住';
     if(l.house)return location+l.house.name;
     if(spouseHome(l))return location+(l.spouse.maritalHome.familyShared?'婚后与家人约定使用的老屋':'与伴侣同住婚房');
@@ -503,7 +521,7 @@
     if(l.flags.livesWithParents||G.CNLocal.isDependent(l)){
       return location+(G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))?l.fam.home:'与家人在当地生活');
     }
-    return location+'租住';
+    return location+(housing.kind==='shared'?'合租':'租住 '+housing.rooms+' 居');
   }
   G.CNFamily={normalize,amounts,recipients,request,year,decisions,birthDecision,marriage,spouseHome,residence,childInterests,childStatus,validChildStep,childExpenses};
 })(typeof window!=='undefined'?window:globalThis);

@@ -78,10 +78,12 @@
         if(k.grandchild)out.push(person(l.age-k.grandchild.birthAge,k.grandchild.sex,k.grandchild.name,'behind'));
       }
     });
-    if(l.age<18||l.flags.livesWithParents){for(const k of carersAtHome(l)){
+    const parents=l.age<18?carersAtHome(l):window.CNHousehold?.parentResidents(l)??(l.flags.livesWithParents?carersAtHome(l):[]);
+    for(const k of parents){
       if(k==='guardian'){const name=l.villageFamily.guardian;out.push(person(62+l.age,/奶奶|外婆/.test(name)?'F':'M',name,'ahead'));continue;}
       const p=l.fam[k];out.push(person(p.age0+l.age,k==='father'?'M':'F',p.sei+p.name,k==='father'?'ahead':'behind'));
-    }l.fam.siblings.filter(k=>k.alive!==false&&k.age+l.age<22).slice(0,2).forEach(k=>out.push(person(k.age+l.age,k.sex||'F',(k.sei||l.name.sei)+k.name,'behind')));}
+    }
+    if(l.age<18||l.flags.livesWithParents)l.fam.siblings.filter(k=>k.alive!==false&&k.age+l.age<22).slice(0,2).forEach(k=>out.push(person(k.age+l.age,k.sex||'F',(k.sei||l.name.sei)+k.name,'behind')));
     return out;
   }
   function pxBack(g, l, W, ground, T) {

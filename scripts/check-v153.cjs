@@ -77,10 +77,14 @@ assert.equal(E.pendingDecisions(parent)[0].title,'孩子接回家了，白天谁
 const grieving=setAge(life(4),29);
 grieving.flags.livesWithParents=false;
 grieving.fam.father.alive=false;grieving.fam.father.deathAge=61;
+const beforeNotice=grieving.log.length;
 CNSociety.onParentDeath(grieving,'father',log);
-assert.match(grieving.log.at(-1).t,/妈妈(?:打来电话|发来一条消息)：“你爸今天走了。”/);
+assert.equal(grieving.log.length,beforeNotice);
 const funeral=E.pendingDecisions(grieving)[0];
 assert.equal(funeral.presentation.from,'妈妈');
 assert.ok(funeral.presentation.msgs.includes('你爸今天走了。'));
 assert.ok(!funeral.presentation.msgs.some(t=>/打来电话|妈妈打来/.test(t)));
+assert.equal(funeral.reveal(),true);
+assert.match(grieving.log.at(-1).t,/妈妈(?:打来电话|发来一条消息)：“你爸今天走了。”/);
+assert.equal(funeral.reveal(),false);
 console.log('地址、异地暂住和寻亲、宿舍时序、旅行表白铺垫、父母来电口吻、带娃月薪均通过。');

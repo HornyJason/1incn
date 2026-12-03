@@ -14,7 +14,7 @@ function life(city,rural=false,year=2026,repair=false){
   l.edu.stage='work';
   if(repair)l.flags.major='technical';
   l.done.jobEntry=true;
-  CNCareer.hire(l,{title:'原岗位',kind:'skilled',income:60000});
+  CNCareer.hire(l,{title:'原岗位',kind:'skilled',income:CNCareer.floor(l)});
   return l;
 }
 const kit={
@@ -63,6 +63,11 @@ const retired=life('烟台');
 E.resolve(retired,next(retired),1);
 retired.age++;retired.year++;retired.retired=true;
 assert.equal(next(retired).options.length,2);
+const lowerOffer=life('深圳');
+E.resolve(lowerOffer,next(lowerOffer),0);
+lowerOffer.income=300000;lowerOffer.age++;lowerOffer.year++;
+assert.equal(next(lowerOffer),undefined);
+assert.equal(lowerOffer.done.placeFollow_electronics,true);
 assert.equal(next(life('金华',false,1981)),undefined);
 const school=life('深圳');school.age=15;school.year=school.born.y+15;
 assert.equal(next(school),undefined);

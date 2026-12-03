@@ -197,6 +197,7 @@
       }));
     }else if(available){
       const pay=G.CNEconomy.startingPay(l,'skilled',1.12,G.LifeEngine.R(l.seed^Math.imul(entry.age,3907)^entry.option));
+      if(l.job&&pay<l.income*.9){l.done[id]=true;return null;}
       options.push(opt('接受'+title+'的岗位',`全职年薪 ${G.CNEngine.money(pay)}${l.job?'，离开目前的工作':''}`,l=>{
         G.CNCareer.hire(l,{title,kind:'skilled',income:pay});
         return `你答应入职做${title}，年薪 ${G.CNEngine.money(l.income)}。负责人让你第一天把上回做的材料也带去。`;
@@ -212,7 +213,7 @@
       return `你把做${hobby}时记下的细节交给接手的人。对方回了一句「这下我就知道从哪儿开始了」。`;
     }));
     const text=moved?`${city}的老伙伴发来一页照片。是那次做${hobby}留下的笔记，有两行已经看不清了，问你搬到${l.countySeat||l.city}以后还记不记得怎么做。`:
-      l.rural&&!project.villageWork?`有人还留着你们那次做${hobby}的记录，捎话问你哪天赶集，想把本子带来一起看看。`:invitation;
+      !available?`对方还留着上回做${hobby}的记录，想把你写的几页交给后来帮忙的人。`:invitation;
     return [dec(l,id,`有人来问起你做过的${hobby}`,text,options)];
   }
   function decisions(l,kit){

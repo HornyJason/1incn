@@ -92,10 +92,12 @@
         set('hire');return '你把上门的时段和家里人核对好。前几次你打了电话确认，后来'+who+'自己也会说哪一段时间需要帮忙。';
       }));
     if(c.type==='sudden'&&home&&!l.rural&&(l.house||G.CNHomeStories?.parentKnowsCity(l))&&l.savings>=2200){
+      const housing=G.CNHousehold.rentChange(l,{addParents:[c.key]});
       options.push(opt('接到城里短住，恢复后再商量',
-        '现在花 2,200 元，每年预计 6,800 元'+(l.job&&!l.retired?'，照护期间工资按 90% 到账':''),()=>{
+        '安置费 2,200 元，照护每年 6,800 元。'+housing+(l.job&&!l.retired?'，照护期间工资按 90% 到账':''),()=>{
           charge(l,2200);set('room');
-          return '你腾出睡觉的地方，把医院和菜场的路走给'+who+'看。你们先试一段时间，再由本人决定什么时候回去。';
+          c.home=G.CNEconomy.address(l);
+          return who+'搬来和你住。'+housing+'。出门去医院的路，你们先一起走了一遍。';
         }));
     }
     if(home){
@@ -191,7 +193,8 @@
     return !!c&&['mother','father'].includes(c.key)&&variants.includes(c.type)&&age(c.onset)&&c.onset<=l.age&&
       (c.plan==null||Object.hasOwn(plans,c.plan)&&age(c.planAge)&&c.planAge<=l.age&&age(c.reviewAge)&&age(c.until)&&c.until>=c.reviewAge)&&
       (c.lastYear==null||c.type==='late'&&age(c.lastYear)&&c.lastYear===c.onset+2)&&
-      (c.memory==null||typeof c.memory==='string'&&c.memory.length<=60);
+      (c.memory==null||typeof c.memory==='string'&&c.memory.length<=60)&&
+      (c.home==null||G.CNHousehold.validAddress(c.home));
   }
   G.CNParentCare={year,decisions,annualCost,wageFactor,terminal,summary,valid};
 })(typeof window==='undefined'?globalThis:window);

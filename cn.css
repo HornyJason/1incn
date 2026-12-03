@@ -40,6 +40,11 @@
 .cn-trail p:before { content:''; position:absolute; width:8px; height:8px; border-radius:50%; background:var(--accent); left:-23px; top:8px; }
 .cn-chart { width:100%; height:auto; }
 .cn-chart text { fill:var(--muted); font:11px var(--sans); }
+.cn-curve-legend { display:flex; flex-wrap:wrap; gap:.35rem 1rem; }
+.cn-curve-legend span { display:inline-flex; align-items:center; gap:.3rem; }
+.cn-curve-legend i { width:.55rem; height:.55rem; border-radius:50%; }
+#tab-curve h4 { margin-block:1.15rem 0; }
+#tab-curve h4 span { margin-inline-start:.4rem; font-size:.82em; font-weight:400; }
 .cn-empty { padding:30px 10px; text-align:center; color:var(--muted); }
 .cn-year { font-family:var(--serif); margin:28px 0 8px; display:flex; align-items:center; gap:12px; font-size:20px; }
 .cn-year small { font:12px var(--sans); color:var(--muted); }

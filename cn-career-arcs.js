@@ -445,9 +445,9 @@
   function incidentReview(l,a,c,kit){
     const {opt}=kit;
     const serious=roll(l,a,71)<({stop:.13,check:.23,sign:.77}[a.route]);
-    const accountable=serious&&a.route==='sign';
+    const signed=a.route==='sign',accountable=serious&&signed;
     const options=[];
-    if(!accountable&&sameEmployer(l,a)){
+    if(!signed&&sameEmployer(l,a)){
       options.push(opt('接下整改，在原单位负责新的流程','转任 '+c.role+'，年薪加 16%，知识 +4',()=>{
         switchRole(l,a,c.role,1.16);l.stats.know+=4;
         finish(l,a,'转任'+c.role);return '你先把那一次交接重新过了一遍。以后碰到同样的问题，知道该找谁当场做决定。';
@@ -459,20 +459,20 @@
         finish(l,a,'被调离原项目');return '你把手里的权限交了出去，改做基础的交接。工资单也按新岗位重开了一份。';
       },3));
     }
-    if(!accountable)options.push(opt('把记录交出去，继续做原来的工作','保留目前岗位，心情 +3',()=>{
-      finish(l,a,'交接后留任');l.stats.happy+=3;
-      return '你把有用的那几份记录留在组里。新流程有人接着管，自己的班表照旧。';
+    if(!accountable)options.push(opt(signed?'说明当时的经过，接受书面提醒':'把记录交出去，继续做原来的工作',signed?'原岗位和工资照旧，心情 −3':'保留目前岗位，心情 +3',()=>{
+      finish(l,a,signed?'收到书面提醒后留任':'交接后留任');l.stats.happy+=signed?-3:3;
+      return signed?'你补交了当时的记录。负责人给了你一份书面提醒，原来的班还照上。':'你把有用的那几份记录留在组里。新流程有人接着管，自己的班表照旧。';
     },2));
-    options.push(opt(accountable?'接受处分，离开岗位':'带着复查经验，主动离开',
-      accountable?'停止领取原工资，次年重新找工作':'留下对口岗位推荐，次年可换工作',()=>{
-        if(!accountable)referralTo(l,c.role,'skilled',1.28,'有行业复核经历');
-        finish(l,a,accountable?'因交接责任离岗':'带着复查记录转行求职');
+    options.push(opt(accountable?'接受处分，离开岗位':signed?'提交说明后辞职':'带着复查经验，主动离开',
+      signed?'停止领取原工资，次年重新找工作':'留下对口岗位推荐，次年可换工作',()=>{
+        if(!signed)referralTo(l,c.role,'skilled',1.28,'有行业复核经历');
+        finish(l,a,accountable?'因交接责任离岗':signed?'提交说明后辞职':'带着复查记录转行求职');
         if(sameEmployer(l,a))returnToMarket(l);
         return accountable?'处理单签完以后，你把手里的活交干净了。再投简历时，原来那段要自己解释。':
-          '你把参与过的检查整理好。下次面试时，能给人看到当时自己具体做了什么。';
+          signed?'你交了书面说明，办完离职。离开前，你把还没处理完的几单都交给了同事。':'你把参与过的检查整理好。下次面试时，能给人看到当时自己具体做了什么。';
       },2));
     const result=accountable?c.harm:serious?c.after+' 有问题的部分确实牵连了别人。复查记录也写明了你之前提出过异议。':
-      a.route==='sign'?c.after+' 这次事情没继续扩大，但负责人还是问，下一次谁能把这一处拦下来。':c.good;
+      signed?c.after+' 事情没有继续扩大。交接单上有你的签字，负责人请你写一份说明。':c.good;
     return choices(l,a,kit,serious?'处理结果出来了':'复查的人带回了结果',result,options);
   }
 

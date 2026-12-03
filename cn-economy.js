@@ -5,14 +5,22 @@
   const central=new Set(['山西省','安徽省','江西省','河南省','湖北省','湖南省']);
   const northeast=new Set(['辽宁省','吉林省','黑龙江省']);
   const metro=new Set(['北京','上海','广州','深圳']),hub=new Set(['南京','苏州','无锡','杭州','宁波','福州','厦门','济南','青岛','郑州','武汉','长沙','成都','西安','天津','重庆','合肥','佛山','东莞']);
-  const cityCosts={
-    北京:[3400,2380],上海:[3800,2480],深圳:[3400,2430],广州:[2600,2100],
-    杭州:[2300,2050],南京:[2050,1880],苏州:[1880,1850],厦门:[2140,1890],
-    天津:[1680,1640],成都:[1610,1690],重庆:[1440,1550],武汉:[1620,1620],
-    长沙:[1500,1580],郑州:[1400,1430],西安:[1500,1510],青岛:[1790,1750],
-    宁波:[1820,1760],福州:[1720,1670],昆明:[1450,1510],三亚:[2000,1780],
-    大连:[1500,1510],哈尔滨:[1250,1400],乌鲁木齐:[1300,1430]
+  const cityFood={
+    北京:2380,上海:2480,深圳:2430,广州:2100,杭州:2050,南京:1880,苏州:1850,厦门:1890,
+    天津:1640,成都:1690,重庆:1550,武汉:1620,长沙:1580,郑州:1430,西安:1510,青岛:1750,
+    宁波:1760,福州:1670,昆明:1510,三亚:1780,大连:1510,哈尔滨:1400,乌鲁木齐:1430
   };
+  // 中指研究院 2026 年 11 月的城市租金。取样本均价与中位数之间的 45 平方米一居估算。
+  const cityRent={
+    北京:3510,上海:3640,深圳:3260,广州:1940,杭州:2110,南京:1620,苏州:1480,厦门:1660,
+    天津:1240,成都:1330,重庆:950,武汉:1050,长沙:1040,郑州:830,西安:980,青岛:1090,
+    宁波:1310,福州:1360,昆明:920,兰州:970,三亚:1650,大连:1220,哈尔滨:980,乌鲁木齐:1030,
+    合肥:1070,济南:1000,南昌:840,南宁:910,贵阳:810,石家庄:830,太原:770,沈阳:930,
+    长春:910,银川:610,西宁:930,海口:1090,佛山:970,东莞:1080,无锡:1080,珠海:1370
+  };
+  const rentSource={title:'中指研究院 · 2026 年 11 月住宅租赁价格指数',
+    url:'https://www.cih-index.com/data/index/rentIndex.html',
+    use:'有采样的城区参考单位面积租金。游戏按卧室数估算户型面积，其余城市、县镇和村庄沿用区域档位。'};
   function address(l){
     return {pref:l.pref,city:l.city,rural:!!l.rural,...(l.countySeat?{countySeat:l.countySeat}:{}),...(l.town?{town:l.town}:{})};
   }
@@ -74,11 +82,12 @@
     const urbanWage=({上海:113914,深圳:99220}[l.city])||regional*(big?1.18:center?1.03:.92);
     const county=!!l.countySeat&&!rural,town=!!l.town;
     const wage=Math.round(urbanWage*(rural?.9:town?.92:county?.94:1));
-    const [rent,food]=cityCosts[l.city]||(center?[east.has(l.pref)?1750:1450,1560]:[east.has(l.pref)?1180:920,1280]);
+    const rent=cityRent[l.city]??(center?(east.has(l.pref)?1750:1450):(east.has(l.pref)?1180:920));
+    const food=cityFood[l.city]??(center?1560:1280);
     const prices=county
-      ? {rent:big?1360:center?900:710,food:big?1540:center?1370:1160,tier:l.countySeat.endsWith('市')?'县级市城区':'县城',homePrice:big?1380000:center?890000:560000}
-      : town?{rent:big?1200:center?800:620,food:big?1430:center?1250:1060,tier:'镇区',homePrice:big?1040000:center?740000:490000}
-      : rural?{rent:big?1070:center?690:490,food:big?1340:center?1130:975,tier:big||center?'城市周边乡村':'乡村',homePrice:big?890000:center?610000:420000}
+      ? {rent:Math.min(big?1360:center?900:710,Math.round(rent*.8)),food:big?1540:center?1370:1160,tier:l.countySeat.endsWith('市')?'县级市城区':'县城',homePrice:big?1380000:center?890000:560000}
+      : town?{rent:Math.min(big?1200:center?800:620,Math.round(rent*.7)),food:big?1430:center?1250:1060,tier:'镇区',homePrice:big?1040000:center?740000:490000}
+      : rural?{rent:Math.min(big?1070:center?690:490,Math.round(rent*.56)),food:big?1340:center?1130:975,tier:big||center?'城市周边乡村':'乡村',homePrice:big?890000:center?610000:420000}
       : {rent,food,tier:big?'大城市':center?'区域中心城市':'普通城市',homePrice:big?3200000:center?1400000:780000};
     return {minMonthly,wage,averageMonthly:Math.round(wage*1.8/12),...prices};
   }
@@ -116,5 +125,5 @@
     return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1)*(G.CNCareerArcs?.workPayFactor(l)??1));
   }
   const takeHome=l=>Math.round(earned(l)*(l.job&&!l.retired?.9:1));
-  G.CNEconomy={profile,address,birthAddress,validTown,parentAddress,completedDegree,payQuote,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport};
+  G.CNEconomy={profile,address,birthAddress,validTown,parentAddress,completedDegree,payQuote,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport,rentSource};
 })(typeof window!=='undefined'?window:globalThis);

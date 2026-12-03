@@ -86,7 +86,12 @@
       (p.msgs || [p.text]).forEach((m,k)=>{
         if(line)later(time,()=>{list.insertAdjacentHTML('beforeend','<div class="bub them typing" aria-label="对方正在输入"><i></i><i></i><i></i></div>');list.scrollTop=list.scrollHeight;});
         time+=p.kind==='letter'?650:Math.min(1300,350+m.length*20);
-        later(time,()=>{list.querySelector('.typing')?.remove();list.insertAdjacentHTML('beforeend',`<div class="bub them">${line&&k===0?avatar(p.from):''}<span>${esc(m)}</span>${line?`<time>${hhmm()}</time>`:''}</div>`);list.scrollTop=list.scrollHeight;if(line)sound('msg');});
+        later(time,()=>{
+          list.querySelector('.typing')?.remove();
+          list.insertAdjacentHTML('beforeend',`<div class="bub them">${line&&k===0?avatar(p.from):''}<span>${esc(m)}</span>${line?`<time>${hhmm()}</time>`:''}</div>`);
+          list.scrollTop=list.scrollHeight;if(line)sound('msg');
+          if(k===p.noticeLine)handlers.reveal?.();
+        });
         time+=180;
       });
       later(time+120,()=>chips(root));
@@ -132,6 +137,7 @@
       sheet.innerHTML=buttons(p);bind(sheet);sound('open');
     }
     if(!modal.open)modal.showModal();
+    if(p.kind==='notice'&&p.noticeLine===0)handlers.reveal?.();
   }
   function showResult(p,i,logs,next){
     const modal=$('#modal'),box=$('#mPhone'),root=box.firstElementChild;root?.classList.add('letter-complete');

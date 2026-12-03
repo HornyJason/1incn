@@ -22,11 +22,14 @@
     const p=l.fam[k];
     return p?.alive&&p.health>=52&&p.age0+l.age>=52;
   }
+  function childcareAtHome(l,p){
+    return activeKids(l,true).length>0&&G.CNEconomy.sameLocation(l,p.home||G.CNHousehold.parentPlace(l,p.since));
+  }
   function plan(l){
     const p=l.kinship?.childcare;
     if(!p||p.mode==='refused')return null;
     if(p.mode==='spouse'&&l.spouse?.name!==p.name)return null;
-    if(p.mode==='grandparent'&&!caregiver(l,p.key))return null;
+    if(p.mode==='grandparent'&&(!caregiver(l,p.key)||!childcareAtHome(l,p)))return null;
     return p;
   }
   function quote(l){
@@ -62,15 +65,16 @@
     },.35));
     if(backup&&!refusal){
       const who=parentNames[backup];
+      const housing=G.CNHousehold.rentChange(l,{addParents:[backup]});
       choices.push(opt('问问'+who+'能不能帮忙带',
-        '看关系和长辈身体，答应后每月补贴 '+money(setup)+' 家用',()=>{
+        '可能婉拒。答应后同住，每月添 '+money(setup)+' 家用。'+housing,()=>{
           const trust=l.stats.social;
           const accepts=trust>=35&&draw(l,0x43435200+k.birthAge)<Math.min(.9,.43+(trust-35)*.012+(same?.12:0));
           if(!accepts){
             set('refused');return who+'没答应。“偶尔替你看一天行，天天带我吃不消。”你得再找个办法。';
           }
-          set('grandparent',{key:backup});return who+(same?'同意白天过来帮忙。你包孩子的吃穿，也添一笔家用。':
-            '同意过来住一阵。你整理出睡觉的地方，把车票和家用一起安排了。');
+          set('grandparent',{key:backup,home:G.CNEconomy.address(l)});
+          return who+'答应搬来一起住，白天帮你带孩子。'+housing+'。你们说好了，每月再添 '+money(setup)+' 家用。';
         },2));
     }
     const title=refusal?'长辈带不了，换个办法':previous?'接下来谁来带孩子？':
@@ -98,7 +102,7 @@
     const p=plan(l);
     if(!p||!activeKids(l).length)return '';
     return {self:'你负责白天带孩子 · 工资减半',spouse:p.name+'负责白天带孩子 · 工资减半',
-      nanny:'全职育儿嫂 · 每月 '+money(quote(l)),grandparent:parentNames[p.key]+'帮忙白天带孩子'}[p.mode]||'';
+      nanny:'全职育儿嫂 · 每月 '+money(quote(l)),grandparent:parentNames[p.key]+'白天帮忙带孩子'}[p.mode]||'';
   }
   function develop(l,k,i,age){
     if(age>18)return;
@@ -251,12 +255,12 @@
         draw(l,0x43485200+k.birthAge)<.43&&age>=24+Math.floor(draw(l,0x43485201+k.birthAge)*6);
     });
     if(!k)return null;
-    const room=G.CNAssets.hasSpareRoom(l);
-    const costs=G.CNEconomy.profile(l).rent;
+    const housing=G.CNHousehold.housing(l),next=G.CNHousehold.housing(l,{addChild:k});
+    const room=next.monthly<=housing.monthly;
     const who=childTitle(k),family=childPartner(l,k);
     const options=[];
-    if(room||l.savings>=costs)options.push(opt(room?'把空房收拾出来，让孩子住两年':'同意，换一套多一间房的出租房',
-      room?'孩子分担家用，回来住两年':'每月多付 '+money(Math.round(costs*.30))+' 租金，孩子分担家用',()=>{
+    if(room||l.savings>=next.monthly)options.push(opt(room?'把空房收拾出来，让孩子住两年':'同意，一起换租 '+next.rooms+' 居',
+      G.CNHousehold.rentChange(l,{addChild:k})+'，孩子分担家用',()=>{
         k.atParents={age:l.age,extraRent:!room,oldPref:k.pref,oldCity:k.city};k.pref=l.pref;k.city=l.city;
         return who+'把行李搬了进来。'+(family?family.title+'牵着孩子，先问小书桌能放哪儿。':'吃饭时你重新拿了套餐具，摆回以前那个位置。')+
           '他们先住两年，水电和饭钱每月一起算。';
@@ -268,13 +272,13 @@
   }
   function cohabitation(l,log){
     const k=l.kids.find(k=>k.atParents&&k.alive!==false);
-    if(!k)return {extra:0,food:0,pay:0};
+    if(!k)return {food:0,pay:0};
     if(l.age>k.atParents.age+2||l.pref!==k.pref||l.city!==k.city){
-      delete k.atParents;log(l,'family',k.name+'找到了自己的住处。门口那对纸箱终于搬空了。');return {extra:0,food:0,pay:0};
+      delete k.atParents;log(l,'family',k.name+'找到了自己的住处。门口那对纸箱终于搬空了。');return {food:0,pay:0};
     }
-    if(l.age<=k.atParents.age)return {extra:0,food:0,pay:0};
+    if(l.age<=k.atParents.age)return {food:0,pay:0};
     const p=G.CNEconomy.profile(l),pay=Math.min(10800,Math.round(p.food*6/100)*100);
-    return {food:Math.round(p.food*(k.grandchild?9:5)),extra:k.atParents.extraRent&&!G.CNAssets.hasSpareRoom(l)?Math.round(p.rent*3.6):0,pay};
+    return {food:Math.round(p.food*(k.grandchild?9:5)),pay};
   }
-  G.CNRaising={year,careDecision,wage,careExpense,careLabel,quote,develop,school,admission,allowanceOptions,settle,allowanceRequest,finishStudy,finished,laterDecisions,cohabitation,childPartner,retireAge};
+  G.CNRaising={year,careDecision,childcareAtHome,wage,careExpense,careLabel,quote,develop,school,admission,allowanceOptions,settle,allowanceRequest,finishStudy,finished,laterDecisions,cohabitation,childPartner,retireAge};
 })(typeof window==='undefined'?globalThis:window);
