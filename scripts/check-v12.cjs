@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-for(const [,name] of html.matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
+for(const [,name] of html.matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
   if(['data.js','engine.js'].includes(name)||(name.startsWith('cn-')&&!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(name)))require(path.join(root,name));
 }
 const E=CNEngine;

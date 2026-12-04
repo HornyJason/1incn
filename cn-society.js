@@ -284,7 +284,13 @@
     if(l.spouse&&l.age-l.spouse.marriedAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&r.chance(.008)){const name=l.spouse.name;rememberEx(l,l.spouse);l.spouse=null;l.flags.familyCrisisAge=l.age;delete l.done.marriage;delete l.done.commitment;l.stats.happy-=7;log(l,'family',`你和${name}经历了很长一段争执与沉默，最终决定分开生活。手续办完后，你开始重新整理日常。`,'bad');}
     if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=1&&r.chance((l.partner.distance&&l.age-(l.partner.distance.visitAge??-100)>1?.059:.046)-l.stats.social*.00023)){const name=l.partner.name;rememberEx(l,l.partner);l.partner=null;l.flags.familyCrisisAge=l.age;l.stats.happy-=5;log(l,'family',`${name}约你认真谈了一次，提出结束交往。你们向彼此道别，生活还要慢慢继续。`,'bad');}
     else if(l.partner&&!l.partner.distance&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=2&&r.chance(.12)){l.romance=l.romance||{};l.romance.proposal=true;}
-    if(l.age>=18&&l.flags.familyCrisisAge!==l.age&&!l.partner&&!l.spouse&&!l.romance?.candidate&&r.chance(.006+l.stats.social*.00055)){if(meet(l,l.stats.social>=65?'朋友介绍':'日常相识'))log(l,'story',`${l.romance.candidate.name}说，想找个时间和你单独见面。`);}
+    if(l.age>=18&&l.flags.familyCrisisAge!==l.age&&!l.partner&&!l.spouse&&!l.romance?.candidate){
+      const lastMeeting=l.choices.findLast(c=>c.id.startsWith('relationship_'));
+      const recent=lastMeeting&&l.age-lastMeeting.age<3;
+      const earlyAdult=l.age>=22&&l.age<=40;
+      const chance=.006+l.stats.social*.00055+(earlyAdult&&!recent ? .02 : 0);
+      if(r.chance(chance)&&meet(l,l.stats.social>=65?'朋友介绍':'日常相识'))log(l,'story',`${l.romance.candidate.name}说，想找个时间和你单独见面。`);
+    }
     estate(l,log);
   }
   function decisions(l,{dec,opt,log}){

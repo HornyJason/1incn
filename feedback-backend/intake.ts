@@ -7,20 +7,14 @@ const textLimits = {
 const numberLimits = { age: [0, 115], year: [1900, 2300], seed: [0, 4294967295], logIndex: [0, 5000], option: [0, 30] };
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const encoder = new TextEncoder();
+const loopback = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/;
+const mirrorOrigins = new Set((Deno.env.get("GAME_FEEDBACK_ORIGINS") || "").split(",").map(value => value.trim()));
 const cors = {
-  "Access-Control-Allow-Origin": gameOrigin,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "content-type",
   "Access-Control-Max-Age": "7200",
   "Vary": "Origin",
 };
-
-function json(status: number, data: Record<string, unknown>) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
-  });
-}
 
 async function readBody(request: Request) {
   const reader = request.body?.getReader();
@@ -70,8 +64,15 @@ async function sourceBucket(request: Request, secret: string) {
 }
 
 Deno.serve(async request => {
-  if (request.headers.get("origin") !== gameOrigin) return json(403, { error: "origin" });
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  const origin = request.headers.get("origin");
+  const allowed = origin && (origin === gameOrigin || loopback.test(origin) || origin.startsWith("https://") && mirrorOrigins.has(origin));
+  const headers = allowed ? { ...cors, "Access-Control-Allow-Origin": origin } : cors;
+  const json = (status: number, data: Record<string, unknown>) => new Response(JSON.stringify(data), {
+    status,
+    headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+  if (!allowed) return json(403, { error: "origin" });
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return json(405, { error: "method" });
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return json(415, { error: "format" });
 

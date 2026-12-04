@@ -52,6 +52,24 @@
     return `<span class="phav" style="background:${color}">${esc([...from][0])}</span>`;
   }
   const buttons = (p, cls='') => p.options.map(o=>`<button type="button" data-i="${o.i}" class="${cls}">${esc(o.label)}${o.hint?`<small>${esc(o.hint)}</small>`:''}</button>`).join('');
+  const resultText=rows=>rows.map(e=>`<p>${esc(G.CNEngine.integerStats(e.t))}${e.effect?`<small class="cn-choice-effect">${esc(G.CNEngine.integerStats(e.effect))}</small>`:''}</p>`).join('');
+  function archive(p){
+    const types={call:'通话记录',line:'消息记录',letter:'来信',mail:'邮件',exam:'志愿表',sign:'签字记录',notice:'通知'};
+    const paragraphs=p.msgs?.length?p.msgs:p.text?[p.text]:[];
+    const reply=p.replies?.[p.options.findIndex(o=>o.i===p.chosen)];
+    return `<article class="paper cn-archive"${Number.isInteger(p.logIndex)?` data-index="${p.logIndex}"`:''}>
+      <p class="eyebrow">${esc(types[p.kind]||'文书')} · ${p.age} 岁 · ${p.year} 年</p>
+      <h3>${esc(p.doc||p.title)}</h3>
+      ${p.from?`<p class="small muted">${esc(p.from)}</p>`:p.head?`<p class="small muted">${esc(p.head)}</p>`:''}
+      <div class="ptext">${paragraphs.map(t=>`<p>${esc(t)}</p>`).join('')}</div>
+      ${p.terms?.length?`<ol class="pterms">${p.terms.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:''}
+      ${reply?.say?`<p class="small">${esc(p.name)}　${esc(reply.say)}</p>`:''}
+      ${reply?.reply?`<p class="small">${esc(p.from)}　${esc(reply.reply)}</p>`:''}
+      ${p.choiceLabel?`<div class="phres"><span class="lbl">当时的选择</span><p>${esc(p.choiceLabel)}</p></div>`:''}
+      ${p.result?.length?`<div class="phres"><span class="lbl">后来的事</span>${resultText(p.result)}</div>`:''}
+      <button type="button" class="phend">返回文书列表</button>
+    </article>`;
+  }
   function open(p, handlers={}) {
     p={...p,options:p.options.map(o=>({...o,hint:G.CNEngine.integerStats(o.hint||'')})),...(p.terms?{terms:p.terms.filter(t=>!/本页记录游戏中的决定|正式婚姻登记另行办理|认真照顾彼此，也为未来留出余地/.test(t))}:{})};
     clear();PH.done=false;
@@ -63,6 +81,25 @@
     const hold=$('#mHold'),laterButton=$('#choiceLater');hold.hidden=false;hold.onclick=()=>{close();handlers.hold?.();};
     laterButton.hidden=false;laterButton.textContent=p.readonly?'收好 · 关闭':'稍后决定';laterButton.onclick=()=>{close();handlers.hold?.();};
     modal.oncancel=e=>{e.preventDefault();close();handlers.hold?.();};
+    if(p.acknowledge){
+      hold.hidden=true;
+      laterButton.hidden=true;
+      sheet.innerHTML=buttons(p);
+      const confirm=()=>{close();handlers.next?.();};
+      sheet.querySelector('button').onclick=confirm;
+      modal.oncancel=e=>{e.preventDefault();confirm();};
+      if(!modal.open)modal.showModal();
+      return;
+    }
+    if(p.readonly&&p.kind!=='payslip'){
+      modal.classList.add('papermode');
+      box.innerHTML=archive(p);
+      laterButton.hidden=true;
+      const back=box.querySelector('.phend');back.onclick=()=>{close();handlers.next?.();};
+      if(!modal.open)modal.showModal();
+      back.focus({preventScroll:true});
+      return;
+    }
     const pick=(i,el)=>{
       if(PH.done)return;if(p.readonly){close();handlers.next?.();return;}PH.done=true;clearInterval(PH.ring);clearInterval(PH.clock);
       box.querySelectorAll('button[data-i]').forEach(b=>b.disabled=true);
@@ -132,7 +169,7 @@
       }else{
         box.innerHTML=`<div class="paper payslip"><div class="pshead"><b>年度收入与到账单</b><span>${p.year} 年　${esc(p.name)}</span><span>${esc(p.job)}</span></div><div class="psgrid"><div><h4>收入</h4>${p.rows.map(([label,value])=>`<p><span>${esc(label)}</span><b>${esc(value)}</b></p>`).join('')}</div><div><h4>扣除</h4>${(p.deductions || []).map(([label,value])=>`<p><span>${esc(label)}</span><b>${esc(value)}</b></p>`).join('')}</div></div><div class="psnet"><span>本年个人到账</span><b>${esc(p.net)}</b></div><div class="popts">${buttons(p)}</div></div>`;
       }
-      bind(box);sound('open');
+      bind(box);if(!p.readonly)sound('open');
     }else{
       sheet.innerHTML=buttons(p);bind(sheet);sound('open');
     }
@@ -150,7 +187,7 @@
       if(words?.reply)list.insertAdjacentHTML('beforeend',`<div class="bub them"><span>${esc(words.reply)}</span>${p.kind==='line'?`<time>${hhmm()}</time>`:''}</div>`);
       const status=root.querySelector('.phst');if(status)status.textContent='通话结束';
     }else root?.querySelector('.popts, .exopts')?.setAttribute('hidden','');
-    const res=`<div class="phres"><span class="lbl">你选择了「${esc(label)}」</span>${logs.map(e=>`<p>${esc(e.t)}${e.effect?`<small class="cn-choice-effect">${esc(G.CNEngine.integerStats(e.effect))}</small>`:''}</p>`).join('') || '<p>这个决定已经记下。</p>'}</div>`;
+    const res=`<div class="phres"><span class="lbl">你选择了「${esc(label)}」</span>${resultText(logs)||'<p>这个决定已经记下。</p>'}</div>`;
     if(root){const list=root.querySelector('.phlist');(list || root).insertAdjacentHTML('beforeend',res);root.insertAdjacentHTML('beforeend','<button type="button" class="phend">继续 ▸</button>');if(list){const scroll=root.querySelector('.mlscroll')||list;scroll.scrollTop=scroll.scrollHeight;}}
     else $('#mOpts').innerHTML=`${res}<button type="button" class="mnext">继续 ▸</button>`;
     const proceed=()=>{close();next?.();};

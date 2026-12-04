@@ -4,3 +4,6 @@ tests/output/
 
 # Editor and operating-system files
 .DS_Store
+
+# Node dependencies used by the browser integration checks
+node_modules/

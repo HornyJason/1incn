@@ -77,9 +77,7 @@
       house:null,healthCondition:null,hobbies:[],peak:{income:0,savings:0},nisa:0,choices:[],trail:[{age:0,pref:p.name,city,rural,...(town?{town}:{})}]
     });
     G.CNLocal.normalize(l);
-    if(rural) l.origin.settlement='乡村';
     if(town){
-      l.origin.settlement='镇区';
       if(l.wealth>=-.6&&l.wealth<=.65)l.origin.family='镇上的普通家庭';
       l.fam.father.job.title=geo.pick(['食品厂包装工','镇上五金店老板','县城客运司机','镇里供电所维修工']);
       l.fam.mother.job.title=geo.pick(['镇上药房店员','早点店经营者','中心小学后勤','就近工厂质检员']);
@@ -95,7 +93,6 @@
     if (!G.CNCareStory?.birth(l,log,o.opening)) log(l,'family',(G.CNVillageFamily?.birthText(l)||`你和父母住在${l.fam.home}里。`)+`这个家庭的年可支配收入约为${money(l.fam.parentHH)}。`,'neutral','家庭年可支配收入参考本省城乡居民统计，按家庭成员与生计近似折算。');
     if(r.chance(.33)) l.fam.siblings.push({name:r.pick(D.given[r.chance(.5)?'M':'F']),age:r.int(2,7)});
     G.CNLocal.init(l);
-    if(rural) l.origin.settlement='乡村';
     snapshot(l);return l;
   }
   const money=n=>Math.abs(n)>=10000?(n/10000).toLocaleString('zh-CN',{maximumFractionDigits:1})+'万元':Math.round(n).toLocaleString('zh-CN')+'元';
@@ -119,11 +116,7 @@
   function getJob(l,type,preferred) {
     const major=D.majors.find(m=>m.id===l.flags.major);
     const [title,k]=preferred||(type==='college'&&major&&l.r.chance(.4)?major.job:l.r.pick(D.jobs[type]));
-    l.flags.flexible=false;
-    l.job={title,kind:type,sector:'private',sinceAge:l.age,salaryHistory:[]};l.edu.stage='work';
-    l.income=G.CNEconomy.startingPay(l,type,k);
-    l.job.salaryHistory=[l.income];
-    l.jobHist.push({age:l.age,title,income:l.income});
+    G.CNCareer.hire(l,{title,kind:type,income:G.CNEconomy.startingPay(l,type,k)});
     log(l,'work',`你成为一名${title}，第一年的收入约为${money(l.income)}。`,'good');
   }
   function dec(l,id,title,text,options) {
@@ -193,6 +186,14 @@
     const care=G.CNCareStory?.decisions(l,{dec,opt});if(care)return care;
     const villageFamily=G.CNVillageFamily?.decisions(l,{dec,opt});if(villageFamily)return villageFamily;
     const people=G.CNSociety?.decisions(l,{dec,opt,log});if(people)return people;
+    const move=l.villageFamily;
+    if(a>=5&&a<=6&&move?.route==='moved'&&l.trail.at(-1)?.age===a&&!l.done.villageMoveNotice){
+      const title='你搬到'+move.destination.city+'了';
+      const notice=dec(l,'villageMoveNotice',title,'接下来，你和在这边工作的家人一起住。家里已经找好了住处，也问清了小学报到的日子。',[opt('知道了','',()=>{})]);
+      notice.acknowledge=true;
+      notice.presentation={kind:'sheet',acknowledge:true};
+      return [notice];
+    }
     const family=G.CNFamily?.decisions(l,{dec,opt,log});if(family)return family;
     const follow=arc?.follow(l,kit);if(follow)return follow;
     const parentCare=G.CNParentCare?.decisions(l,kit);if(parentCare)return parentCare;
@@ -274,7 +275,22 @@
         return [dec(l,'laterReturn','还记得那年约过的下午吗？',text,options)];
       }
     }
-    if(l.choices.some(choice=>choice.age===a))return [];
+    const count=l.choices.filter(choice=>choice.age===a).length;
+    if(count){
+      if(count>=2||G.CNSociety.bereaved(l)||l.flags.familyCrisisAge===a||arc?.active(l))return [];
+      // Give a closing window one more chance. Ordinary scenes still wait for a quieter year.
+      const closingTutoring=(a===14||a===17)&&G.CNEducation.tutoring(l,kit);
+      if(closingTutoring)return [closingTutoring];
+      const closingYouth=a===17&&G.CNYouthStories?.decisions(l,kit);
+      if(closingYouth)return closingYouth;
+      if(l.flags.worldChoice?.age===a-2){
+        const world=G.CNWorld?.choices(l,kit);if(world)return world;
+      }
+      if(a===25||a===37||l.choices.some(c=>c.id==='adultPlan'&&a===Math.max(26,c.age+3)+2)){
+        const timed=G.CNLocal.timedDecisions(l,kit);if(timed)return timed;
+      }
+      return [];
+    }
     const contact=G.CNLocal.schoolContact(l,kit);if(contact)return contact;
     if(l.flags.workshopOpening&&a===14){
       const opening=G.CNWorkshop?.decisions(l,kit);if(opening)return opening;
@@ -312,6 +328,7 @@
   }
   function resolve(l,d,i) {
     if(l.done[d.id])return;const o=d.options.find(o=>o.i===i);if(!o)throw new Error('无效选择');
+    if(d.acknowledge){l.done[d.id]=true;return;}
     l.done[d.id]=true;l.choices.push({age:l.age,id:d.id,option:i,label:o.label});
     const beforeChoice=choiceState(l);
     const before=l.savings,booked=l.finances?.balance||0,social=socialFactor(l);
@@ -400,10 +417,11 @@
       l.edu={stage:'jhs',label:'初中',school:l.town?l.town.name+'中学':l.rural?(l.birthVillage?.town||'乡镇')+'中学':l.city+'某中学'};
       log(l,'school',G.CNEveryday?.schoolStart(l)||'初中开学了，老师把新课表贴在黑板旁边。','good');
     }
+    if(a<6)s.know+=.7*clamp(1-s.know/140,.4,1);
     if(a>=6&&a<18&&!l.job)s.know+=Math.max(0,r.norm(.85,.3))*clamp(1-s.know/130,.25,1);
     if(['univ','college','grad'].includes(l.edu.stage)&&a<=(l.flags.gradAge||22))s.know+=Math.max(0,r.norm(1.1,.35));
     G.CNEducation.sitSchoolExam(l,log);
-    if(a>=25&&l.focus!=='学习'&&!l.flags.furtherStudy)s.know-=.04+(s.know>60?.04:0);
+    if(l.job&&a>=18&&a<65)s.know+=.26*clamp(1-s.know/115,.12,1);
     if(!l.edu.funding&&a===(l.flags.gradAge||-1))log(l,'school',`你完成了${l.flags.degree||'技能'}学习，站在新的起点。`,'good');
     if(!separated)G.CNFamilyChanges?.year(l,log);
     const confined=G.CNCareerArcs?.confined(l);
@@ -430,7 +448,7 @@
       const vignette=G.CNEveryday?.pick(l)||G.CNLocal.contextualStory(l,group,stories[group]);
       if(vignette){log(l,group==='baby'?'family':'story',vignette);s.happy+=r.norm(.8,1.2);}
     }
-    if(a>=30&&!confined&&r.chance(.035)){s.health-=r.int(3,10);l.savings-=r.int(500,5000);log(l,'health','身体发出了一点提醒。你去医院做了检查，接下来准备认真休息、调整作息。','bad');}
+    if(a>=30&&!confined&&r.chance(.035)){s.health-=r.int(3,10);l.savings-=r.int(500,5000);log(l,'health',G.CNEveryday?.healthReminder(l)||'你去医院做了检查，之后打算早点休息。','bad');}
     if(a>=45)s.health-=.65+(a-45)*.012;
     const lowMood=a>=6&&(beforeAbility.happy<=25);
     l.flags.lowMoodYears=lowMood?Math.min(8,(l.flags.lowMoodYears||0)+1):0;
@@ -483,6 +501,7 @@
     const funding=x.edu.funding;
     if(funding&&(!Number.isInteger(funding.startAge)||!finite(funding.startAge,18,x.age)||!Number.isInteger(funding.yearsWorked)||!finite(funding.yearsWorked,0,x.age-funding.startAge)||funding.delayed!=null&&funding.delayed!==true||funding.outcome!=null&&!['completed','unfinished'].includes(funding.outcome)))fail();
     if(G.CNParentCare&&!G.CNParentCare.valid(x))fail();
+    if(!G.CNFamily.validFamilyPlan(x))fail();
     if(!G.CNHousehold.validHosting(x))fail();
     if(G.CNFollowups&&!G.CNFollowups.valid(x))fail();
     if(x.fam.remembrance&&!list(x.fam.remembrance,2,r=>r&&['father','mother'].includes(r.key)&&Number.isInteger(r.age)&&finite(r.age,0,x.age)&&['kept','quiet'].includes(r.choice)&&text(r.memory)))fail();

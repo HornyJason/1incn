@@ -6,7 +6,7 @@
   const pxCol=c=>c==='G'?PX.g:c==='G2'?'#e0b896':c==='Y'?'#f6e3a8':PX[c]||c;
   const pxDpr=()=>Math.min(3,Math.max(2,Math.round(devicePixelRatio||1)));
   function pxSnap(g){g.imageSmoothingEnabled=false;}
-  const HOBBY_ACT=[[/运动/,'run'],[/阅读/,'read'],[/艺术/,'guitar'],[/旅行/,'walk']];
+  const HOBBY_ACT=[[/足球|篮球|排球|乒乓/,'ball'],[/运动|跑步|跳绳/,'run'],[/阅读|写作/,'read'],[/音乐|乐器|吉他/,'guitar'],[/旅行/,'walk']];
   const ACT_LABEL={love:'心动',baby:'照顾孩子',celebrate:'值得庆祝',sick:'休养中',sad:'整理心情',money:'收支变化',travel:'在路上',move:'搬家',talk:'聊聊天',walk:'散步',sleep:'休息中',idle:'普通的一天',game:'玩一会儿',read:'读书',guitar:'练习音乐',sing:'唱首歌',lift:'锻炼',run:'跑步',fish:'钓鱼',golf:'运动',cook:'下厨',photo:'拍照',garden:'照料花草',dance:'跳舞',phone:'看看消息',cheer:'加油',camp:'露营',shogi:'下棋',tea:'喝杯茶',knit:'做点手工',tv:'看看电视',ball:'课间活动',study:'学习中',work:'工作中',crawl:'慢慢长大',play:'玩耍'};
   const PX_SCENE={q:[],act:'walk',t:0,until:0,x:60,dir:1,tx:120,raf:0,last:0,key:'',grid:null};
   const interval=()=>4000;
@@ -115,8 +115,6 @@
     if (a <= 5) Object.assign(w, { play: 3, run: 2 });
     if (a >= 6 && a <= 17) w.study = 1.5;
     if (a >= 6 && a <= 11) w.ball = 2;
-    if (l.flags && l.flags.clubType === '運動' && a <= 17) w.ball = 3;
-    if (l.flags && /吹奏楽|合唱/.test(l.flags.club || '') && a <= 17) w.guitar = 2;
     if (l.job && !l.retired && a >= 18) w.work = 2;
     for (const h of l.hobbies || []) for (const [re, act] of HOBBY_ACT) if (re.test(h)) w[act] = (w[act] || 0) + 3;
     if (a >= 65) { w.tea = (w.tea || 0) + 1.5; w.garden = (w.garden || 0) + 1; }
@@ -215,8 +213,12 @@
       case 'tv': prop('tv', W * 0.62, ground - 24, { t: ['#7fb3e0', '#a9e0b5', '#f2c9a5'][Math.floor(e * 1.5) % 3] }); break;
       case 'talk': prop('bubble', mx + me.w * 0.55, me.top - 15 + (Math.floor(e * 2) % 2) * 2); break;
     }
-    if (l.pet && !l.pet.dead && ['park', 'homein', 'newhouse'].includes(sc.bg)) { const dog = /犬/.test(l.pet.kind || ''); prop(dog ? 'dog' : 'cat', mx - 8 * P, ground - 4 * P + (Math.floor(T * 3) % 2 ? -1 : 0), dog ? { k: '#b08a5a' } : { f: '#6b6b6b' }, false); }
+    if (l.pet && !l.pet.dead && ['park', 'homein', 'newhouse'].includes(sc.bg)) { const dog = /狗|犬/.test(l.pet.kind || ''); prop(dog ? 'dog' : 'cat', mx - 8 * P, ground - 4 * P + (Math.floor(T * 3) % 2 ? -1 : 0), dog ? { k: '#b08a5a' } : { f: '#6b6b6b' }, false); }
     { const k = g.canvas._sc || 2; g.setTransform(k, 0, 0, k, 0, 0); }
+  }
+  function highlight(index){
+    $$('#feed li.pxnow').forEach(row=>row.classList.remove('pxnow'));
+    if(index>=0)$(`#feed li[data-index="${index}"]`)?.classList.add('pxnow');
   }
   function drawPx(cv, l, T, dt, P) {
     const g = cv.getContext('2d'), sc = cv._sc || 2, W = cv.width / sc, H = cv.height / sc, ground = H - 6, sp = PX_SCENE;
@@ -225,15 +227,14 @@
     const key = [a, Math.round(l.stats.happy / 25), l.stats.health < 35, l.job?.title||'', l.retired, l.rural, l.city, l.edu.stage].join();
     if (key !== sp.key) { if (sp.key.split(',')[0] !== String(a) && !sp.ev) sp.until = Math.min(sp.until, 0); sp.key = key; sp.grid = pixelChar(l, true); }
     const gd = sp.grid, cw = gd.G * P, ch = gd.R * P;
-    // 次の行動
+    // 在舞台上播放已经揭示的事件，并标记对应的时间线条目。
     if (T > sp.until && sp.q.length && !(sp.lock && T < sp.lock)) {
-      // 1年の長さを、その年の出来事の数で分けて順番に見せる
       const yr = interval() / 1000, per = Math.max(1.4, Math.min(5, yr / Math.max(1, sp.q.length)));
-      const ev = sp.q.shift(); pxEvent({ ...ev, dur: per, c: ev.c === 'x' ? 'story' : ev.c });
-      // いま絵にしている出来事を、下の一覧でも示す
-      const idx = l.log.indexOf(ev); $$('#feed li.pxnow').forEach((x) => x.classList.remove('pxnow')); const li = idx >= 0 && $(`#feed li[data-i="${idx}"]`); if (li) li.classList.add('pxnow');
+      const {event,index}=sp.q.shift();
+      pxEvent(event,per);highlight(index);
     }
     if (T > sp.until) {
+      if(sp.ev)highlight(-1);
       sp.withPar = l.age <= 6 ? Math.random() < 0.9 : l.age <= 12 ? Math.random() < 0.6 : Math.random() < 0.35;
       sp.ev = false; sp.scene = null; sp.act = l.alive ? pxPick(pxActs(l)) : 'sleep'; sp.t = T; sp.until = T + 3 + Math.random() * 4;
       if(sp.act==='work'){sp.scene=workScene(l);if(sp.scene)sp.act='scene';}
@@ -308,7 +309,7 @@
       case 'knit': prop('knit', rx - P, hy - 2 * P + (Math.floor(e * 3) % 2)); break;
       case 'tv': prop('tv', rx + 3 * P, ground - 8 * P, { t: ['#7fb3e0', '#a9e0b5', '#f2c9a5'][Math.floor(e * 1.5) % 3] }); break;
       case 'ball': case 'play': { const bh = Math.abs(Math.sin(e * 4)) * 14; prop(a <= 5 && act === 'play' ? 'rattle' : 'ball', rx + 2 * P, (a <= 5 && act === 'play') ? hy - 4 * P + (Math.floor(e * 5) % 2) * 2 : ground - 4 * P - bh); break; }
-      case 'work': prop(a >= 22 && l.job && /会社|事務|銀行|IT|営業|公務員|企画|経理|総務/.test(l.job.title || '') ? 'briefcase' : 'bag', hx, hy); break;
+      case 'work': prop(CN_PIXEL.officeJob(l.job) ? 'briefcase' : 'bag', hx, hy); break;
       case 'love': for (let k = 0; k < 3; k++) prop('heart', ox + cw / 2 + Math.sin(e * 2 + k * 2) * 14, oy - 6 - ((e * 12 + k * 9) % 26), {}); break;
       case 'baby': prop('babyb', rx - 2 * P, hy - 3 * P + (Math.floor(e * 2) % 2)); prop('heart', ox + cw / 2, oy - 8 - (e * 6) % 10, {}); break;
       case 'celebrate': { const cols = ['#c0392b', '#e8b94a', '#5c8a5a', '#7fb3e0', '#d9667a']; for (let k = 0; k < 18; k++) { g.fillStyle = cols[k % 5]; g.fillRect((ox - 30 + k * 13 + Math.sin(e * 3 + k) * 6) % W, ((k * 17 + e * 30) % (ground - 4)), 3, 3); } prop('sparkle', ox - 10, oy + (Math.floor(e * 4) % 2) * 4); prop('sparkle', ox + cw + 4, oy + 6 - (Math.floor(e * 4) % 2) * 4); break; }
@@ -319,10 +320,10 @@
       case 'drink': prop('mug', rx - P, hy - (Math.floor(e * 1.2) % 2 ? 6 : 2) * P); break;
       case 'smoke': prop('cig', rx, hy - P); g.globalAlpha = 0.6; prop('smoke', rx + 3 * P + Math.sin(e * 2) * 2, hy - 6 * P - (e * 5) % 8); g.globalAlpha = 1; break;
       case 'talk': prop('bubble', ox + cw * 0.55, oy - 15 + (Math.floor(e * 2) % 2) * 2, {}); break;
-      case 'walk': if (a >= 6 && a <= 11) break; if (l.job && !l.retired && a >= 22 && a < 65) prop('briefcase', hx, hy); break;
+      case 'walk': if (CN_PIXEL.officeJob(l.job) && !l.retired) prop('briefcase', hx, hy); break;
     }
     // ペットがついてくる
-    if (l.pet && !l.pet.dead && /犬|猫/.test(l.pet.kind || '')) { const dog = /犬/.test(l.pet.kind), px = ox + (flip ? cw + 2 : -7 * P) ; prop(dog ? 'dog' : 'cat', px, ground - 4 * P + (step && act === 'walk' ? -1 : 0), dog ? { k: '#b08a5a' } : { f: '#6b6b6b' }, !flip); }
+    if (l.pet && !l.pet.dead && /狗|犬|猫/.test(l.pet.kind || '')) { const dog = /狗|犬/.test(l.pet.kind), px = ox + (flip ? cw + 2 : -7 * P) ; prop(dog ? 'dog' : 'cat', px, ground - 4 * P + (step && act === 'walk' ? -1 : 0), dog ? { k: '#b08a5a' } : { f: '#6b6b6b' }, !flip); }
   }
   function famPixel(l) {
     const cv = $('#famCv'); if (!cv || !window.PXS) return;cv._life=l;
@@ -330,21 +331,18 @@
     cv.width = Wc * sc; cv.height = Hc * sc; cv.style.width = Wc + 'px'; cv.style.height = Hc + 'px';
     const tok = cv._tok = {}; pxSnap(cv.getContext('2d'));
     if (window.ResizeObserver && !cv._ro) { cv._ro = new ResizeObserver(() => { const w = Math.floor(cv.parentElement.clientWidth); if (w && Math.abs(w - parseFloat(cv.style.width)) > 2) famPixel(cv._life); }); cv._ro.observe(cv.parentElement); }
-    const f = {...l.fam,mood:['仲良し家族','にぎやか','穏やか'][l.seed%3],satisfied:true,dinner:'ほぼ毎日'}, mood = f.mood, happy = ['仲良し家族', 'にぎやか', '穏やか', '自由'].includes(mood), tense = mood === 'ピリピリしている';
-    const hap = happy ? 85 : tense ? 20 : 45;
-    const mk = (age, sex, job, gray) => ({ age, sex, alive: true, stats: { happy: hap, health: 70, know: 40 }, edu: { stage: age <= 5 ? 'baby' : age <= 11 ? 'elem' : age <= 14 ? 'jhs' : age <= 17 ? 'hs' : 'work' }, job: job || null, retired: age >= 65, flags: {} });
+    const f=l.fam,happy=l.stats.happy>=65;
+    const mk = (age, sex, job) => ({ age, sex, alive: true, stats: { happy: happy?80:55, health: 70, know: 40 }, edu: { stage: age <= 5 ? 'baby' : age <= 11 ? 'elem' : age <= 14 ? 'jhs' : age <= 17 ? 'hs' : 'work' }, job: job || null, retired: age >= 65, flags: {} });
     const ppl = [];
-    if (f.gen3) ppl.push({ p: mk(Math.max(60, (f.father || f.mother).age0 + 28), 'M') }, { p: mk(Math.max(58, (f.father || f.mother).age0 + 26), 'F') });
     for(const k of carersAtHome(l)){
       if(k==='guardian'){const name=l.villageFamily.guardian;ppl.push({p:mk(62,/奶奶|外婆/.test(name)?'F':'M')});continue;}
-      const p=f[k];ppl.push({p:mk(p.age0,k==='father'?'M':'F',p.job),dad:k==='father',mom:k==='mother'});
+      const p=f[k];ppl.push({p:mk(p.age0,k==='father'?'M':'F',p.job),mom:k==='mother'});
     }
     // 婴儿由同住的照护人抱着，外出务工的父母可能都不在身边。
     if(!ppl.length)ppl.push({p:mk(56,'F')});
     const holding=Math.max(0,ppl.findIndex(o=>o.mom));
     f.siblings.slice(0,3).forEach(x=>ppl.push({p:mk(x.age,x.sex||'F')}));
     const grids = ppl.map((o) => pixelChar(o.p, true));
-    const fxFor = { 仲良し家族: 'hearts', にぎやか: 'notes', 穏やか: 'sun', 自由: 'kite', ピリピリしている: 'bolt', 会話が少ない: 'dots', 厳格: 'books' }[mood];
     const g = cv.getContext('2d'), W = Wc, ground = Hc - 8, t0 = performance.now();
     const prop = (name, x, y, pal) => { const [m, extra] = PROPS[name]; const pl = { ...extra, ...(pal || {}) }; m.forEach((row, j) => [...row].forEach((c, i) => { if (c === '.') return; g.fillStyle = pl[c] || pxCol(c); g.fillRect(x + i * P, y + j * P, P, P); })); };
     const frame = (now) => {
@@ -353,58 +351,71 @@
       g.setTransform(sc, 0, 0, sc, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, Hc);
       const h = { Y: (S.life && S.life.year) || 2026, g, W, gr: ground, T, e, P, r: (x, y, w, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, hh); }, prop };
       if(l.rural)drawVillage(g,W,ground,l.seed);else window.PXS.BG.homein(h);
-      // 食卓
-      if (!l.rural && f.dinner === 'ほぼ毎日') { h.r(W * 0.6 + 8, ground - 20, 10, 3, '#ffffff'); h.r(W * 0.6 + 22, ground - 21, 12, 4, '#ffffff'); h.r(W * 0.6 + 24, ground - 23, 8, 2, '#c0392b'); }
-      if (f.dinner === 'ほとんどない') { h.r(W * 0.88, 10, 14, 14, '#ffffff'); h.r(W * 0.88 + 6, 12, 2, 6, '#3a332b'); h.r(W * 0.88 + 6, 17, 5, 2, '#3a332b'); }
       g.fillStyle = 'rgba(43,38,32,.2)'; g.fillRect(0, ground, W, 1);
-      const tot = grids.reduce((t, gd, i) => t + gd.G * P * 0.72 + (ppl[i].mom && !f.satisfied && f.father ? 30 : 0), 0);
-      let x = Math.max(4, (W * 0.58 - tot) / 2), momX = 0, dadX = 0, top = ground;
+      const tot = grids.reduce((t, gd) => t + gd.G * P * 0.72, 0);
+      let x = Math.max(4, (W * 0.58 - tot) / 2), caregiverX = 0, top = ground;
       grids.forEach((gd, i) => {
-        if (ppl[i].mom && !f.satisfied && f.father) x += 30; // 夫婦仲が悪いと離れて立つ
-        const r = drawFig(g, gd, x, ground, P, { pose: happy && Math.floor(e * 1.2 + i) % 5 === 0 ? 'jump' : 'stand', T, e, ph: i, flip: ppl[i].dad && tense });
-        if (i===holding) momX = x; if (ppl[i].dad) dadX = x; top = Math.min(top, r.top);
+        const r = drawFig(g, gd, x, ground, P, { pose: happy && i!==holding && Math.floor(e * 1.2 + i) % 5 === 0 ? 'jump' : 'stand', T, e, ph: i });
+        if(i===holding)caregiverX=x;
+        top = Math.min(top, r.top);
         x += gd.G * P * 0.72;
       });
-      // 母に抱かれた赤ちゃん（あなた）
       const mg = grids[holding];
-      prop('babyb', momX + mg.G * P * 0.45, ground - (mg.R - mg.hand) * P - 4 * P + (Math.floor(e * 2) % 2));
-      const cx = (dadX || momX) + 20;
-      switch (fxFor) {
+      prop('babyb', caregiverX + mg.G * P * 0.45, ground - (mg.R - mg.hand) * P - 4 * P + (Math.floor(e * 2) % 2));
+      const cx=caregiverX+20;
+      switch (['hearts','notes','sun'][l.seed%3]) {
         case 'hearts': for (let k = 0; k < 3; k++) prop('heart', cx + Math.sin(e * 2 + k * 2) * 20, top - 4 - ((e * 12 + k * 9) % 24)); break;
         case 'notes': for (let k = 0; k < 3; k++) prop('note', cx - 20 + k * 22 + (e * 6) % 8, top - (e * 9 + k * 7) % 20); break;
         case 'sun': h.r(W * 0.12 + 16, 12, 10, 10, '#e8b94a'); break;
-        case 'kite': h.r(W * 0.12 + 10 + Math.sin(e) * 3, 12 + Math.cos(e) * 2, 8, 8, '#c0392b'); break;
-        case 'bolt': { const bx = (dadX + momX) / 2 + 12; if (Math.floor(e * 3) % 2) { h.r(bx, top - 4, 3, 6, '#c0392b'); h.r(bx - 3, top + 2, 3, 6, '#c0392b'); h.r(bx, top + 8, 3, 6, '#c0392b'); } break; }
-        case 'dots': prop('bubble', cx, top - 14); break;
-        case 'books': h.r(6, ground - 6, 18, 6, '#2c4a7a'); h.r(8, ground - 12, 14, 6, '#c0392b'); break;
       }
-      if (f.eduMama) prop('book', W * 0.6 + 40, ground - 26);
       if(!document.hidden&&!reduced)requestAnimationFrame(frame);else cv._tok=null;
     };
     requestAnimationFrame(frame);
   }
 
-  function pxEvent(ev){
-    const l=S.life,T=performance.now()/1000,sp=PX_SCENE;if(!l)return;
+  function pxEvent(ev,duration=4){
+    const l=S.life,T=reduced?0:performance.now()/1000,sp=PX_SCENE;if(!l)return;
     const t=ev.t||'',village=l.rural?'villageLane':null;
+    const baby=l.kids.some(k=>k.birthAge===ev.age&&t.startsWith(k.name+'出生了'));
+    const adopted=l.kids.some(k=>k.adopted&&k.joinedAge===ev.age&&t.startsWith('你迎来了 ')&&t.includes(k.name));
     const work=ev.c==='work'?workScene(l):null;
-    const sc=work||(/买下|住房|买房|搬家|收房/.test(t)?{bg:village||'newhouse',pose:'stand',fx:'box',fam:true,label:'安一个家'}:/孩子.*来到|奶瓶/.test(t)?{bg:'homein',pose:'stand',fx:'baby',fam:true,label:'新的牵挂'}:/恋|喜欢|伴侣|心动|告白/.test(t)?{bg:village||'park',pose:'stand',fx:'hearts',fam:true,label:'心里的事'}:/录取|毕业|考试/.test(t)?{bg:'classroom',pose:'stand',fx:ev.tone==='bad'?'cloud':'diploma',label:'又一个路口'}:/团圆|年夜饭|春节/.test(t)?{bg:village||'festival',pose:'stand',fam:true,fx:'talk',label:'团聚'}:null);
-    sp.scene=sc;sp.ev=true;sp.t=T;sp.until=T+4;sp.sg={};
+    const sc=work|| (baby||adopted?{bg:village||'homein',pose:'stand',fx:'baby',fam:true,label:baby?'孩子出生':'孩子回家'}:/买下|住房|买房|搬家|收房/.test(t)?{bg:village||'newhouse',pose:'stand',fx:'box',fam:true,label:'安一个家'}:/恋|喜欢|伴侣|心动|告白/.test(t)?{bg:village||'park',pose:'stand',fx:'hearts',fam:true,label:'心里的事'}:/录取|毕业|考试/.test(t)?{bg:'classroom',pose:'stand',fx:ev.tone==='bad'?'cloud':'diploma',label:'又一个路口'}:/团圆|年夜饭|春节/.test(t)?{bg:village||'festival',pose:'stand',fam:true,fx:'talk',label:'团聚'}:null);
+    sp.scene=sc;sp.ev=true;sp.t=T;sp.until=T+duration;sp.sg={};
     sp.act=sc?'scene':ev.c==='money'?'money':ev.c==='health'?'sick':ev.tone==='bad'?'sad':ev.c==='family'?'talk':ev.c==='school'?'study':ev.c==='work'?'work':/读|书|技能/.test(t)?'read':ev.c==='action'?'walk':'talk';
     $('#pxLabel').textContent=sc?.label||ACT_LABEL[sp.act]||'';
   }
-  let knownSeed=null,knownAge=-1,knownLogs=0,knownPlace='',last=0;
+  let knownLife=null,knownAge=-1,seen=new WeakSet(),knownPlace='',last=0;
   function update(l){
     S.life=l;
-    const place=l.city+'|'+l.rural;
+    const place=[l.city,l.rural,l.countySeat,l.town?.code].join('|');
     if(knownPlace && knownPlace!==place){
       Object.assign(PX_SCENE,{q:[],act:'walk',ev:false,scene:null,until:performance.now()/1000+2});
+      highlight(-1);
     }
     knownPlace=place;
-    if(knownSeed!==l.seed){knownSeed=l.seed;knownAge=l.age;knownLogs=l.log.length;Object.assign(PX_SCENE,{q:[],act:'walk',until:performance.now()/1000+4,t:performance.now()/1000,key:'',sg:{},famG:{},x:60,tx:150});}
-    else if(knownLogs<l.log.length){PX_SCENE.q.push(...l.log.slice(knownLogs).filter(e=>e.c!=='note').slice(-6));knownLogs=l.log.length;PX_SCENE.until=Math.min(PX_SCENE.until,performance.now()/1000);}
+    const newLife=knownLife!==l;
+    if(newLife){
+      knownLife=l;knownAge=l.age;seen=new WeakSet();highlight(-1);
+      Object.assign(PX_SCENE,{q:[],act:'walk',ev:false,scene:null,until:performance.now()/1000+4,t:performance.now()/1000,key:'',sg:{},famG:{},x:60,tx:150});
+    }
+    const added=[];
+    l.log.forEach((event,index)=>{
+      if(seen.has(event)||window.CNPlayback&&!CNPlayback.visible(l,index))return;
+      seen.add(event);
+      if(!newLife&&event.c!=='note')added.push({event,index});
+    });
+    if(added.length){
+      if(reduced){
+        const {event,index}=added.at(-1);
+        pxEvent(event);highlight(index);
+      }else{
+        PX_SCENE.q=PX_SCENE.q.concat(added).slice(-6);
+        PX_SCENE.until=Math.min(PX_SCENE.until,performance.now()/1000);
+      }
+    }
     if(knownAge!==l.age){PX_SCENE.sg={};PX_SCENE.famG={};knownAge=l.age;}
-    const members=pxFamily(l,true);$('#pxStage').setAttribute('aria-label',`${l.city}${l.rural?'乡村':'城区'}，你${members.length?'与'+members.map(m=>m.name).join('、'):'独自'}的像素生活场景`);
+    const locality=l.town?.name||l.countySeat||l.city+(l.rural?'乡村':'城区');
+    const members=pxFamily(l,true);$('#pxStage').setAttribute('aria-label',`${locality}，你${members.length?'与'+members.map(m=>m.name).join('、'):'独自'}的像素生活场景`);
   }
   function draw(l,now){
     S.life=l;const cv=$('#pxStage');if(!cv||!cv.parentElement.clientWidth)return;

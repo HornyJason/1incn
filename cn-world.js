@@ -4,7 +4,7 @@
     {id:'ships',name:'海运改线，交期要重报',hear:'进货的店把到货时间往后改了两周，说货船换了航线，原来那一班赶不上。',factor:.95,prices:.09,work:'单位要重新报一批货的交期。'},
     {id:'energy',name:'海外能源涨价',hear:'加油站的牌子换了价。昨天跑配送的人今天再加一箱，花得比昨天多。',prices:.07,car:.14},
     {id:'orders',name:'海外客户重新下单',hear:'几家零件厂重新接到海外的单，门口的招聘纸下面又加了一行，招夜班。',factor:1.06,work:'单位问谁能接这批新的订单。'},
-    {id:'student',name:'海外院校开放暑访',hear:'群里有人转来一份海外大学的暑课名单。有几门可以线上旁听，报名下周截止。',study:true},
+    {id:'student',name:'海外院校开放暑访',hear:'群里有人转来一份海外大学的暑课名单。有几门可以线上旁听，这两年都可以报名。',study:true},
     {id:'crops',name:'进口粮油涨价',hear:'小店把食用油的价格重新贴了一遍。老板说新到的每瓶都贵了些。',prices:.06},
     {id:'markets',name:'海外市场急跌',hear:'市场开盘没一会儿，财经应用连着弹出跌幅提醒。下午的行情也没回到早上的位置。',market:true},
     {id:'expo',name:'国际展会恢复办了',hear:'停了几年的国际展会重新定了日子。展馆附近贴出临时招工单，开门前要先把展位装好。',work:'有单位问你能不能帮着接待或布展。',factor:1.04}
@@ -32,12 +32,13 @@
   }
   function choices(l,{dec,opt}){
     const pending=l.flags.worldChoice;
-    if(!pending||pending.age!==l.age)return null;
+    if(!pending||l.age<pending.age||l.age>pending.age+2)return null;
     const id='world_'+pending.id;
+    if(pending.age!==l.age&&pending.id!=='student'&&(!l.job||l.retired||l.job.sinceAge>pending.age))return null;
     if(l.done[id])return null;
     const e=international.find(row=>row.id===pending.id);
     if(!e)return null;
-    return [dec(l,id,e.name,e.study?'报名页列了两节能旁听的课，都排在周末下午。报了名，就得把这两段时间空出来。':'带班的人问谁能多上几天。临时班都排在周末，工钱另付。',[
+    return [dec(l,id,e.name,e.study?'报名页列了两节能旁听的课，都排在周末下午。报了名，就得把这两段时间空出来。':pending.age===l.age?'带班的人问谁能多上几天。临时班都排在周末，工钱另付。':'上回那批货出了以后，单位每隔一阵还会添几个周末班。带班的人问你这次能不能来。',[
       opt(e.study?'报名去听课':'接下这次临时活',e.study?'知识 +7':'额外到账 3,600 元，健康 −2',()=>{
         if(e.study){l.stats.know+=7;return '你听完了两节课，还用邮件问清老师没讲完的那一题。';}
         l.savings+=3600;l.stats.health-=2;

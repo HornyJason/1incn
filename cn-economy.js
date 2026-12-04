@@ -93,7 +93,12 @@
   }
   function completedDegree(l){
     const inSchool=['univ','college','grad'].includes(l.edu.stage)&&l.edu.funding?.outcome!=='completed';
-    const degree=l.eduDone||(!inSchool?l.flags.degree:'')||'高中';
+    const stage=l.edu.stage;
+    const junior=stage==='jhs'||stage==='training'||l.flags.earlyWork||l.edu.admission?.route==='training'||
+      l.age<18&&['hs','voc'].includes(stage);
+    const fallback=stage==='baby'?'未入学':stage==='elem'?'小学':
+      junior?'初中':'高中';
+    const degree=l.eduDone||(!inSchool?l.flags.degree:'')||fallback;
     return /^(专科|高职)$/.test(degree)?'大专':degree;
   }
   const degreePay={

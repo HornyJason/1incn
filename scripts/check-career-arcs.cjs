@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-for(const [,file] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
+for(const [,file] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
   if(['data.js','engine.js'].includes(file)||file.startsWith('cn-')&&!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(file))require(path.join(root,file));
 }
 const E=CNEngine,C=G=>CNCareerCases[G],A=CNCareerArcs,date='2026-12-02T12:00:00+08:00';
@@ -258,6 +258,8 @@ for(const [id,scene] of Object.entries(CNCareerBusinessCases)){
     }
     const initial=A.follow(l,kit)[0],cashBefore=l.savings;
     assert.notEqual(initial.title,'');
+    assert.ok(initial.options.some(o=>o.label.startsWith('收缩经营')));
+    assert.ok(initial.options.every(o=>!(/退出经营|重新求职|回去找工作/.test(o.label+o.hint))));
     choose(l,initial,new RegExp('^'+scene.bet+'$'));
     assert.ok(l.savings<cashBefore);
     assert.equal(l.finances.careerProjectCost,cashBefore-l.savings);
@@ -276,12 +278,39 @@ for(const [id,scene] of Object.entries(CNCareerBusinessCases)){
       assert.equal(branch.savings-balance,branch.finances.balance-booked);
       branch=clone(branch);
       assert.equal(A.follow(branch,kit),null,id);
-      if(!branch.job){
-        assert.equal(branch.employment.search.availableAge,branch.age+1);
-        assert.ok(A.referrals(branch).length);
-      }else assert.equal(branch.careerArcs.business.turn.closed,true);
+      assert.equal(branch.job.title,title);
+      assert.equal(branch.careerArcs.business.turn.closed,true);
       laterNodes++;
     }
   }
 }
+function workshopBusiness(){
+  const id='shareWorkshop',l=working(85,id),title=C(id).job;
+  CNCareer.hire(l,{title,kind:'skilled',sector:'self',income:92000});
+  l.careerArcs={history:[{id,start:39,end:41,result:'开了间维修铺'}],
+    business:{id,start:41,base:92000,title,mode:'variable',home:CNEconomy.address(l),weak:2}};
+  return l;
+}
+const workshop=workshopBusiness();
+assert.equal(A.follow(at(workshop,44),kit),null);
+at(workshop,47);
+const keep=E.hydrate(E.serialize(workshop));
+choose(keep,A.follow(keep,kit)[0],/照现在的规模/);
+assert.equal(keep.careerArcs.business.base,92000);
+assert.equal(A.follow(at(keep,54),kit),null);
+const smaller=E.hydrate(E.serialize(workshop));
+choose(smaller,A.follow(smaller,kit)[0],/收缩经营/);
+assert.equal(smaller.careerArcs.business.mode,'fixed');
+assert.ok(smaller.careerArcs.business.base<92000);
+choose(workshop,A.follow(workshop,kit)[0],/接下长期单/);
+assert.ok(workshop.careerArcs.business.base>92000);
+assert.ok(E.transact(workshop,'jobSearch',{}).ok);
+assert.equal(A.follow(workshop,kit),null);
+choose(workshop,CNCareer.decisions(workshop,kit)[0],/^入职 /);
+assert.equal(A.runningBusiness(workshop),false);
+const switched=clone(workshop);
+at(switched,48);assert.equal(A.year(switched,kit.log),0);
+at(switched,49);const payment=A.year(switched,kit.log);
+assert.ok(payment>0&&switched.careerArcs.business==null);
+assert.equal(A.year(switched,kit.log),0,'换工作后的尾款只结一次');
 console.log('验证 36 个开场拒绝、旧档已用额度、外派扣账与去留、返聘地点和有效期，以及',laterNodes,'个经营后续选项。');

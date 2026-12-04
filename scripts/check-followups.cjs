@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-for(const [,name] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
+for(const [,name] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
   if(['data.js','engine.js'].includes(name)||name.startsWith('cn-')&&!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(name))require(path.join(root,name));
 }
 const E=CNEngine,F=CNFollowups,date='2026-12-03T12:00:00+08:00';
@@ -61,7 +61,7 @@ assert.deepEqual(F.referrals(now,now),[]);
 
 const study=find(27,course);
 const unread=save(study),funds=unread.savings;
-at(unread,29);
+at(unread,31);
 assert.equal(send(unread,'refer').ok,false);
 assert.equal(unread.savings,funds);
 assert.match(F.detail(unread,unread.followups[0].logIndex).result,/后来/);

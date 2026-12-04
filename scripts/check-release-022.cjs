@@ -1,0 +1,53 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const root=path.resolve(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const files=[...html.matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(m=>m[1]);
+assert.ok(!files.includes('data.js')&&!files.includes('engine.js'));
+for(const name of files){
+  if(name.startsWith('cn-')&&!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(name))require(path.join(root,name));
+}
+const old=vm.createContext({});
+for(const name of ['data.js','engine.js'])vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),old);
+for(const seed of [0,4,2471839543,4294967295]){
+  const a=old.LifeEngine.R(seed),b=LifeEngine.R(seed);
+  for(let i=0;i<100;i++)assert.equal(a(),b());
+  assert.equal(a.norm(3,2),b.norm(3,2));
+}
+const E=CNEngine, date='2026-12-04T12:00:00+08:00';
+const village=E.runAuto(E.createLife({seed:2471839543,date}),5);
+const move=E.pendingDecisions(village)[0];
+assert.equal(move?.id,'villageMoveNotice');
+assert.match(move.title,/昭通/);
+assert.equal(move.acknowledge,true);
+const count=village.choices.length, logs=village.log.length;
+E.resolve(village,move,0);
+assert.equal(village.choices.length,count);
+assert.equal(village.log.length,logs);
+assert.ok(!E.pendingDecisions(village).some(d=>d.id==='villageMoveNotice'));
+assert.ok(E.hydrate(E.serialize(village)).done.villageMoveNotice);
+const baby=E.createLife({seed:41,date}),start=baby.stats.know;
+E.runAuto(baby,4);
+assert.ok(baby.stats.know>start,'学龄前也有发育和日常学习');
+const a=E.createLife({seed:58,date}),b=E.createLife({seed:58,date});
+b.focus='学习';E.runAuto(a,12);E.runAuto(b,12);
+assert.ok(b.stats.know>a.stats.know,'学习重心会进一步增加知识');
+const adult=E.createLife({seed:17,date});
+adult.age=37;adult.year=adult.born.y+37;
+adult.fam.address={pref:'北京市',city:'北京',rural:false,age:10};
+adult.birthPref='北京市';adult.birthCity='北京';adult.origin.settlement='城区';delete adult.birthTown;
+adult.pref='上海市';adult.city='上海';adult.rural=false;delete adult.town;delete adult.countySeat;
+adult.edu.stage='work';adult.flags.livesWithParents=false;
+adult.choices.push({id:'previous',option:0,label:'前一件安排',age:37});
+adult.flags.worldChoice={id:'student',age:35};
+assert.equal(E.pendingDecisions(adult)[0]?.id,'world_student');
+E.resolve(adult,E.pendingDecisions(adult)[0],1);
+assert.deepEqual(E.pendingDecisions(adult),[],'同年只补一次临近截止的事件');
+delete adult.done.world_student;delete adult.flags.worldChoice;adult.choices.pop();
+assert.equal(E.pendingDecisions(adult)[0]?.id,'festival');
+adult.flags.familyCrisisAge=37;
+assert.deepEqual(E.pendingDecisions(adult),[],'家里有大事时不补弹');
+adult.eduDone='博士';adult.properties=[{use:'rent'}];
+const achieved=E.achievements(adult);
+assert.ok(achieved.find(a=>a.id==='graduate').unlocked&&achieved.find(a=>a.id==='home').unlocked);
+console.log('当前入口、随机数、搬家告知、自然学习、最后一年的补充选择和成就回归通过。');

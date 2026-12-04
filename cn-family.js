@@ -84,43 +84,80 @@
   }
   function birthDecision(l,{dec,opt}){
     const spouse=l.spouse,age=l.age,count=l.kids.filter(k=>k.alive!==false).length;
-    if(!spouse||spouse.alive===false||spouse.sex===l.sex||age<31||l.retired||count>=3||
+    if(!spouse||spouse.alive===false||spouse.sex===l.sex||age<24||l.retired||count>=3||
       age-spouse.marriedAge<2||l.flags.familyMilestoneAge===age||l.flags.familyCrisisAge===age)return null;
     const motherAge=l.sex==='F'?age:age+(spouse.ageDiff||0);
-    if(motherAge>44)return null;
-    const id=count?'children_'+(count+1):'children';
+    if(motherAge<22||motherAge>44)return null;
+    const slot=l.kids.length+1,base=slot===1?'children':'children_'+slot;
     const youngest=l.kids.reduce((latest,k)=>Math.max(latest,k.joinedAge??k.birthAge),0);
-    if(l.done[id]||count&&age-youngest<3+Math.floor(draw(l,0x46414d32+count*71)*3))return null;
-    const intro=count?'孩子这两天翻到自己小时候的衣服，问还能给谁穿。收完衣服，'+spouse.name+'提起要不要再要一个孩子。':
-      spouse.name+'在算每月家用。说到以后要不要孩子，你们把白天谁带、能不能请假也摆到了桌上。';
-    return [dec(l,id,count?'家里要不要再添一个孩子？':'现在想不想要孩子？',intro,[
+    if(slot>1&&age-youngest<3+Math.floor(draw(l,0x46414d32+(slot-1)*71)*3))return null;
+    const saved=l.kinship?.familyPlanning;
+    let plan=saved?.marriedAge===spouse.marriedAge&&saved.slot===slot?saved:null;
+    if(!plan&&l.done[base]){
+      const previous=l.choices.findLast(c=>c.id===base);
+      if(!previous||previous.age>=spouse.marriedAge&&previous.option!==0)return null;
+      if(previous.age>=spouse.marriedAge)plan={attempts:1,nextAge:previous.age+2};
+    }
+    if(plan&&(plan.nextAge==null||plan.nextAge>age))return null;
+    const id=plan||l.done[base]?'children_retry_'+slot+'_'+age:base;
+    if(l.done[id])return null;
+    const attempts=plan?.attempts||0,maxAttempts=3;
+    const record=(nextAge,tries)=>{
+      normalize(l).familyPlanning={marriedAge:spouse.marriedAge,slot,attempts:tries,nextAge};
+      l.flags.familyMilestoneAge=age;
+    };
+    const canRetry=delay=>attempts+1<maxAttempts&&motherAge+delay<=44;
+    const intro=attempts?spouse.name+'问起上次说好的事。你们把这两年的工作和家里能搭手的人重新想了一遍。':
+      plan?spouse.name+'翻到两年前一起算的那页账，问你现在还怎么想。':
+      count?'孩子在找自己小时候穿过的衣服。等孩子出门，'+spouse.name+'问你还想不想再要一个。':
+      spouse.name+'在算每月家用，问你有没有想过要孩子。你们聊起白天谁能带，谁方便请假。';
+    const options=[
       opt(count?'试着再要一个孩子':'试着要一个孩子','出生后需要安排照护，也会增加家用',()=>{
-        l.flags.familyMilestoneAge=l.age;
-        if(l.r.chance(.03)){
-          l.flags.fertilityDifficulty=true;l.flags.familyCrisisAge=l.age;
-          return '等了几个月，还是没有消息。你们一起去了趟医院，医生让先把该做的检查做完。';
+        const difficulty=attempts===0&&l.r.chance(.03);
+        if(difficulty||!l.r.chance(motherAge<=36?.85:motherAge<=40?.68:.48)){
+          const delay=difficulty?3:2,again=canRetry(delay);
+          record(again?age+delay:null,attempts+1);
+          if(difficulty){
+            l.flags.fertilityDifficulty=true;l.flags.familyCrisisAge=age;
+            return '等了几个月，还是没有消息。你们去了趟医院，先约了检查。'+(again?'你们说好过几年再谈。':'');
+          }
+          return '这次没怀上。'+(again?'你们约好过两年再聊这件事。':'眼下的日子先照旧过。');
         }
-        if(!l.r.chance(motherAge<=36?.85:.68))return '这次还没有怀上，家里的安排先照旧。';
+        record(null,attempts+1);
         const sex=l.r.chance(.5)?'M':'F';
         const names=G.CN_DATA.given[sex].map(n=>l.name.sei+n).filter(n=>!l.kids.some(k=>k.name===n));
-        const child={name:l.r.pick(names),sex,birthAge:l.age};
+        const child={name:l.r.pick(names),sex,birthAge:age};
         G.CNRaising?.develop(l,child,l.kids.length,0);
         l.kids.push(child);l.stats.happy+=9;
         return child.name+'出生了。出院前，'+spouse.name+'打了几个电话，想问问恢复上班以后谁能帮着带。';
-      },count?1:2),
-      opt(count?'现在这样就挺好':'暂时不要孩子','家里的安排照旧',()=>{
-        l.flags.familyMilestoneAge=l.age;l.stats.happy+=4;
-        return count?'你们把小衣服收回去，其中几件留给了有需要的亲戚。':'你们说好这阵子先照常过，把准备的钱留在了账户里。';
+      },count?1:4),
+      opt(count?'现在这样就挺好':'决定不要孩子','和这位伴侣维持现有安排',()=>{
+        record(null,attempts);l.stats.happy+=4;
+        return count?'你们把小衣服收回去，其中几件留给了有需要的亲戚。':'你们说好了，还是喜欢现在两个人的日子。';
       },count?2:1)
-    ])];
+    ];
+    if(!plan&&motherAge<=42)options.push(opt('过两年再商量','保留打算，两年后再问一次',()=>{
+      record(age+2,0);
+      return '你们还想等手头的事安定一些，约好两年后再把这件事说开。';
+    },count?1:1.4));
+    return [dec(l,id,plan?'再谈一次孩子的事':count?'家里要不要再添一个孩子？':'现在想不想要孩子？',intro,options)];
+  }
+  function validFamilyPlan(l){
+    const plan=l.kinship?.familyPlanning;
+    return plan==null||
+      Number.isInteger(plan.marriedAge)&&plan.marriedAge>=18&&plan.marriedAge<=l.age&&
+      Number.isInteger(plan.slot)&&plan.slot>=1&&plan.slot<=l.kids.length+1&&
+      Number.isInteger(plan.attempts)&&plan.attempts>=0&&plan.attempts<=3&&
+      (plan.nextAge===null||Number.isInteger(plan.nextAge)&&plan.nextAge>plan.marriedAge&&plan.nextAge<=117);
   }
   const allowance=p=>p.route==='study'?2400:p.route==='apprentice'?1200:0;
   function childExpenses(l,includeMonthly=true){
     let basic=0,adult=0;
+    const cost=Math.max(.75,Math.min(1.32,G.CNEconomy.profile(l).food/1450));
     for(const k of l.kids){
       if(k.alive===false)continue;
       const age=l.age-k.birthAge,p=k.nextStep;
-      if(age<18)basic+=age<6?12000:9000;
+      if(age<18)basic+=Math.round((age<6?11500:age<13?10000:12500)*cost);
       else if(!p){if(age<22&&(age>18||k.collegeChecked))basic+=16000;}
       else if(!p.completed&&age>18&&age<=(p.delayed?23:p.route==='study'?22:20)){
         if(p.monthlyAllowance!=null){if(includeMonthly)adult+=p.monthlyAllowance*12;}
@@ -128,6 +165,29 @@
       }
     }
     return basic+Math.min(adult,Math.max(0,Math.floor(l.savings)));
+  }
+  function spouseIncome(l){
+    const partner=l.spouse,age=l.age+(partner.ageDiff||0);
+    const rate=age<36?.014:age<47?.007:age<58?.002:0;
+    return Math.round((partner.income||40000)*(1+rate));
+  }
+  function laterExpenses(l,profile){
+    const place=Math.max(.75,Math.min(1.3,profile.food/1450));
+    function costs(age,health,careShare=1){
+      if(age<45)return {medical:0,elderCare:0};
+      const medical=Math.round(place*(780+(age-45)*118+Math.max(0,72-health)*88));
+      const needCare=age>=76||age>=65&&health<48;
+      const elderCare=needCare?Math.round(place*careShare*(2400+Math.max(0,age-75)*440+Math.max(0,60-health)*340)):0;
+      return {medical,elderCare};
+    }
+    const livingWithChild=l.flags.livingWithChild;
+    const sharesCare=livingWithChild&&l.kids.some(k=>k.id===livingWithChild.id&&k.alive!==false);
+    const own=costs(l.age,l.stats.health,sharesCare ? .7 : 1);
+    const partner=l.spouse;
+    if(!partner||partner.alive===false)return own;
+    const age=l.age+(partner.ageDiff||0);
+    const shared=costs(age,Math.max(35,78-Math.max(0,age-55)*.7),.65);
+    return {medical:own.medical+Math.round(shared.medical*.65),elderCare:own.elderCare+shared.elderCare};
   }
   function childPlan(l,child,index){
     const salt=0x43c210+child.birthAge*151;
@@ -446,8 +506,11 @@
     const p=l.partner;
     if(!p||p.distance||p.alive===false||p.sex===l.sex||l.spouse||l.age-p.sinceAge<2||l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age)return null;
     const review=p.marriageReview;
-    if(review>l.age||review==null&&!proposal&&(l.age<28||l.done.marriage))return null;
-    const id=l.done.marriage?`marriage_${p.sinceAge}_${l.age}`:'marriage';
+    const discussed=l.choices.some(c=>c.age>=p.sinceAge&&/^marriage(?:_|$)/.test(c.id));
+    if(review>l.age||review==null&&!proposal&&(l.age<26||discussed))return null;
+    const used=l.done.marriage||l.choices.some(c=>c.id==='marriage');
+    const id=used?`marriage_${p.sinceAge}_${l.age}`:'marriage';
+    if(l.done[id])return null;
     const home=G.CNSociety.hometown(l,p),own={pref:l.birthPref,city:l.birthCity,rural:l.origin.settlement!=='城区',county:l.birthVillage?.county};
     const terms=l.sex==='M'?weddingTerms(l,home,own):weddingTerms(l,own,home);
     const plan=weddingPlan(l,terms),budget=weddingBudget(l,plan);
@@ -485,7 +548,7 @@
         `彩礼 ${weddingMoney(compromise.bridePrice)}，现金陪嫁 ${weddingMoney(compromise.dowry)}，对方可能拒绝`,
         ()=>propose(compromise,.42)));
     }
-    if(customary)options.push(opt('商量简办，房车和礼金先放下','对方可能同意、暂缓婚事或分手',()=>propose(simpleWedding,.22),terms.flexible?2:1));
+    if(customary)options.push(opt('商量简办，房车和礼金先放下','对方可能同意、暂缓婚事或分手',()=>propose(simpleWedding,.30),terms.flexible?2:1));
     if(review==null)options.push(opt('先继续交往，两年后再谈','保留关系，到时按新的积蓄和房车状况重算',l=>{
       delayWedding(l);return `${p.name}答应先把结婚的事放一放。你们约好两年后再谈。`;
     }));
@@ -523,5 +586,5 @@
     }
     return location+(housing.kind==='shared'?'合租':'租住 '+housing.rooms+' 居');
   }
-  G.CNFamily={normalize,amounts,recipients,request,year,decisions,birthDecision,marriage,spouseHome,residence,childInterests,childStatus,validChildStep,childExpenses};
+  G.CNFamily={normalize,amounts,recipients,request,year,decisions,birthDecision,marriage,spouseHome,residence,childInterests,childStatus,validChildStep,validFamilyPlan,childExpenses,spouseIncome,laterExpenses};
 })(typeof window!=='undefined'?window:globalThis);

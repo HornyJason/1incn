@@ -8,7 +8,11 @@ window.document.visibilityState='visible';window.document.hidden=false;
 for(const d of window.document.querySelectorAll('dialog')){d.showModal=function(){this.open=true;this.setAttribute('open','');};d.close=function(){this.open=false;this.removeAttribute('open');this.onclose?.();};}
 window.CN_PIXEL={pixelChar:()=>'<svg></svg>'};window.CNAnimation={update(){},draw(){},birth(){}};
 const context=vm.createContext(window);
-for(const f of ['data','engine','cn-data','cn-household','cn-economy','cn-pension','cn-study','cn-finance','cn-world','cn-education','cn-society','cn-family','cn-city-stories','cn-assets','cn-queer','cn-career','cn-playback','cn-local','cn-engine','cn-views','cn-interactions'])vm.runInContext(fs.readFileSync(__dirname+'/../'+f+'.js','utf8'),context,{filename:f+'.js'});
+const scripts=[...html.matchAll(/<script (?:defer )?src="([^"?]+)(?:\?[^"]*)?"><\/script>/g)].map(m=>m[1]);
+for(const file of scripts){
+  if(!file.startsWith('cn-')||['cn-app.js','cn-visuals.js','cn-animation.js'].includes(file))continue;
+  vm.runInContext(fs.readFileSync(__dirname+'/../'+file,'utf8'),context,{filename:file});
+}
 const l=window.CNEngine.createLife({seed:1,date:'2026-10-27T12:00:00+08:00'});l.age=5;l.year=l.born.y+5;l.started=true;
 const preschool=window.CNEngine.pendingDecisions(l)[0];
 if(preschool?.id==='preschoolPlay')window.CNEngine.resolve(l,preschool,0);

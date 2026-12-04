@@ -84,7 +84,7 @@
   const all=Object.values(stories).flat();
   function decisions(l,{dec,opt}){
     const starting=l.choices.find(c=>c.id.startsWith('afterSchool_'));
-    if(!starting&&!l.done.workshopDoor&&l.age>=13&&l.age<=16){
+    if(!starting&&!l.done.workshopDoor&&l.age>=13&&(l.age<=16||l.age===17&&['hs','voc'].includes(l.edu.stage))){
       if(l.flags.workshopOpening&&l.rural)return null;
       if(!l.flags.afterSchoolOpening&&draw(l,0x594f5554)>=(l.town?.88:.78))return null;
       const due=l.flags.afterSchoolOpening?14:draw(l,0x594f5555)<.35?13:14;

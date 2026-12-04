@@ -6,8 +6,10 @@ const g={fillStyle:'',fillRect(){fills.push(this.fillStyle);},fill(){},beginPath
 const cv={getContext:()=>g,parentElement:{clientWidth:320},style:{},setAttribute:(k,v)=>attrs[k]=v};
 g.canvas=cv;
 const nodes={'#famCv':cv,'#pxStage':cv,'#pxLabel':{},'#birth':{classList:{contains:()=>true}}};
-Object.assign(ctx,{window:ctx,document:{querySelector:k=>nodes[k],querySelectorAll:()=>[],addEventListener(){},documentElement:{dataset:{}},body:{contains:()=>true}},devicePixelRatio:2,performance:{now:()=>now},matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>frames.push(fn),getComputedStyle:()=>({getPropertyValue:()=>''})});
-for(const f of ['pxscenes','cn-visuals','cn-animation'])vm.runInContext(fs.readFileSync(__dirname+'/../'+f+'.js','utf8'),ctx);
+const highlight=new Set();
+for(const index of [0,1])nodes[`#feed li[data-index="${index}"]`]={classList:{add:()=>highlight.add(index),remove:()=>highlight.delete(index)}};
+Object.assign(ctx,{window:ctx,document:{querySelector:k=>nodes[k],querySelectorAll:k=>k==='#feed li.pxnow'?[...highlight].map(index=>nodes[`#feed li[data-index="${index}"]`]):[],addEventListener(){},documentElement:{dataset:{}},body:{contains:()=>true}},devicePixelRatio:2,performance:{now:()=>now},matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>frames.push(fn),getComputedStyle:()=>({getPropertyValue:()=>''})});
+for(const f of ['pxscenes','cn-visuals','cn-playback','cn-animation'])vm.runInContext(fs.readFileSync(__dirname+'/../'+f+'.js','utf8'),ctx);
 const life={seed:7,age:0,year:2026,sex:'F',alive:true,stats:{happy:63,health:81,know:40},city:'泉州',rural:true,fam:{father:{age0:34,sei:'陈',name:'明',alive:true,job:{title:'配送员'}},mother:{age0:31,sei:'李',name:'敏',alive:true,job:{title:'店员'}},siblings:[]},villageFamily:{away:['father','mother'],guardian:'外婆'},kids:[],flags:{},edu:{stage:'baby'},hobbies:[],log:[]};
 const a=ctx.CNAnimation;
 assert.deepEqual([...a.members(life)].map(m=>m.name),['外婆']);
@@ -25,4 +27,21 @@ Object.assign(life,{age:29,year:2055,job:{title:'农业从业者'}});life.edu.st
 now=1000;a.update(life);now=1100;fills.length=0;a.draw(life,now);
 assert.equal(nodes['#pxLabel'].textContent,'田间工作');
 assert.ok(fills.includes('#cfe3b2'),'职业事件使用真实农田场景');
-console.log('像素场景回归通过：农村出生与留守照护、随迁进城、务农职业画面。');
+assert.deepEqual([...highlight],[0],'舞台使用时间线实际的 data-index');
+assert.ok(ctx.CN_PIXEL.officeJob({title:'网络运维工程师'}));
+assert.ok(ctx.CN_PIXEL.officeJob({title:'电商运营专员'}));
+assert.equal(ctx.CN_PIXEL.officeJob({title:'农业从业者'}),false);
+
+life.kids.push({name:'安安',sex:'F',birthAge:29});
+life.log.push({age:29,c:'choice',t:'安安出生了。出院前，家里先把带孩子的事说好了。'});
+ctx.CNPlayback.start(life,1);
+now=2200;a.update(life);a.draw(life,now);
+assert.deepEqual([...highlight],[0],'未揭示的日志不会提前播放');
+ctx.CNPlayback.update(life,1);
+now=2300;a.update(life);now=2400;a.draw(life,now);
+assert.equal(nodes['#pxLabel'].textContent,'孩子出生');
+assert.deepEqual([...highlight],[1]);
+now=6700;a.draw(life,now);assert.equal(highlight.size,0,'场景结束后清理高亮');
+const clerk={...life,job:{title:'企业职员'},year:1941,flags:{heieki:{alive:true}}};
+assert.equal(ctx.CN_PIXEL.pixelChar(clerk),ctx.CN_PIXEL.pixelChar({...clerk,year:2026,flags:{}}));
+console.log('像素场景回归通过：农村照护、随迁进城、职业画面、真实时间线高亮、婴儿出生和当代服装。');

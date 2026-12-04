@@ -1,8 +1,10 @@
-# 十四亿分之一：中国模式 0.21.0
+# 十四亿分之一：中国模式 0.22.0
 
 [在线游玩](https://hornyjason.github.io/1incn/) · [源码仓库](https://github.com/HornyJason/1incn)
 
 通过 GitHub Pages 发布，手机和电脑浏览器均可直接打开。存档保存在各自浏览器中；从本地预览迁移时，先导出 JSON，再在在线版首页导入。
+
+0.22.0 调整婚育、工作收入和晚年支出，为容易撞期的事件保留后续机会。改进时间线消息、弹窗标记和历史文书，并移除首屏的上游引擎依赖。
 
 0.21.0 按新一批游戏标记修订住房合住、丧亲通知、成长曲线、招聘和日常剧情。住房预算见[经济规则](ECONOMY.md)。
 
@@ -30,7 +32,7 @@
 
 游戏内点「标记」后可以点选内容，也可以划选文字后点「完成标记」。每次点「发送」就把这一条写入私有反馈库，包含标记文字、版本、年龄和事件位置。发送失败时保留当前内容，可以直接重试。
 
-维护时通过已授权的 Supabase 连接，在项目 `1incn-feedback` 的 `public.game_feedback` 查询 `resolved_at is null` 的记录。静态页面调用只接收提交的 Edge Function。部署源文件位于 [feedback-backend](feedback-backend)。
+维护时通过已授权的 Supabase 连接，在项目 `1incn-feedback` 的 `public.game_feedback` 查询 `resolved_at is null` 的记录。静态页面调用只接收提交的 Edge Function。部署源文件位于 [feedback-backend](feedback-backend)。线上站点和本机回环预览可提交。自托管镜像需要维护者在 Edge Function 的 `GAME_FEEDBACK_ORIGINS` 中配置完整 HTTPS 来源，多个来源用逗号分开。
 
 0.13.0 补充幼儿照护、子女就学和成年后的两代同住；调整城乡生活预算，增加家庭变故和国际事件。
 
@@ -196,3 +198,7 @@ node scripts/check-v03.cjs
 ## 许可证
 
 沿用 MIT，保留原作者 satoru.net 的版权声明，详见 `LICENSE`。第三方数据和地图遵守其来源条件，代码许可证不替代第三方资源许可。
+
+## 本地测试
+
+运行 `npm ci` 安装测试依赖，运行 `npm test` 执行回归。互动测试台从游戏入口加载当前版脚本，可用独立的 4180 端口打开 `tests/interaction-lab.html`。

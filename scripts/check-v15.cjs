@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-for(const [,file] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
+for(const [,file] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
   if(['data.js','engine.js'].includes(file)||(file.startsWith('cn-')&&!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(file)))require(path.join(root,file));
 }
 const E=CNEngine;

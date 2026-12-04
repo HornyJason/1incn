@@ -10,7 +10,8 @@
   function create(l) {
     if (!l.rural || l.villageFamily) return;
     const r=G.LifeEngine.R(l.seed ^ 0x7611a9);
-    const kind=r.pick(['farm','mixed','mixed','local','local','oneAway','oneAway','bothAway']);
+    const initial=r.pick(['farm','mixed','mixed','local','local','oneAway','oneAway','bothAway']);
+    const kind=initial==='oneAway'&&G.CNQueer.draw(l.seed,0x56464132)<.25?'bothAway':initial;
     const first=r.pick(parentKeys), second=parentKeys.find(k=>k!==first);
     const farmJobs=['种植户','养殖户','蔬菜种植户'];
     if (['黑龙江省','吉林省','辽宁省'].includes(l.birthPref)) farmJobs.push('玉米种植户');
@@ -39,6 +40,7 @@
     if (!f) return '';
     const jobs='爸爸是'+l.fam.father.job.title+'，妈妈是'+l.fam.mother.job.title+'。';
     if (!f.away.length) return jobs+'家里的住处是'+l.fam.home+'，他们在本地谋生，一家人住在一起。';
+    if (f.away.length===2) return '你出生后，爸妈都回'+f.destination.city+'打工。'+jobs+'你留在村里，平时跟'+f.guardian+'一起住。';
     return jobs+f.away.map(k=>parentName[k]).join('和')+'在'+f.destination.city+'工作，你平日跟'+carers(l)+'在老家生活。';
   }
 
@@ -77,19 +79,23 @@
     l.done.villageBeforeSchool=true;
     l.done.villageReunion=true;
     const roll=G.CNQueer.draw(l.seed,0x56464631),key=away[0],who=parentName[key];
-    const moveChance=away.length===2?.32:.21;
+    const bothAway=away.length===2;
+    const moveChance=bothAway?.32:.21;
     if(roll<moveChance){
       log(l,'family',moveWithFamily(l));
     }else if(roll<moveChance+.20){
       f.away=f.away.filter(k=>k!==key);f.returnedParent=key;f.route='returned';
       l.fam[key].job.title='镇上商店店员';l.flags.livesWithParents=true;
-      log(l,'family',who+'把在外地的房退了，回镇上的商店做事。下午放学，你从店门口过，柜台里就能看见'+who+'。');
+      log(l,'family',bothAway?who+'先回了村，下周去镇上的商店上班。另一位还在'+f.destination.city+'工作。你放学经过商店时，有时能看见'+who+'在柜台里忙。':
+        who+'把在外地的房退了，回镇上的商店做事。下午放学，你从店门口过，柜台里就能看见'+who+'。');
     }else if(roll<.77){
       f.route='visits';
-      log(l,'family','家里把你的小学报在老家。'+who+'说等放假再来接你，顺手把往返的车次也发给了'+carers(l)+'。');
+      log(l,'family',bothAway?'你留在村里读小学。爸妈轮着上班，商量着等放假接你到'+f.destination.city+'住几天。'+f.guardian+'先把车站的名字记到了日历上。':
+        '家里把你的小学报在老家。'+who+'说等放假再来接你，顺手把往返的车次也发给了'+carers(l)+'。');
     }else{
       f.route='calls';
-      log(l,'family','小学报在老家，'+who+'还在'+f.destination.city+'上班。这阵子逢周末晚饭一过，家里的电话就会响。');
+      log(l,'family',bothAway?'你留在村里读小学。爸妈下班的点不一样，饭桌上的电话有时响两回。'+f.guardian+'把它留在靠你那边，叫你接起来先讲今天老师教了什么。':
+        '小学报在老家，'+who+'还在'+f.destination.city+'上班。这阵子逢周末晚饭一过，家里的电话就会响。');
     }
   }
 

@@ -2,7 +2,8 @@
 (function(G){
   'use strict';
   const markable=[
-    '[data-index] .tw','.cn-followup p','.cn-followup button','#mTitle','#mText','.phlist .bub>span','.mlitem p','.paper .exq','.paper .signlist li',
+    '[data-index] .tw','.cn-followup p','.cn-followup button','#mTitle','#mText','.phlist .bub>span','.mlitem p',
+    '.paper p','.paper h3','.paper .pterms li','.paper .tshead b','.lthead','.lnhead b',
     'button[data-i]','.phres p','#assetSummary','#assetBody button','#assetBody p','#assetBody summary',
     '#assetTabs button','#money>div','#stats .stat','#main h1','#main h2','#main h3','#main p'
   ].join(',');
@@ -114,7 +115,7 @@
       send.disabled=close.disabled=true;
       message.textContent='正在发送…';
       try {
-        await saveFeedback({...draft,issue,version:'0.21.0'});
+        await saveFeedback({...draft,issue,version:'0.22.0'});
         draft=null;
         dialog.close();
         setMarking(false,'已发送');

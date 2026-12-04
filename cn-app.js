@@ -4,6 +4,7 @@
   const E=window.CNEngine,D=window.CN_DATA,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const S={life:null,view:'home',paused:true,auto:false,speed:1,progress:0,tab:'fam',feedFilter:'all',feedStarred:false,feedExpanded:false,historySort:'recent',choice:null,map:null,storageWarned:false};
+  const followupClock=new WeakMap();
   const KEY='1incn-v1:';
   // 自定义选择器：同一套纸色菜单，支持键盘与触控。
   const selectWidgets=new Map();
@@ -73,7 +74,16 @@
   for(const p of D.provinces){const o=document.createElement('option');o.value=p.name;o.textContent=p.name;$('#openingProvince').append(o);}
   $('#openingForm').onsubmit=e=>{e.preventDefault();newLife({pref:$('#openingProvince').value,opening:$('#openingStory').value});};
   $('#btnResume').onclick=()=>{try{openLife(store.get('current',null));}catch(e){toast(e.message||'存档无法读取，可以重新出生。');}};
-  $('#btnStart').onclick=()=>{const sei=$('#inSei').value.trim(),mei=$('#inMei').value.trim();if(!sei||!mei){toast('请填写姓氏和名字。');return;}S.life.name.sei=sei;S.life.name.mei=mei;S.life.fam.father.sei=sei;S.life.started=true;S.paused=false;S.progress=0;save();go('life');};
+  $('#btnStart').onclick=()=>{
+    const l=S.life,sei=$('#inSei').value.trim(),mei=$('#inMei').value.trim();
+    if(!sei||!mei){toast('请填写姓氏和名字。');return;}
+    if(!isAdopted(l)){
+      const familySurname=l.fam.father.sei||l.name.sei;
+      l.fam.father.sei=sei;
+      for(const p of l.fam.siblings)if(!p.sei||p.sei===familySurname)p.sei=sei;
+    }
+    l.name.sei=sei;l.name.mei=mei;l.started=true;S.paused=false;S.progress=0;save();go('life');
+  };
   selectWidget('selFocus',Object.keys(D.focus).map(n=>[n,n==='学习'?'学习（每年知识 +1）':n,n]),value=>{if(!S.life?.alive||S.life.age<6)return;S.life.focus=value;save();});
   $('#chkAuto').onchange=e=>{S.auto=e.target.checked;store.set('auto',S.auto);if(S.auto&&!$('#modal').open&&S.life?.alive){processChoices();save();renderLife();}};
   S.auto=!!store.get('auto',false);$('#chkAuto').checked=S.auto;
@@ -90,7 +100,7 @@
     if(record?.id===d.id)record.presentation={...p,result:result.map(e=>({t:e.effect?e.t+'（'+e.effect+'）':e.t}))};
     S.choice=null;save();renderLife();return result;
   }
-  function processChoices(){const l=S.life;if(!l?.alive||l.playback)return false;for(let n=0;n<32;n++){const d=E.pendingDecisions(l)[0];if(!d)return true;if(S.auto&&!/^(out_|relationship_|sameConfession$|proposal_|marriage(?:_|$)|postgrad$|graduateResult_|graduationParent_|jobParent_)/.test(d.id)){resolveDecision(d,E.autoChoice(l,d));continue;}showChoice(d);return false;}throw Error('选择循环超出范围');}
+  function processChoices(){const l=S.life;if(!l?.alive||l.playback)return false;for(let n=0;n<32;n++){const d=E.pendingDecisions(l)[0];if(!d)return true;if(S.auto&&!d.acknowledge&&!/^(out_|relationship_|sameConfession$|proposal_|marriage(?:_|$)|children(?:_|$)|postgrad$|graduateResult_|graduationParent_|jobParent_)/.test(d.id)){resolveDecision(d,E.autoChoice(l,d));continue;}showChoice(d);return false;}throw Error('选择循环超出范围');}
   function advance(manual=false){
     const l=S.life;if(!l||S.view!=='life'||document.querySelector('dialog[open]'))return;
     if(l.playback){CNPlayback.update(l,1);CNPlayback.finish(l);renderLife();if(!l.alive){complete(l);return;}}
@@ -100,6 +110,10 @@
   }
   function showChoice(d){
     S.choice=d;
+    if(d.acknowledge){
+      CNInteractions.open(CNInteractions.describe(S.life,d),{next:()=>{resolveDecision(d,0);processChoices();}});
+      return;
+    }
     CNInteractions.open(CNInteractions.describe(S.life,d),{
       resolve:(i,p)=>resolveDecision(d,i,p),
       next:()=>{processChoices();save();},
@@ -112,10 +126,10 @@
   function renderLife(){const l=S.life;if(!l)return;
     $('#lName').textContent=E.nameOf(l);$('#lWhere').textContent=`${l.sex==='M'?'男':'女'}，出生于${E.birthplace(l)}${E.sameHome(l)?'':'，现居'+E.trailPlace(l,{age:l.age,...CNEconomy.address(l)})}`;$('#lStatus').textContent=E.statusLabel(l);
     $('#lAge').textContent=l.age;$('#lYear').textContent=l.year+'年';$('#sbAge').textContent=l.age;$('#sbYear').textContent=l.year+'年';$('#sbChar').innerHTML=CN_PIXEL.pixelChar(l);
-    selectWidgets.get('selFocus').update(l.focus);CNAnimation.update({...l,log:l.log.filter((e,i)=>CNPlayback.visible(l,i))});
+    selectWidgets.get('selFocus').update(l.focus);
     $('#stats').innerHTML=stats.map(([k,n,c])=>`<div class="stat"><span class="lbl">${n}</span><b>${Math.round(l.stats[k])}</b><div class="bar"><i style="width:${l.stats[k]}%;background:${c}"></i></div></div>`).join('');
     $('#money').innerHTML=CNLocal.isDependent(l)?'<div>日常开支由家庭承担</div>':`<div>${l.retired?'年养老金':'年收入'}<b>${esc(E.money(CNEconomy.earned(l)))}</b></div><div>${l.retired?'每月养老金':'折合每月'}<b>${esc(E.money(CNEconomy.earned(l)/12))}</b></div><div>${l.savings>=0?'存款':'现金缺口'}<b>${esc(E.money(Math.abs(l.savings)))}</b></div>${l.debt?`<div>借款<b>${esc(E.money(l.debt))}</b></div>`:''}`;
-    renderFeed();renderSide();renderPrivate();renderControls();
+    renderFeed();CNAnimation.update(l);renderSide();renderPrivate();renderControls();
   }
   const iconFor={birth:'baby',family:'family',school:'school',work:'work',choice:'turn',money:'coin',health:'hospital',death:'candle',story:'leaf',note:'book',action:'leaf'};
   function icon(c){const il=window.ILLUST||{};return il[iconFor[c]]||il.book||il.family||'';}
@@ -150,7 +164,7 @@
       const sub=year.querySelector('ol'),rows=new Map([...sub.children].map(n=>[Number(n.dataset.index),n]));let rowCursor=sub.firstElementChild;
       for(const e of list.filter(e=>e.age===a).reverse()){
         let row=rows.get(e.index);if(!row){row=document.createElement('li');row.dataset.index=e.index;row.innerHTML=`<button class="star" data-star="${e.index}"></button><span class="a">${a} 岁</span><span class="ic" aria-hidden="true">${icon(e.c)}</span><span class="tw"></span>`;}
-        row.className=`${e.tone} ${e.c}${e.star?' starred':''}`;const star=row.querySelector('.star');star.textContent=e.star?'★':'☆';star.setAttribute('aria-label',(e.star?'取消收藏':'收藏')+'这一刻');star.setAttribute('aria-pressed',String(!!e.star));
+        row.className=`${e.tone} ${e.c}${e.star?' starred':''}${row.classList.contains('pxnow')?' pxnow':''}`;const star=row.querySelector('.star');star.textContent=e.star?'★':'☆';star.setAttribute('aria-label',(e.star?'取消收藏':'收藏')+'这一刻');star.setAttribute('aria-pressed',String(!!e.star));
         const words=row.querySelector('.tw');if(words.dataset.story!==e.t || words.dataset.effect!==(e.effect||'')){
           words.textContent=e.t; words.dataset.story=e.t; words.dataset.effect=e.effect||'';
           if(e.effect){const small=document.createElement('small');small.className='cn-choice-effect';small.textContent=E.integerStats(e.effect);words.append(small);}
@@ -164,6 +178,26 @@
     if(!shown.length&&!root.children.length){const empty=document.createElement('li');empty.textContent='这里还没有记录。想记住的瞬间，可以点旁边的星星收藏。';root.append(empty);}
     $('#feedMore').hidden=S.feedExpanded||ages.length<=8;
     $('#feedMore button').textContent=`翻看更早的 ${Math.max(0,ages.length-8)} 个年份`;
+    const message=window.CNFollowups?.recent(l);
+    $('#followupReminder').hidden=!message;
+    if(message&&l.playback&&message.age===l.age&&followupClock.get(l)?.index!==message.logIndex){
+      followupClock.set(l,{index:message.logIndex,until:performance.now()+12000});
+    }
+  }
+  $('#btnFollowup').onclick=()=>{
+    const message=window.CNFollowups?.recent(S.life);
+    if(!message)return;
+    let detail=$(`#feed li[data-index="${message.logIndex}"] .cn-followup`);
+    if(!detail){
+      S.feedExpanded=true;renderFeed();
+      detail=$(`#feed li[data-index="${message.logIndex}"] .cn-followup`);
+    }
+    if(detail){detail.open=true;detail.querySelector('summary')?.focus();detail.scrollIntoView?.({block:'nearest'});}
+  };
+  function readyToAdvance(now){
+    if(S.speed<4)return true;
+    const hold=followupClock.get(S.life);
+    return !hold||now>=hold.until||window.CNFollowups?.recent(S.life)?.logIndex!==hold.index;
   }
   $('#feedMore').onclick=()=>{S.feedExpanded=true;renderFeed();};
   $('#feed').onclick=e=>{
@@ -178,7 +212,7 @@
     const star=e.target.closest('[data-star]');
     if(star){
       const row=S.life?.log[Number(star.dataset.star)];
-      if(row){row.star=!row.star;saveAnnotations();renderFeed();renderExtraSide();}
+      if(row){row.star=!row.star;saveAnnotations();renderFeed();renderSide();}
     }
     if(e.target.closest('[data-more]')){S.feedExpanded=true;renderFeed();}
   };
@@ -206,10 +240,17 @@
     return `${l.birthVillage||l.birthTown?`<dt>老家</dt><dd>${esc(E.birthplace(l))}</dd>`:''}${l.villageFamily?`<dt>家庭生计</dt><dd>${esc(CNVillageFamily.summary(l))}</dd>`:''}<dt>家庭住处</dt><dd>${esc(home)}${f.estate?.keptVillageHome?' · 家人共同保留老屋':''}</dd><dt>${isAdopted(l)?'养父':'父亲'}</dt><dd>${parent('father')}</dd><dt>${isAdopted(l)?'养母':'母亲'}</dt><dd>${parent('mother')}</dd>${birth?`<dt>家庭年可支配收入</dt><dd>约 ${esc(E.money(f.parentHH))}${incomeContext(l)}</dd><dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+'（'+s.age+'岁）').join('、'):'暂时是家里唯一的孩子'}</dd>`:`<dt>学历 / 学习</dt><dd>${esc(studying?l.edu.label:l.eduDone||l.edu.label)}${studying&&l.edu.school?' · '+esc(l.edu.school):''}${l.edu.major?' · '+esc(l.edu.major):''}${academic?' · '+esc(academic):''}</dd><dt>伴侣</dt><dd>${esc(l.spouse?.name||l.partner?.name||'暂无')}${l.spouse?(l.spouse.union==='partnership'?' · 长期伴侣':' · 已婚'):l.partner?.distance?' · 异地 '+esc(l.partner.distance.city):l.partner?' · 交往中':''}</dd><dt>孩子</dt><dd>${l.kids.length?l.kids.map(k=>esc(k.name)+(k.adopted?' · 领养':'')+(k.alive===false?'（已故）':'（'+(l.age-k.birthAge)+'岁）')+(k.interest?' · '+esc(k.interest):'')+(k.nextStep?' · '+esc(CNFamily.childStatus(k)):'')+(k.alive!==false&&l.age-k.birthAge<18&&k.know!=null?' · 知识 '+k.know+' · 社交 '+k.social:'')).join('、'):'暂无'}</dd>${l.kids.some(k=>k.grandchild)?`<dt>孙辈</dt><dd>${l.kids.filter(k=>k.grandchild).map(k=>esc(k.grandchild.name)+'（'+(l.age-k.grandchild.birthAge)+'岁）').join('、')}</dd>`:''}<dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+(s.alive===false?'（已故）':'（'+(s.age+l.age)+'岁）')).join('、'):'暂无'}</dd>${parentCare?`<dt>父母照护</dt><dd>${esc(parentCare)}</dd>`:''}<dt>联系人</dt><dd>${l.friends.filter(p=>l.age>=CNSociety.firstSeen(p)&&!CNSociety.isPartnerContact(l,p)).map(p=>esc(CNSociety.personLabel(p,l))+(p.alive?'':'（已故）')).join('、')||'还在慢慢认识世界'}</dd><dt>兴趣</dt><dd>${esc(l.hobbies.join('、')||'慢慢探索中')}</dd>${l.age>=6?`<dt>生活重心</dt><dd>${esc(l.focus)}</dd>`:''}`}`;
   }
 
-  function renderSide(){const l=S.life;$('#tab-fam').innerHTML=`<h3>身边的人，日常的事</h3><dl class="famlist">${familyRows(l)}</dl>`;
-    $('#tab-map').innerHTML=`<h3>这一生，走过哪里</h3><div class="cn-trail">${l.trail.map(t=>`<p><small class="muted">${t.age} 岁 · ${l.born.y+t.age} 年</small><br>${esc(E.trailPlace(l,t))}${t.age===0?' · 出生':''}</p>`).join('')}</div>`;
-    renderExtraSide();
-    $('#tab-curve').innerHTML=lifeCurves(l);
+  function renderSide(){
+    const l=S.life;
+    const panes={
+      fam:()=>`<h3>身边的人，日常的事</h3><dl class="famlist">${familyRows(l)}</dl>`,
+      map:()=>`<h3>这一生，走过哪里</h3><div class="cn-trail">${l.trail.map(t=>`<p><small class="muted">${t.age} 岁 · ${l.born.y+t.age} 年</small><br>${esc(E.trailPlace(l,t))}${t.age===0?' · 出生':''}</p>`).join('')}</div>`,
+      curve:()=>lifeCurves(l),
+      budget:()=>CNViews.budget(l),
+      badges:()=>CNViews.badges(l),
+      peers:()=>CNViews.peers(l)
+    };
+    $('#tab-'+S.tab).innerHTML=panes[S.tab]();
   }
   function lifeCurves(l){
     const snaps=l.snaps.filter(Boolean),assetColor='#725037';
@@ -234,8 +275,8 @@
     return `<h3>成长曲线</h3>${graph(snaps,stats,[0,50,100],0,100,'各年龄的健康、心情、知识和社交',String)}<p class="cn-curve-legend small">${legend}</p>
       <h4>资产净值 <span class="muted">${esc(E.money(asset.at(-1).netWorth))}</span></h4>${assets}${asset.length<snaps.length?'<p class="small muted">早期存档从恢复游玩时开始记录资产净值。</p>':''}`;
   }
-  function renderExtraSide(){if(!S.life)return;$('#tab-budget').innerHTML=CNViews.budget(S.life);$('#tab-badges').innerHTML=CNViews.badges(S.life);if(S.tab==='peers')$('#tab-peers').innerHTML=CNViews.peers(S.life);}
-  $$('[data-tab]').forEach((b,i,all)=>{b.onclick=()=>{S.tab=b.dataset.tab;renderExtraSide();all.forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active));x.tabIndex=active?0:-1;});$$('.tabpane').forEach(x=>x.classList.toggle('active',x.id==='tab-'+S.tab));};b.tabIndex=i===0?0:-1;b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?all.length-1:(i+(e.key==='ArrowRight'?1:-1)+all.length)%all.length;all[next].click();all[next].focus();};});
+
+  $$('[data-tab]').forEach((b,i,all)=>{b.onclick=()=>{S.tab=b.dataset.tab;renderSide();all.forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active));x.tabIndex=active?0:-1;});$$('.tabpane').forEach(x=>x.classList.toggle('active',x.id==='tab-'+S.tab));};b.tabIndex=i===0?0:-1;b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?all.length-1:(i+(e.key==='ArrowRight'?1:-1)+all.length)%all.length;all[next].click();all[next].focus();};});
 
   function renderPrivate(){const l=S.life,o=E.privateOptions(l);$('#privateMatters').hidden=!o.length;if(!o.length)return;const q=l.queer;$('#privateMatters').innerHTML=`<p class="eyebrow">心里的事，按自己的节奏</p><h3>真实的自己</h3><p class="small muted">喜欢谁、向谁说，都是你自己的事。保留隐私也是一种选择。</p><div class="cn-private-actions">${o.map(x=>`<button class="ghost small" data-private="${x.id}" ${x.disabled?'disabled':''}>${esc(x.disabled?x.id==='friends'?'朋友已知情':x.id==='family'?'家人已知情':'已公开身份':x.label)}</button>`).join('')}</div>${q.out.family==='strained'?'<p class="small muted">和家人的关系还在磨合中，给彼此一点空间。</p>':''}`;}
   $('#privateMatters').onclick=e=>{const b=e.target.closest('[data-private]');if(!b)return;S.paused=true;if(E.requestPrivate(S.life,b.dataset.private)){save();const d=E.pendingDecisions(S.life)[0];if(d)showChoice(d);renderControls();}};
@@ -245,7 +286,8 @@
     clearAssetIntent();
     const dialog=$('#assetDialog'),body=$('#assetBody'),tabs=$('#assetTabs'),life=S.life;
     const scroll=reset?0:dialog.scrollTop;
-    const open=reset?[]:[...body.querySelectorAll('details')].map(d=>d.open);
+    const detailKey=d=>d.querySelector('summary')?.textContent.trim();
+    const open=new Set(reset?[]:[...body.querySelectorAll('details[open]')].map(detailKey));
     const sections=CNViews.assetSections(life);
     const selected=sections.find(s=>s.id===section)||sections[0];
     assetSection=selected.id;
@@ -259,7 +301,7 @@
     tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.section===selected.id)));
     body.setAttribute('aria-label',selected.label);
     body.innerHTML=selected.render();
-    body.querySelectorAll('details').forEach((d,i)=>{if(open[i])d.open=true;});
+    body.querySelectorAll('details').forEach(d=>{if(open.has(detailKey(d)))d.open=true;});
     dialog.scrollTop=scroll;
   }
   $('#assetTabs').onclick=e=>{
@@ -293,7 +335,9 @@
     $('#correspondenceDialog').showModal();
     $$('[data-record]').forEach(b=>b.onclick=()=>{
       const c=records[Number(b.dataset.record)],p=c.presentation;$('#correspondenceDialog').close();
-      CNInteractions.open({...p,readonly:true,options:[{i:0,label:'收好这页记录',hint:`当时的选择：${c.label}`}],msgs:p.msgs?.concat(p.result?.map(e=>E.integerStats(e.t))||[])},{next:openDocuments,hold:openDocuments});
+      const record=l.log[c.logIndex];
+      CNInteractions.open({...p,readonly:true,chosen:c.option,choiceLabel:c.label,logIndex:c.logIndex,
+        result:p.result?.length?p.result:record?[record]:[]},{next:openDocuments,hold:openDocuments});
     });
     if($('#readPayslip'))$('#readPayslip').onclick=()=>{
       const f=l.finances,p={kind:'payslip',title:'年度收入与到账单',age:l.age,year:l.year,name:E.nameOf(l),job:l.job?.title || (l.retired?'退休收入':'本年收入'),rows:[['账本个人税前收入',E.money(f.gross || 0)],['伴侣共同投入',E.money(f.spousePay || 0)]],deductions:[['薪酬扣除',E.money(Math.max(0,(f.gross || 0)-(f.pay || 0)))]],net:E.money(f.pay || 0),readonly:true,options:[{i:0,label:'收好这页账单'}]};
@@ -327,7 +371,7 @@
 
   function drawScene(now){if(S.life&&S.view==='life')CNAnimation.draw(S.life,now);}
   let last=performance.now(),drawAt=0;
-  function tick(now){const dt=Math.min(500,now-last);last=now;if(S.view==='life'&&S.life&&(S.life.alive||S.life.playback)&&!S.paused&&!window.CNFeedback?.selecting&&!document.hidden&&!document.querySelector('dialog[open]')){S.progress=Math.min(1,S.progress+dt/(10000/S.speed));const changed=CNPlayback.update(S.life,S.progress);renderControls();if(changed){renderFeed();CNAnimation.update({...S.life,log:S.life.log.filter((e,i)=>CNPlayback.visible(S.life,i))});save();}if(S.progress>=1)advance();}if(now-drawAt>100&&document.visibilityState==='visible'){drawAt=now;drawScene(now);}requestAnimationFrame(tick);}
+  function tick(now){const dt=Math.min(500,now-last);last=now;if(S.view==='life'&&S.life&&(S.life.alive||S.life.playback)&&!S.paused&&!window.CNFeedback?.selecting&&!document.hidden&&!document.querySelector('dialog[open]')){S.progress=Math.min(1,S.progress+dt/(10000/S.speed));const changed=CNPlayback.update(S.life,S.progress);renderControls();if(changed){renderFeed();CNAnimation.update(S.life);save();}if(S.progress>=1&&readyToAdvance(now))advance();}if(now-drawAt>100&&document.visibilityState==='visible'){drawAt=now;drawScene(now);}requestAnimationFrame(tick);}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
   window.addEventListener('pagehide',save);
   window.addEventListener('keydown',e=>{if(e.code==='Space'&&S.view==='life'&&!/INPUT|SELECT|TEXTAREA|BUTTON|A/.test(e.target.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();$('#btnPlay').click();}});

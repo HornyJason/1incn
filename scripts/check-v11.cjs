@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-for(const [,name] of html.matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
+for(const [,name] of html.matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
   if(['data.js','engine.js'].includes(name)||(name.startsWith('cn-')&&!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(name)))require(path.join(root,name));
 }
 const E=CNEngine;
@@ -21,9 +21,13 @@ const story=(l,id)=>{const d=CNHomeStories.decisions(l,kit)?.[0];assert.equal(d?
 const play=(l,id,i=0)=>E.resolve(l,story(l,id),i);
 const seedFor=(id,n,kind)=>Array.from({length:100},(_,i)=>i).find(i=>CNHomeStories.decisions(age(birth(i,kind),n),kit)?.[0].id===id);
 const chair=age(birth(seedFor('homeChair',5,'rural'),'rural'),5);play(chair,'homeChair');
-age(chair,32);play(chair,'homeChairClaim');assert.equal(CNHomeStories.careContact(chair),'舅舅');
+const oldChair=E.hydrate(E.serialize(chair));delete oldChair.flags.homeMealBox;
+assert.match(story(age(oldChair,32),'homeChairClaim').text,/矮椅子/);
+assert.equal(chair.flags.homeMealBox,true);
+assert.match(story(age(chair,32),'homeChairClaim').text,/搪瓷|饭盒/);
+play(chair,'homeChairClaim');assert.equal(CNHomeStories.careContact(chair),'舅舅');
 assert.equal(E.hydrate(E.serialize(chair)).friends.find(f=>f.id==='chair-uncle').ageDiff,22);
-age(chair,44);play(chair,'homeChairAgain');assert.match(CNViews.recollections(chair),/灶边那把矮椅子/);
+age(chair,44);play(chair,'homeChairAgain');assert.match(CNViews.recollections(chair),/给地里送饭的搪瓷盒/);
 const key=age(birth(seedFor('homeKey',7)),7);play(key,'homeKey');
 const neighbor=key.friends.find(f=>f.id==='zhou-402');
 assert.equal(E.hydrate(E.serialize(key)).friends.find(f=>f.id==='zhou-402').ageDiff,27);

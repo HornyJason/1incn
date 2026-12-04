@@ -28,6 +28,10 @@
     if(/商店|店员|门店/.test(title))return 'shop';
     return '';
   }
+  function officeJob(job){
+    if(!job||jobSetting(job.title))return false;
+    return job.sector==='civil'||/工程师|职员|运营|专员|公务员|行政|财务|会计|文员|银行|软件|策划|项目经理|设计师/i.test(job.title||'');
+  }
   function pixelChar(l, asGrid) {
     let hand = 5;
     const a = l.alive ? l.age : l.deathAge, F = l.sex === 'F', hap = l.stats.happy, ill = l.stats.health < 35;
@@ -36,9 +40,8 @@
     const hline = (y, x0, x1, c) => { for (let x = x0; x <= x1; x++) put(y, x, c); };
     // 体の寸法：[頭の高さ, 胴, 脚]
     const dims = a <= 1 ? null : a <= 5 ? [5, 3, 2] : a <= 11 ? [5, 4, 3] : a <= 17 ? [6, 5, 4] : a <= 74 ? [6, 6, 5] : a <= 84 ? [6, 5, 4] : [6, 5, 3];
-    const st = l.edu.stage, working = !!l.job && !l.retired, suit = working && a >= 22 && a < 65 && !jobSetting(l.job.title) && !/护理|社区|技师/.test(l.job.title || '');
-    const Y0 = l.year || 2026 || 2026;
-    const hair = a >= 70 ? 'g' : a >= 55 ? 'G' : (!F && a >= 4 && a <= 15 && Y0 < 1960) ? '#5a5650' : (F && a >= 18 && a < 40) ? 'H' : 'h';
+    const st = l.edu.stage, working = !!l.job && !l.retired, suit = working && officeJob(l.job);
+    const hair = a >= 70 ? 'g' : a >= 55 ? 'G' : (F && a >= 18 && a < 40) ? 'H' : 'h';
     const cx = 6; // 頭の左端（幅6）は x=4..9
     const bend = a >= 80 ? 1 : 0;
     if (!dims) {
@@ -67,25 +70,13 @@
       let y = 1 + hh;
       // 服の色：段階ごと
       let top = F ? '#d9667a' : '#4f86c6', bot = '#3d4b6a', collar = null, extra = null;
-      if (a <= 5) { top = F ? '#f3a6b8' : '#8ec3e6'; bot = top; if (st === 'hoiku' || st === 'yochien' || a >= 3) extra = 'smock'; }
-      else if (a <= 11) { top = F ? '#e7889b' : '#e2b552'; bot = '#3d4b6a'; extra = 'randoseru'; }
+      if (a <= 5) { top = F ? '#f3a6b8' : '#8ec3e6'; bot = top; if(a>=3)extra='smock'; }
+      else if (a <= 11) { top = F ? '#e7889b' : '#e2b552'; bot = '#3d4b6a'; extra = 'backpack'; }
       else if (a <= 17 && st !== 'work') { top = '#f0f4fa'; bot = '#3c67a2'; collar = null; }
       else if (a <= 27 && !['work', 'baby', 'elem', 'jhs', 'hs'].includes(st)) { top = F ? '#c9a27a' : '#7a9a6a'; bot = '#3b4f7a'; }
       else if (suit) { top = F ? '#3d4250' : '#2f3542'; bot = top; collar = 'tie'; }
       else if (working) { top = F ? '#c5705b' : '#5d7d9a'; bot = '#4a4a4a'; }
       else if (a >= 65) { top = F ? '#b98fb0' : '#8b7a5a'; bot = '#5a5248'; extra = 'cardigan'; }
-      // 時代の服装：戦時は国民服・もんぺ、戦前と昭和前半のお年寄りは着物、昭和の主婦は割烹着
-      const Y = l.year || 2026 || 2026;
-      if (Y < 1975 && !l.outfit) {
-        if (Y < 1946 && a >= 18 && l.flags && l.flags.heieki && l.flags.heieki.alive) { top = '#6b6a3e'; bot = '#6b6a3e'; collar = 'gaku'; extra = 'gunbo'; }
-        else if (Y >= 1938 && Y < 1946 && a >= 18 && !F) { top = '#7a6e48'; bot = '#7a6e48'; collar = 'gaku'; extra = null; }
-        else if (Y >= 1942 && Y < 1946 && F && a >= 12) { top = a >= 50 ? '#5a5060' : '#8a6a5a'; bot = '#3d4058'; collar = 'kimono'; extra = 'monpe'; }
-        else if (a >= 6 && a <= 11 && Y < 1958) { top = F ? '#c9a0a0' : '#e8e2d2'; bot = F ? '#5a4a6a' : '#3d4b6a'; extra = null; }
-        else if (F && a >= 18 && (Y < 1940 || (a >= 50 && Y < 1965))) { top = a >= 50 ? '#6a5a6a' : '#8a5a6a'; bot = top; collar = 'kimono'; extra = 'obi'; }
-        else if (!F && a >= 60 && Y < 1955) { top = '#5a5248'; bot = '#5a5248'; collar = 'kimono'; extra = null; }
-        else if (F && a >= 25 && !working && Y >= 1950) { collar = 'apron'; }
-        if (a <= 5 && Y < 1960) extra = null;
-      }
       if (l.tint && !collar) top = l.tint;
       const O = l.outfit; // 場面ごとの服装（喪服・エプロン・振袖など）
       if (O) { if (O.top) top = O.top; if (O.bot) bot = O.bot; if ('collar' in O) collar = O.collar; if ('extra' in O) extra = O.extra; if (O.bare) top = PX.s; }
@@ -96,23 +87,18 @@
         put(y, tx0 - 1, i < th - 1 ? top : 's'); put(y, tx1 + 1, i < th - 1 ? top : 's'); // 腕と手
       }
       const ty = 1 + hh;
-      if (collar === 'sailor') { hline(ty, tx0, tx1, 'w'); put(ty + 1, cx, 'z'); put(ty + 1, cx + 1, 'z'); }
-      if (collar === 'gaku') { put(ty, cx, 'f'); put(ty, cx + 1, 'f'); for (let i = 1; i < th; i++) put(ty + i, cx + (bend ? 1 : 0), 'y'); }
       if (collar === 'blacktie') { put(ty, cx, 'w'); put(ty, cx + 1 + bend, 'w'); for (let i = 1; i < th - 1; i++) put(ty + i, cx + (i % 2) + bend, 'f'); }
       if (collar === 'apron') { const ac = (O && O.apron) || (O ? '#4f9a6a' : '#f4f1ea'); for (let i = 1; i < th; i++) hline(ty + i, tx0 + 1, tx1 - 1, ac); put(ty, tx0 + 1, ac); put(ty, tx1 - 1, ac); }
       if (collar === 'kimono') { put(ty, cx, 'w'); put(ty, cx + 1, 'w'); put(ty + 1, cx + 1, 'w'); hline(ty + th - 2, tx0, tx1, F ? 'y' : 'f'); }
       if (collar === 'coat') { for (let i = 0; i < th; i++) put(ty + i, cx + (i ? 0 : 1), i ? '#c8ccd2' : 't'); }
       if (collar === 'tie') { put(ty, cx, 'w'); put(ty, cx + 1 + bend, 'w'); for (let i = 1; i < th - 1; i++) put(ty + i, cx + (i % 2) + bend, 'z'); }
-      if (extra === 'randoseru') { put(ty, tx0 - 1, 'z'); put(ty + 1, tx0 - 1, 'z'); put(ty, tx1 + 1, 'z'); put(ty + 1, tx1 + 1, 'z'); }
+      if (extra === 'backpack') { put(ty, tx0 - 1, 'z'); put(ty + 1, tx0 - 1, 'z'); put(ty, tx1 + 1, 'z'); put(ty + 1, tx1 + 1, 'z'); }
       if (extra === 'smock') { hline(ty, tx0, tx1, 'y'); }
-      if (extra === 'obi') hline(ty + th - 2, tx0, tx1, '#d8b65a');
-      if (extra === 'gunbo') { hline(0, x0, x1, '#6b6a3e'); hline(1, x0 - 1, x1 + 1, '#6b6a3e'); put(0, cx, '#d8b65a'); }
       if (extra === 'cardigan') for (let i = 0; i < th; i++) put(ty + i, cx + bend, 'w');
       // 下半身：女子はスカート（学生・子ども）
       let skirt = F && a >= 3 && (a <= 17 || (suit && a < 40));
       if (O && 'skirt' in O) skirt = !!O.skirt && F;
-      const dress = (O && O.dress) || (!O && extra === 'obi');
-      if (!O && extra === 'monpe') skirt = false;
+      const dress = O?.dress;
       for (let i = 0; i < lh; i++, y++) {
         if (dress) { hline(y, tx0 - (i >= 1 ? 1 : 0), tx1 + (i >= 1 ? 1 : 0), bot); continue; }
         if (skirt && i < 2) { hline(y, tx0 - (i ? 1 : 0), tx1 + (i ? 1 : 0), bot); continue; }
@@ -132,5 +118,5 @@
   }
 
 
-window.CN_PIXEL={pixelChar,PX,villageLane,jobSetting};
+window.CN_PIXEL={pixelChar,PX,villageLane,jobSetting,officeJob};
 })();

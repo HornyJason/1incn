@@ -238,6 +238,7 @@ dialog.modal:not([open]) { display:none; }
 dialog.modal::backdrop { background:transparent; }
 #modal .sheet>.mhold { display:block; }
 #modal.phonemode .sheet>.mhold,#modal.papermode .sheet>.mhold { display:block; color:#fff; }
+#modal .sheet>.mhold[hidden] { display:none; }
 #modal .phopts button,#modal .popts button,#modal .exopts button { min-height:44px; }
 #modal .paper.sign:not(.declined) .pstamp { transform:translate(-50%,-50%) rotate(-14deg) scale(1.35); }
 #modal button:not(:disabled):active { filter:brightness(.92); }
@@ -404,11 +405,16 @@ html:has(#assetDialog[open]),body:has(#assetDialog[open]) { overflow:hidden; ove
 }
 #feedbackStatus { min-height:1.3rem; margin-bottom:0; }
 #modal>.sheet>.cn-mark-entry { position:absolute; left:12px; top:10px; z-index:4; }
-#modal.phonemode>.sheet>.cn-mark-entry,#modal.papermode>.sheet>.cn-mark-entry {
-  top:auto; bottom:9px; left:10px; background:var(--paper);
+#modal:is(.phonemode,.papermode)>.sheet>.cn-mark-entry {
+  display:block; position:static; min-height:44px; margin:0 0 6px; background:var(--paper);
 }
+#modal:is(.phonemode,.papermode)>.sheet>.cn-mark-entry:enabled:active { background:var(--accent-soft); }
+#modal.phonemode .ph,#modal.papermode .paper { max-height:calc(100dvh - 124px); }
+#modal .paper.cn-archive,#modal .cn-archive .phres { animation:none; }
+.cn-archive .ptext p { margin-block:0 .7em; }
+.cn-archive .phend { min-height:44px; }
 body[data-feedback-selecting] :is(#main,#modal,#assetDialog) { user-select:text; -webkit-user-select:text; }
-body[data-feedback-selecting] :is(.tw,.cn-followup p,.cn-followup button,#mTitle,#mText,.paper p,button[data-i],#assetBody button):hover { outline:1px dashed var(--accent); outline-offset:2px; }
+body[data-feedback-selecting] :is(.tw,.cn-followup p,.cn-followup button,#mTitle,#mText,.paper :is(p,li,h3),.phlist .bub>span,button[data-i],#assetBody button):hover { outline:1px dashed var(--accent); outline-offset:2px; }
 @media(max-width:600px){
   header.top .cn-mark-entry { padding:5px 7px; font-size:11px; }
 }

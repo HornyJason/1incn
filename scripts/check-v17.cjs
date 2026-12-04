@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-for(const [,file] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
+for(const [,file] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
   if(['data.js','engine.js'].includes(file)||file.startsWith('cn-')&&!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(file))require(path.join(root,file));
 }
 const E=CNEngine,kit={dec:(l,id,title,text,options)=>({id,title,text,options:options.map((o,i)=>({...o,i}))}),
@@ -129,7 +129,7 @@ for(const [pref,city,title,degree] of [
   CNCareer.year(l,kit.log);deltas.push(l.income-84000);
 }
 assert.ok(deltas.every((n,i)=>!i||n>deltas[i-1]),deltas.join(','));
-assert.ok(deltas[0]>3500);
+assert.ok(deltas[0]>0&&deltas.at(-1)<=Math.round(84000*.072),deltas.join(','));
 
 const buyer=record(2654937858,42);
 buyer.savings=1100000;buyer.income=48000;

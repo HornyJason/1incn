@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-for (const [,file] of html.matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)) {
+for (const [,file] of html.matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)) {
   if (['data.js','engine.js'].includes(file) || (file.startsWith('cn-') && !['cn-app.js','cn-animation.js','cn-visuals.js'].includes(file))) require(path.join(root,file));
 }
 const E = CNEngine;

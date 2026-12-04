@@ -25,6 +25,9 @@
     l.job=null;l.income=0;l.edu.stage='work';l.edu.label=e.searchStopped?'暂不求职':'寻找新的工作';l.flags.flexible=false;
   }
   function hire(l,offer){
+    const firstFromSchool=!l.jobHist.length&&(l.flags.earlyWork||Number.isInteger(l.flags.gradAge)||
+      ['jhs','hs','voc','training','univ','college','grad'].includes(l.edu.stage));
+    if(firstFromSchool&&l.focus==='学习')l.focus='事业';
     l.income=offer.sector==='self'?Math.max(0,offer.income):Math.max(floor(l),offer.income);
     l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[l.income]};
     l.edu.stage='work';l.edu.label='工作';l.flags.flexible=offer.sector==='self';
@@ -90,17 +93,21 @@
     if(canLayOff(l)&&(last?.age==null||l.age-last.age>=6)&&r.chance(layoffRisk)){layoff(l,log);return;}
     const roll=r(),region=G.CNEconomy.profile(l);
     const recession=G.CNQueer.draw(l.seed,0x45434f4e+l.age*71)<(stable?.025:l.flags.flexible?.12:.062);
-    const experience=l.age-l.job.sinceAge;
+    const experience=Math.max(l.careerYears||0,l.age-l.job.sinceAge);
     const occupation=G.CNWorkStories?.forJob(l)?.growth??({college:.013,skilled:.009,basic:.003}[l.job.kind]||0);
     const location={'大城市':.013,'区域中心城市':.008,'普通城市':.006,'县级市城区':.004,'县城':.003,'镇区':.001}[region.tier]||0;
     const degree={专科:.003,大专:.003,本科:.007,硕士:.012,博士:.015}[l.eduDone||l.flags.degree]||0;
-    const early=experience<8?.015:experience<20?.007:0;
+    const early=experience<8?.009:0;
     const localRate=l.rural?.64:l.town?.78:l.countySeat?.9:1;
-    const expectedGrowth=(stable?.032+degree*.35:.026+occupation+location+degree+early+knowledge*.00007+(l.focus==='事业'?.008:0))*localRate;
-    const ceiling=Math.max(.025,.082-Math.max(0,old/region.wage-1.8)*.019)*localRate;
+    const stage=experience<8?1:experience<16?.68:experience<24?.39:.20;
+    const headroom=cap(1-Math.max(0,old/region.wage-1.15)*.63,.12,1);
+    const scale=localRate*stage*headroom;
+    const expectedGrowth=(stable?.027+degree*.35:.021+occupation+location+degree+early+knowledge*.00006+(l.focus==='事业'?.008:0))*scale;
+    const ceiling=.072*scale;
+    const freeze=(stable?.20:.15)+.24*(1-stage);
     const factor=recession?cap(r.norm(stable?.985:.947,.016),.88,.997):
-      roll<(stable?.2:.15)?1:1+cap(r.norm(expectedGrowth,.011),Math.min(.028*localRate,ceiling),ceiling);
-    const catchup=old<region.wage*.65&&factor>1?1+.008*localRate:1;
+      roll<freeze?1:1+cap(r.norm(expectedGrowth,.01*scale),0,ceiling);
+    const catchup=old<region.wage*.65&&factor>1?1+.006*localRate*stage:1;
     const shock=l.flags.workShock?.age===l.age?l.flags.workShock.factor:1;
     l.income=Math.round(Math.max(floor(l),old*factor*catchup*shock));
     l.job.salaryHistory.push(G.CNEconomy.earned(l));if(l.job.salaryHistory.length>12)l.job.salaryHistory.shift();
@@ -348,7 +355,7 @@
     if(!l.job&&!l.retired&&l.age>=18&&!studying&&!admission&&!e.search&&!e.searchStopped&&l.age>=(l.flags.gradAge||99)){
       if(l.edu.stage==='univ'&&!l.done.postgrad)return null;
       const graduate=['univ','college','grad'].includes(l.edu.stage)&&l.edu.funding?.outcome!=='unfinished';
-      l.eduDone=l.flags.degree||l.eduDone||'高中';
+      l.eduDone=(graduate?l.flags.degree:'')||G.CNEconomy.completedDegree(l);
       if(graduate&&l.edu.campus?.lodging==='commute'&&(l.rural||l.town)){
         // 仍住在村里，第一轮投递覆盖通学城市。入职不用强制搬家。
         l.flags.campusJobCity=l.edu.campus.city;
@@ -368,17 +375,20 @@
     }
     const jobs=offers(l).filter(o=>!s.applied.includes(o.id)),id=`jobSearch_${l.age}_${s.uid||0}_${s.round||0}_${s.applied.length}`;if(l.done[id])return null;
     const workCity=l.flags.campusJobCity?G.CNEngine.place(l.pref,l.flags.campusJobCity)+'（可通勤）':l.rural?'本村和周边乡镇':G.CNEconomy.locationName(l);
+    const hasExtraPay=['中职','大专','本科','硕士','博士'].includes(G.CNEconomy.completedDegree(l));
     const options=jobs.map(o=>{
+      const educationBonus=hasExtraPay?o.educationBonus:0;
+      const educationLabel=o.schoolBonus?'学历加薪（含院校）':'学历加薪';
       const details=[o.company,workCity,'月薪 '+money(o.income/12)];
       if(o.required)details.push('学历要求 '+o.required);
       if(o.matched)details.push('专业相关');
-      if(o.educationBonus)details.push('学历加薪（含院校） '+money(o.educationBonus/12)+'/月');
+      if(educationBonus)details.push(educationLabel+' '+money(educationBonus/12)+'/月');
       if(o.trainingBonus)details.push('技能课程加薪 '+money(o.trainingBonus/12)+'/月');
       if(o.internshipBonus)details.push('实习经历加薪 '+money(o.internshipBonus/12)+'/月');
       return opt('入职 '+o.title,details.join(' · '),l=>{
         hire(l,o);
         if(o.reference)G.CNCareerArcs?.useReference(l,o.reference);
-        const reasons=[o.educationBonus?'学历（含院校） '+money(o.educationBonus/12):'',o.trainingBonus?'技能课程 '+money(o.trainingBonus/12):'',
+        const reasons=[educationBonus?(o.schoolBonus?'学历（含院校） ':'学历 ')+money(educationBonus/12):'',o.trainingBonus?'技能课程 '+money(o.trainingBonus/12):'',
           o.internshipBonus?'实习 '+money(o.internshipBonus/12):''].filter(Boolean);
         return (o.reference?'你接受原单位返聘，回去做'+o.title+'。':'你接受了'+o.title+'这份工作，')+'约定月薪 '+money(o.income/12)+'，年收入 '+money(l.income)+'。'+
           (reasons.length?'月薪里包括'+reasons.join('、')+'带来的加薪。':'');

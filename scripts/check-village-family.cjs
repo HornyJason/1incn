@@ -9,14 +9,21 @@ const take=(l,id,index)=>{
   assert.equal(d.id,id);E.resolve(l,d,index);
   assert.equal(E.pendingDecisions(l).some(d=>d.id===id),false);
 };
-const examples={};
+const examples={};let bothAwayStarts=0;
 for(let seed=1;seed<250;seed++){
   const l=born(seed),f=l.villageFamily;
   assert.ok(V.valid(l));assert.ok(V.birthText(l).includes(l.fam.mother.job.title));
   examples[f.kind]??=seed;
   if (f.destination)assert.notEqual(f.destination.city,l.birthCity);
+  if(f.kind==='bothAway'){
+    bothAwayStarts++;
+    assert.match(V.birthText(l),/爸妈都回.*打工/);
+    assert.match(V.birthText(l),new RegExp('跟'+f.guardian+'一起住'));
+    assert.equal(l.flags.livesWithParents,false);
+  }
 }
 assert.equal(Object.keys(examples).length,5);
+assert.ok(bothAwayStarts>=35&&bothAwayStarts<=70,bothAwayStarts);
 const urban=E.createLife({...opts,seed:5,settlement:'urban'});
 assert.equal(urban.villageFamily,undefined);assert.equal(V.birthText(urban),'');
 const farm=born(examples.farm);

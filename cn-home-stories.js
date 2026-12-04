@@ -15,31 +15,64 @@
   }
   function chair(l,{dec,opt}){
     const start=chose(l,'homeChair'),saved=chose(l,'homeChairClaim');
-    if(!start&&l.age>=5&&l.age<=8&&l.origin.settlement!=='城区'&&!l.birthTown&&draw(l,0x43484149)<.64){
-      return dec(l,'homeChair','灶边有人给你放了把矮椅子',
-        '刚掀开锅盖，大人就叫两个小孩往后站。灶边只有一把矮椅子，谁坐上去，另一个就得站着等。',[
-          opt('拿笔在椅子底下画个记号','以后能认出它，知识 +3',()=>{l.stats.know+=3;return '你在椅面底下画了个斜斜的圆。家里人看过一眼，说以后就知道是哪一把了。';}),
-          opt('把椅子让给旁边那个小孩','记住一起等饭的人，社交 +4',()=>{l.stats.social+=4;return '你们谁也没一直坐着。等饭端上来，椅子已经挪到了两个人中间。';})]);
+    const mealBox=l.flags.homeMealBox===true;
+    if(!start&&l.age>=5&&l.age<=8&&l.rural&&l.origin.settlement!=='城区'&&!l.birthTown&&draw(l,0x43484149)<.64){
+      return dec(l,'homeChair','两个饭盒，别把菜拎错了',
+        '家里人要去地里送午饭。桌上两只搪瓷饭盒差不多大，一只装饭，一只装菜。表哥伸手就要拎，大人按住提手，问他能不能分清哪只装菜。',[
+          opt('用红绳给装菜的那只做个记号','以后能分清两只饭盒，知识 +3',()=>{
+            l.flags.homeMealBox=true;l.stats.know+=3;
+            return '你找了截红绳，缠到装菜的饭盒提手上。到了地头，大人先拿有绳的那只，再问谁还要添饭。';
+          }),
+          opt('请大人把两只饭盒分别交给你和表哥','和家里人一起送饭，社交 +4',()=>{
+            l.flags.homeMealBox=true;l.stats.social+=4;
+            return '你拎装饭的，表哥拎装菜的。从田埂上转过去时，他在后面喊了一声，叫你走慢点。';
+          })]);
     }
+    const object=mealBox?'饭盒':'矮椅子';
+    const visit=G.CNEngine.sameHome(l)?'':'回村探亲时，';
     if(start&&!saved&&l.age>=start.age+21+Math.floor(draw(l,0x4348414a)*7)){
-      const motherAlive=l.fam.mother.alive;
-      const mark=start.option===0?'你伸手摸到椅面底下那圈铅笔痕。':'你想起以前两个人轮流坐，谁都等着锅边揭盖。';
-      const ending=motherAlive?'妈妈说早答应把它留给你，舅舅却摸了摸自己修过的椅腿。':'亲戚说你妈以前搬家特地回来拿过它，舅舅也还记着自己换过的那根椅腿。';
-      return dec(l,'homeChairClaim','你小时候坐的那把椅子，谁也不肯扔',
-        '亲戚把老屋的柜子和桌子都搬出去了，最后剩下灶边那把小椅子。有人问这把是不是也搬走。'+mark+ending,[
-          opt('先听他们以前是怎么用它的','让椅子跟舅舅走，之后可以请舅舅搭把手',()=>{
+      const mark=mealBox?(start.option===0?'提手上还有截褪了色的红绳。':'你想起小时候和表哥各拎一只饭盒走上田埂。'):
+        (start.option===0?'椅面底下还有一道铅笔画的圆。':'你想起小时候和别的孩子轮流坐着等饭。');
+      const opening=mealBox?'舅舅收拾碗柜，从里头翻出一只旧饭盒，叫你过来看。':'舅舅搬东西时，翻出那把你小时候在灶边坐过的矮椅子。';
+      const ask=mealBox?'他把盖子扣回去，试着拎了拎：“我下地有时还得带饭。这个盒还能用，给我吧？”':
+        '他提起来看了看当年修过的椅腿：“这个没坏。我想摆在家门口，换鞋时坐。你还想要吗？”';
+      return dec(l,'homeChairClaim',mealBox?'舅舅想留下那只旧饭盒':'舅舅来问灶边那把椅子',visit+opening+mark+ask,[
+          opt('给舅舅留着','以后也可以找舅舅搭把手',()=>{
             G.CNSociety.addContact(l,'chair-uncle','家里亲戚',{sex:'M',name:'小舅',ageDiff:22});
-            return '你才知道，舅舅以前坐在这把椅子上给家里孩子修过鞋。他把椅子放到门边，说以后回来就来这里吃饭。';
+            return mealBox?'舅舅把饭盒洗干净，搁在明早要带走的水壶旁边。他临走说，你以后回村就到他家来吃饭。':
+              '舅舅搬走前又把椅腿拧紧了一遍。临走他说，下回回村就到他家来吃饭。';
           },2),
-          opt('带回现在住的地方','运输和修整花 180 元，椅子会留在身边',()=>{cash(l,-180,'homeStoryOut');return '你把它包好带回去。坐上去已经嫌矮，顺手放到门口，正好能坐着换鞋。';}),
-          opt('把它放到大家现在还常聚的那一家','由亲戚照看，回来时还能见着',()=> '大家最后说好把椅子放到现在还常开饭的那一家。谁回来，就把它搬到自己那桌旁边。')]);
+          opt(mealBox?'和收拾出的旧东西一起寄回家':'带回自己现在住的地方',
+            mealBox?'打包和邮寄共花 180 元，饭盒留在自己家':'运输和修整花 180 元，椅子留在自己家',()=>{
+              cash(l,-180,'homeStoryOut');
+              return mealBox?'你把饭盒放在那箱旧照片和碗之间，寄回了自己家。拆箱时先听见盖子响了一声。':
+                '你把椅子包好带回家，修了修椅腿，放在门口坐着换鞋。';
+            }),
+          opt('先留在老屋，回来的人也能用','请亲戚照看',()=>mealBox?
+            '舅舅把盒子洗好，倒扣在碗柜里，说以后谁回村待上几天都能拿来用。':'你把松了的那根椅腿拧紧，搁回老屋门边。以后谁来，也能顺手拿去坐。')]);
     }
     if(saved&&!l.done.homeChairAgain&&l.age>=saved.age+12){
-      const where=['舅舅家的门边','你家玄关','大家过年还常聚的那间屋子'][saved.option];
-      const detail=l.kids.some(k=>k.alive!==false)?'家里小孩在'+where+'坐上那把矮椅子，脚刚好够着地。小孩抬头问，这是谁拿来的？':'你在'+where+'找地方换鞋，弯腰才看清，脚边还是那把矮椅子。';
-      return dec(l,'homeChairAgain','它现在正好合另一个人的脚',detail,[
-        opt('把当时为什么留下它，讲给听的人','亲友把这段话记下来，社交 +4',()=>{l.stats.social+=4;return '这回轮到你讲谁帮忙修过椅腿、谁先坐到灶边。讲完才发现，在场的人各自还记得一小段。';}),
-        opt('把椅子摆到别人也够得着的地方','心情 +4，椅子留给下一次来的人',()=>{l.stats.happy+=4;return '你把椅面擦了一遍，往前推一点。后来进门的人看见它，照常坐下来换鞋。';})]);
+      const uncle=friend(l,'chair-uncle');
+      const place=['舅舅家','你家','老屋'][saved.option];
+      let detail;
+      if(saved.option===0&&uncle?.alive===false){
+        detail='舅舅家里人收拾东西，把当年那件'+object+'交给你，说他后来一直留着。';
+      }else if(mealBox){
+        detail='整理'+place+'的碗柜时，旧饭盒盖沿上那处掉漆一下就认得出来。盒子里叠着几块用来垫手的布。';
+      }else{
+        detail='你在'+place+'找地方换鞋，一低头，又看见了当年那把矮椅子。椅腿的钉子还在原来那一侧。';
+      }
+      return dec(l,'homeChairAgain',mealBox?'碗柜里还能认出那只饭盒':'门边又见了那把矮椅子',(saved.option===1?'':visit)+detail,[
+        opt('跟家里人讲讲它是怎么留下的','社交 +4',()=>{
+          l.stats.social+=4;
+          return mealBox?'说起小时候给地里送饭，表哥还记得那段田埂在哪儿拐弯。你原先只记得他叫你走慢点。':
+            '你讲起谁修过椅腿。亲戚听了才想起，家里等开饭的小孩后来长高了，那个位置就换给了下一拨。';
+        }),
+        opt(mealBox?'洗一洗，留着下次装饭':'把椅子摆回门边','心情 +4',()=>{
+          l.stats.happy+=4;
+          return mealBox?'你把饭盒洗好，等水干了再扣上盖。下回家里有人要带饭，拿起来就能用。':
+            '你擦了擦椅面，把椅子摆回门边。后来过来的人顺手坐着换了鞋。';
+        })]);
     }
     return null;
   }

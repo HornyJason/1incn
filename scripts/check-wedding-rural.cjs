@@ -54,7 +54,7 @@ const pick = (l,d,label) => {
 };
 
 const [groom,proposal] = findWedding('M',480000,d=>hasHomeAndCar(d)&&hasGifts(d));
-groom.age = 27; groom.year = groom.born.y + 27; groom.partner.sinceAge = 25;
+groom.age = 25; groom.year = groom.born.y + 25; groom.partner.sinceAge = 23;
 assert.equal(scenario(groom).some(d=>d.id==='marriage'),false);
 groom.romance = {proposal:true};
 assert.ok(scenario(groom)[0].terms, '收到求婚同样需要经过协商');

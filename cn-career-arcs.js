@@ -93,7 +93,27 @@
     endEmployment(l,'正在重新找工作');
     G.CNCareer.startSearch(l,1);
   }
-  const businessEffects={cash,referralTo,returnToMarket};
+  const businessEffects={cash};
+  function ownershipOptions(l,a,b,{opt},{cost=0,expand,shrink}){
+    const fee=cost||Math.round(cap(b.base*.18,4500,32000)),options=[];
+    if(l.savings>=fee)options.push(opt(expand[0],'投入 '+money(fee)+' 扩大经营，收入仍随订单变化',()=>{
+      cash(l,-fee);business.setIncome(b,'variable',1.24);l.stats.health-=2;
+      finish(l,a,'投入本钱扩大经营');return expand[1];
+    },2));
+    options.push(opt(shrink[0],'少接一些活，压低开销与收入波动',()=>{
+      business.setIncome(b,'fixed',.82);l.stats.health+=2;
+      finish(l,a,'缩小经营规模');return shrink[1];
+    },2));
+    options.push(opt('照现有规模经营','开支和接单方式照旧',()=>{
+      finish(l,a,'维持现有经营规模');
+      return '接活和开支都按原来的数。你把已经答应的事排进日历，先做完手头这一轮。';
+    },3));
+    return options;
+  }
+  const ventureScale={
+    expand:['添人手和材料，扩大经营','你把材料费和多请一个人的工钱算进报价，先接一单自己能盯住的。'],
+    shrink:['收缩经营，只留下能按时结款的单','你把几笔占人手又拖款的单推掉了。剩下的先把交货日和结款日约定好。']
+  };
   const choices=(l,a,kit,title,text,options)=>[kit.dec(l,'careerArc_'+a.id+'_'+a.start+'_'+a.stage,title,text,options)];
   function opener(l,id,c,kit,options){
     return [kit.dec(l,'careerArc_'+id+'_'+l.age+'_entry',c.title,c.intro,options)];
@@ -166,9 +186,17 @@
   }
   function creatorReview(l,a,c,kit){
     const {opt}=kit,b=state(l).business;
-    const own=b?.id===a.id&&l.job?.sector==='self'&&!l.retired;
+    const own=b?.id===a.id&&business.operating(l,b);
     const earned=own?l.income:a.lastSide??a.side??0;
-    if(!own&&!a.side){
+    if(own){
+      return choices(l,a,kit,'合作的人送来了下一批排期',
+        '过去一年，创作带来的收入约 '+money(earned)+'。'+c.sponsor+familyCost(l),
+        ownershipOptions(l,a,b,kit,{
+          expand:['请人剪片，扩大接单','你请人接了剪辑，自己只管选题和拍摄。下批能多交几条，剪片的钱单独记。'],
+          shrink:['缩小经营，接保底合作','你只签了自己做得完的数量，问清每月哪天打款，其他邀约先推掉了。']
+        }));
+    }
+    if(!a.side){
       return choices(l,a,kit,'那批旧片的合同到期了','你的主要工作已经换了。有人问之前的片子还要不要留作作品。',[
         opt('结清合同，保留自己有权公开的片子','保持目前的工作',()=>{
           referralTo(l,c.producer,'skilled',1.30,'有已发布的内容作品',{scope:'portfolio'});
@@ -176,23 +204,20 @@
         })
       ]);
     }
-    const switchBack=()=>{finish(l,a,'结束创作，回到招聘市场');if(own)returnToMarket(l);};
     return choices(l,a,kit,'又有人来谈下一轮合作',
       '过去一年这件事带来的收入约 '+money(earned)+'。'+c.sponsor+familyCost(l),[
         opt('接保底合作，按约定交片','收入波动减小，仍要留出交片时间',()=>{
-          if(own)b.mode='fixed';else a.side=Math.max(11000,Math.round(earned*.8));
-          if(own)finish(l,a,'全职创作，签了保底合作');else next(l,a,'creatorLater',2);
+          a.side=Math.max(11000,Math.round(earned*.8));next(l,a,'creatorLater',2);
           return '你按自己拍得完的数量签了，还特意问清楚每月哪天打钱。';
         },3),
         opt('继续做自己的号，合作逐条谈','保留选题自由，收入随订单变化',()=>{
-          if(own){b.mode='variable';finish(l,a,'独立做自媒体');}
-          else {a.side=Math.max(7000,Math.round(earned*.7));next(l,a,'creatorLater',2);}
+          a.side=Math.max(7000,Math.round(earned*.7));next(l,a,'creatorLater',2);
           return '你留着自己的更新表。有人来问合作就一条条谈，没单的月份还是按原先的开支过。';
         },2),
-        opt(own?'停止全职创作，准备重新求职':'停掉副业，留时间给现在的生活',
-          own?'下一年可以重新投简历':'结束额外收入与拍摄排期',()=>{
-            switchBack();l.stats.health+=3;
-            return own?'你把未交的最后一条做完，暂停接单，把旧简历重新翻了出来。':'你跟合作的人说完最后一条哪天交。以后周末不再专门空给拍摄。';
+        opt('拍完约好的最后一条，周末留给自己',
+          '结束这轮副业排期，原来的工作照旧',()=>{
+            finish(l,a,'结清周末拍摄的合作');l.stats.health+=3;
+            return '你跟合作的人说完最后一条哪天交。以后周末不用专门空给拍摄。';
           })
       ]);
   }
@@ -349,11 +374,15 @@
     const {opt}=kit,b=state(l).business;
     const odds=.34+l.stats.know*.003+l.stats.social*.0018+(trained(l,a)?.08:0)+(a.route==='pilot'?.04:0);
     const good=roll(l,a,62)<odds;
-    const own=b?.id===a.id&&l.job?.sector==='self'&&!l.retired;
+    if(b?.id===a.id&&business.operating(l,b)){
+      const cost=Math.round(cap(c.stake*.24,4500,32000));
+      return choices(l,a,kit,good?'第一批交完，还有人来问':'忙完才发现这单没赚到钱',
+        (good?c.success:c.shortfall)+' '+c.market+familyCost(l),ownershipOptions(l,a,b,kit,{...ventureScale,cost}));
+    }
     const options=[];
     const payout=a.route==='pilot'?(good?Math.round(c.stake*.34):0):0;
     const settle=()=>{if(payout)cash(l,payout);};
-    if(!own&&sameEmployer(l,a)&&!G.CNCareer.civil(l)&&a.route==='company'&&good){
+    if(sameEmployer(l,a)&&!G.CNCareer.civil(l)&&a.route==='company'&&good){
       options.push(opt('接下单位的项目岗','转任 '+c.contract+'，年薪加 23%',()=>{
         switchRole(l,a,c.contract,1.23);l.stats.social+=4;
         finish(l,a,'在原单位转任'+c.contract);
@@ -361,7 +390,7 @@
       },3));
     }
     const cost=Math.round(c.stake*(good?.82:.60)/100)*100;
-    if(!own&&l.savings+payout>=cost+G.CNEconomy.profile(l).food*6&&a.route!=='company'){
+    if(l.savings+payout>=cost+G.CNEconomy.profile(l).food*6&&a.route!=='company'&&a.route!=='own'){
       options.push(opt(good?'接下后续订单，自己做':'缩小规模，再做一轮',
         '投入 '+money(cost)+'，转为经营，下一年再算回款',()=>{
           settle();cash(l,-cost);
@@ -371,21 +400,10 @@
             '你只用付得起的那部分重开。有几样原先说要添的东西，这回还是先借着用。';
         },good?2:.65));
     }
-    if(own){
-      options.push(opt('先保住一份稳定的长期单','收入波动减小，规模先维持现状',()=>{
-        b.mode='fixed';b.base=Math.round(b.base*(good?1.30:.86));next(l,a,'ventureReview');
-        return '你把能按时交的部分留下，其他单暂时不接。每个月约好同一天核对回款。';
-      },3));
-      options.push(opt('按自己的打算继续做','按市场接单，收入仍有起伏',()=>{
-        b.base=Math.round(b.base*(good?1.39:.72));next(l,a,'ventureReview');l.stats.health-=2;
-        return '你照原来的办法去谈下一轮。再遇到赔钱的单，这回会单独记下来。';
-      }));
-    }
-    options.push(opt(own?'停下经营，回到招聘市场':'把经过留作作品，暂时不接下去',
-      (payout?'试单净到账 '+money(payout)+'。':'')+(own?'次年重新求职':'保留现有生活，有对口求职去处'),()=>{
+    options.push(opt('把经过留作作品，暂时不接下去',
+      (payout?'试单净到账 '+money(payout)+'。':'')+'保留现有生活，有对口求职去处',()=>{
         settle();referralTo(l,c.contract,'skilled',good?1.39:1.12,'做过行业项目，凭记录应聘');
-        finish(l,a,own?'结清项目后重新求职':'留下'+c.project+'的项目经历');
-        if(own)returnToMarket(l);
+        finish(l,a,'留下'+c.project+'的项目经历');
         return '你把结款和没做成的地方记在一起。以后投相关工作，就把这份记录带上。';
       },2));
     return choices(l,a,kit,good?'第一批交完，还有人来问':'忙完才发现这单没赚到钱',
@@ -393,7 +411,7 @@
   }
   function ventureReview(l,a,c,kit){
     const b=state(l).business;
-    if(!b||b.id!==a.id||l.job?.sector!=='self'){
+    if(b?.id!==a.id||!business.operating(l,b)){
       return choices(l,a,kit,'老客户把最后一张对账单发给你','你已经换了工作。老客户把一起做完的事列出来，请你看看还有没有漏项。',[
         kit.opt('确认结清，整理项目记录','保持现有工作',()=>{
           referralTo(l,c.contract,'skilled',1.29,'有相关项目交付经历');
@@ -402,23 +420,8 @@
       ]);
     }
     const revenue=l.income,weak=revenue<b.base*.6;
-    return choices(l,a,kit,weak?'账算下来，第二年还有缺口':'能不能把这个活长期做下去',
-      c.market+' 上一年的经营净收入约 '+money(revenue)+'。'+familyCost(l),[
-        kit.opt('继续独立经营，接单前先算清成本','保留自己的业务，未来收入根据订单变化',()=>{
-          b.mode='variable';finish(l,a,'经营自己的'+c.project);
-          return '你把新一年的固定费用列好。再有人来问价格，你会先把交付内容和回款日期问清。';
-        },weak?1:3),
-        kit.opt('缩小业务，留下可靠的长期客户','降低收入波动，每年仍有经营收入',()=>{
-          b.mode='fixed';b.base=Math.round(b.base*.90);
-          finish(l,a,'改为小规模长期经营');l.stats.health+=3;
-          return '你把最占时间的几类单停了。剩下的几家能提前定下个月，终于不用每天都守着消息。';
-        },2),
-        kit.opt('办完交接，回去找一份固定工作','次年重新求职，保留行业经历',()=>{
-          referralTo(l,c.contract,'skilled',1.35,'有相关经营与交付经历');
-          finish(l,a,'从经营回到固定岗位');returnToMarket(l);
-          return '你把剩下的活交了。投简历时，挑了一单做完的，从第一次报价一直写到最后怎么结款。';
-        },weak?3:1)
-      ]);
+    return choices(l,a,kit,weak?'账算下来，比预想的少':'客户开始问接下来的报价',
+      c.market+' 上一年的经营净收入约 '+money(revenue)+'。'+familyCost(l),ownershipOptions(l,a,b,kit,ventureScale));
   }
 
   function incidentEntry(l,id,c,kit){
@@ -743,19 +746,15 @@
       c.team+' 这次还能补到 '+money(payout)+'。手里剩下的是'+c.dues+'的记录。',options);
   }
   function closureOwnership(l,a,c,kit){
-    const b=state(l).business,own=b?.id===a.id&&l.job?.sector==='self'&&!l.retired;
-    const options=[];
-    if(own)options.push(kit.opt('缩小规模，固定接一份长期订单','留在新行业，降低收入波动',()=>{
-      b.mode='fixed';b.base=Math.round(b.base*.92);finish(l,a,'接手后保住长期客户');
-      return '你们没再接新场地，手头留下能按月结的那一家。下个月的排班第一回能提前贴出来。';
-    },3));
-    options.push(kit.opt('把旧业务交接完，准备下一份工作',own?'停止经营，恢复求职':'现有工作照旧',()=>{
-      if(own)returnToMarket(l);
+    const b=state(l).business,own=b?.id===a.id&&business.operating(l,b);
+    const options=own?ownershipOptions(l,a,b,kit,ventureScale):[kit.opt('把旧业务的单据整理好','现有工作照旧，可凭项目经历求职',()=>{
       referralTo(l,c.route,'skilled',1.30,'有实际业务接管经历');
-      finish(l,a,'接手业务后回到招聘市场');
-      return '你把还有承诺的几件事都交完。再有人问能不能直接接整组活，你知道该先问什么。';
-    },2));
-    return choices(l,a,kit,'从原单位接来的活，已经做满一年','有几家老客户还在等你的报价。要是续，他们想把下半年的日期也一起定了。'+familyCost(l),options);
+      finish(l,a,'留下业务交接记录');
+      return '你把那几张报价单和交付记录放在一个文件夹里。再投相关岗位，可以从接下来的第一单讲起。';
+    })];
+    return choices(l,a,kit,own?'有几家老客户在等报价':'老客户寄来了交接单',
+      own?'几家客户想把下半年的交付日期一次定好。你翻了下排班，手头还有两单没交。'+familyCost(l):
+        '你已经换了工作。对方把先前交完的几单列出来，请你核对一遍。',options);
   }
 
   function workPayFactor(l){
@@ -802,14 +801,14 @@
   function year(l,log){
     const s=state(l);
     if(!s||confined(l))return 0;
-    business.year(l,log);
+    const finalPayment=business.year(l,log);
     const a=s.active;
-    if(!a?.side)return 0;
+    if(!a?.side)return finalPayment;
     const amount=Math.round(a.side*(.77+draw(l,0x53494411+l.age*309)*.45));
     a.lastSide=amount;
     l.stats.health-=2;
     log(l,'work','工作之外做的几条内容结了款，今年多到账 '+money(amount)+'。','good');
-    return amount;
+    return finalPayment+amount;
   }
   function summary(l){
     const s=state(l);

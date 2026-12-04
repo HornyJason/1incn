@@ -131,11 +131,14 @@
   function decisions(l,{dec,opt}){
     const window=windows.find(([from,to])=>l.age>=from&&l.age<=to);
     if(!window)return null;
-    const [from,to,stage]=window,windowId='lifeScene'+from+'_';
-    if(l.choices.some(c=>c.id.startsWith(windowId)))return null;
+    const [from,to,stage]=window,regular='lifeScene'+from+'_';
+    const played=l.choices.some(c=>c.id.startsWith(regular));
+    const extra='lifeExtra'+from+'_';
+    if(played&&(stage!=='old'||l.age<from+4||l.choices.some(c=>c.age>=l.age-3||c.id.startsWith(extra))))return null;
+    const windowId=played?extra:regular;
     const start=from+Math.floor(G.CNQueer.draw(l.seed,0x41474500+from)*Math.max(1,to-from));
     if(l.age<start||l.choices.some(c=>c.age===l.age-1&&c.id.startsWith('lifeScene')))return null;
-    const seen=new Set(l.choices.filter(c=>c.id.startsWith('lifeScene')).map(c=>c.id.split('_')[1]));
+    const seen=new Set(l.choices.filter(c=>/^(lifeScene|lifeExtra)/.test(c.id)).map(c=>c.id.split('_')[1]));
     const available=scenes[stage].filter(([key,,,,fits])=>!seen.has(key)&&(!fits||fits(l)));
     if(!available.length)return null;
     const [key,title,text,actions]=available[Math.floor(G.CNQueer.draw(l.seed,0x53434e00+from)*available.length)];

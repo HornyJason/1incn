@@ -41,7 +41,7 @@
   }
   function normalize(l){
     l.flags=l.flags||{};if(l.retired&&l.focus==='事业')l.focus='平衡';l.fam=l.fam||{};l.actions=l.actions||[];l.fam.siblings?.forEach(s=>{s.sex=s.sex||(D.given.M.includes(s.name)?'M':'F');});l.finances=l.finances||null;
-    l.origin=l.origin||{settlement:l.rural?'乡镇':'城区',family:familyLabel(l)};
+    l.origin=l.origin||{settlement:l.birthTown?'镇区':l.rural?'乡村':'城区',family:familyLabel(l)};
     l.studentDebt=Math.max(0,l.studentDebt||0);l.careerYears=l.careerYears||0;l.careerIncome=l.careerIncome||0;
     for(const [k,sex] of [['father','M'],['mother','F']]){
       const p=l.fam[k];if(!p)continue;
@@ -56,8 +56,9 @@
   function init(l){
     normalize(l);const r=l.r;
     l.fam.father.name=parentName(r,'M',l.born.y-l.fam.father.age0);l.fam.mother.name=parentName(r,'F',l.born.y-l.fam.mother.age0);
-    l.fam.mother.sei=r.pick(D.surnames);l.origin.settlement=l.birthTown?'镇区':l.rural?(r.chance(.5)?'乡村':'乡镇'):'城区';
-    l.flags.livesWithParents=true;l.fam.siblings.forEach(s=>{s.sei=l.name.sei;});
+    l.fam.mother.sei=r.pick(D.surnames);
+    if(l.rural)r(); // 保持旧种子的后续抽样顺序。
+    l.flags.livesWithParents=l.villageFamily?.away.length!==2;l.fam.siblings.forEach(s=>{s.sei=l.name.sei;});
     return l;
   }
   // 问询或重开选择时沿用同一次人生的邀请，不推进年份随机数。
@@ -377,11 +378,13 @@
     return null;
   }
   function revisitOwnPlan(l,{dec,opt}){
-    if(l.age!==23&&l.age!==26)return null;
-    const plan=l.actions.filter(a=>a.id==='exploreInterest').at(-1);
+    const first=l.choices.find(c=>c.id==='adultPlan');
+    const returnAge=Math.max(26,(first?.age??23)+3);
+    if(!(l.age>=23&&l.age<=25)&&!(first&&l.age>=returnAge&&l.age<=returnAge+2))return null;
+    const plan=l.actions.findLast(a=>a.id==='exploreInterest'&&(!first||a.age<=first.age));
     if(!plan)return null;
     const title='「'+plan.label+'」';
-    if(l.age===23&&!l.done.adultPlan){
+    if(l.age>=23&&l.age<=25&&!l.done.adultPlan){
       const place=l.rural?'镇上的图书室':'社区图书馆';
       return dec(l,'adultPlan','旧本子里，你给自己留了一行字',
         '你在书架后找到一张折过好几道的纸。上面写着'+plan.age+' 岁时想试的事：'+title+'。'+place+'最近在请人带一件童年旧物来讲讲。',[
@@ -398,10 +401,9 @@
             return '你把纸摊平，夹回本子。小时候真的喜欢过，后来也真的有了别的兴趣。';
           })]);
     }
-    const first=l.age===26&&!l.done.adultPlanVisit&&l.choices.find(c=>c.id==='adultPlan');
-    if(!first||first.option>1)return null;
+    if(!first||first.option>1||l.done.adultPlanVisit||l.age<returnAge)return null;
     if(first.option===1)return dec(l,'adultPlanVisit','旧纸的背面又多了一行',
-      '换本子时，你看见写着'+title+'的那一页。下面还留着三年前重做这件事的日期，剩两行没写。',[
+      '换本子时，你看见写着'+title+'的那一页。下面还留着上次重做这件事的日期，剩两行没写。',[
         opt('给今天的自己也写两行','知识 +3，心情 +3',()=>{l.stats.know+=3;l.stats.happy+=3;return '你记下这些年摸索出来的一点窍门，还特地留了一个问号，等下次再来答。';}),
         opt('再折好，什么时候想起来再说','心情 +2',()=>{l.stats.happy+=2;return '这回你没给自己定日子。纸页轻轻一折，又回到了熟悉的位置。';})]);
     if(l.rural)return dec(l,'adultPlanVisit','以前那张纸，还记得吗？',
@@ -526,7 +528,15 @@
         opt('和同学组一个小项目','社交 +8，知识 +2',()=>{s.social+=8;s.know+=5;return '你和几位同学约定每周碰头。一次进度没跟上，你们重新分了工，项目最后交了出去。';},2),
         opt('先把课内和自己的节奏找回来','心情 +4',()=>{s.happy+=4;return '你把课表和常去的地方记熟了，再慢慢认识身边的人。';},2)])];
     }
-    if(a===35&&G.CNSociety.parentsAlive(l)&&!G.CNEngine.sameHome(l)&&!done.festival)return [dec(l,'festival','春节快到了，今年怎么过？',l.pref===l.birthPref?'家里在订年夜饭的菜，问今年要不要多摆你一副碗筷。':'家里发来一张时刻表，说最后一班接驳车开得早，问你除夕能不能赶回来。',[
+    return festival(l,{dec,opt});
+  }
+  function timedDecisions(l,kit){
+    const own=revisitOwnPlan(l,kit);
+    return own?[own]:festival(l,kit);
+  }
+  function festival(l,{dec,opt}){
+    const a=l.age,s=l.stats,done=l.done;
+    if(a>=35&&a<=37&&G.CNSociety.parentsAlive(l)&&!G.CNEngine.sameHome(l)&&!done.festival)return [dec(l,'festival','春节快到了，今年怎么过？',l.pref===l.birthPref?'家里在订年夜饭的菜，问今年要不要多摆你一副碗筷。':'家里发来一张时刻表，说最后一班接驳车开得早，问你除夕能不能赶回来。',[
       opt('回家吃一顿团圆饭','花费 1,200 元，社交 +8',l=>{l.savings-=1200;s.social+=8;s.happy+=4;return '你把行李放在门口，熟悉的饭菜已经摆上桌。饭后，家人又往你的包里塞了很多东西。';},3),
       opt('留在现在的城市，和朋友一起过','花费 600 元，心情 +6',l=>{l.savings-=600;s.happy+=6;return '你和朋友一起包饺子、做年夜饭，也给家人打了一个长长的视频电话。';}),
       opt('安排工作，把团聚放在错峰假期','社交 +2',l=>{s.social+=2;return '你选择错峰回家。人少一点，陪家人说话的时间反而多了一点。';})])];
@@ -566,7 +576,7 @@
     const confined=G.CNCareerArcs?.confined(l);
     if(l.job&&!l.retired){if(l.job.sector!=='self')l.income=Math.max(G.CNCareer.floor(l),l.income);G.CNPension.record(l);l.careerYears++;l.careerIncome+=G.CNEconomy.earned(l);}
     if(l.retired&&!l.pension.calculated&&!confined)G.CNPension.retire(l);
-    if(l.spouse)l.spouse.income=Math.round((l.spouse.income||40000)*1.015);
+    if(l.spouse)l.spouse.income=G.CNFamily.spouseIncome(l);
     let support=0,tuition=0,pay=G.CNEconomy.takeHome(l);
     const spousePay=l.spouse?Math.round(l.spouse.income*(a<62?.84:.5)*.65*(G.CNRaising?.wage(l,'spouse')??1)):0;
     // 年满一岁后结算刚读完的学年；录取在当年的账本之后，毕业年仍有最后一学年费用。
@@ -582,6 +592,7 @@
     const childcare=G.CNRaising?.careExpense(l)||0;
     const previousCare=(l.fam.father.alive||l.fam.mother.alive)?(l.flags.care==='service'?4800:l.flags.care==='time'?1800:0):0;
     const care=G.CNParentCare?.annualCost(l)??previousCare;
+    const {medical,elderCare}=dependent||confined&&!familyStays?{medical:0,elderCare:0}:G.CNFamily.laterExpenses(l,p);
     const studyFunding=studying&&l.edu.funding;
     let tuitionSupport=0;
     if(campus)({tuition,support,tuitionSupport}=campus);
@@ -591,7 +602,7 @@
     if(studyFunding&&(studentWork>0||campusPay>0&&daily>support))studyFunding.yearsWorked++;
     if(studentWork>0){
       l.stats.happy-=2;
-      log(l,'work','家里给的生活费还有缺口。你这学年课余打工挣了 '+G.CNEngine.money(studentWork)+'，把这笔钱用在日常开销上。');
+      log(l,'work',G.CNEveryday?.studentJob(l,studentWork)||'你这学年课余打工挣了 '+G.CNEngine.money(studentWork)+'，用来补生活费。');
     }
     const loanFunding=studying?Math.max(0,tuition+daily+rent-support-tuitionSupport-campusPay-campusGrant-studentWork):0;
     l.studentDebt+=loanFunding;
@@ -599,7 +610,7 @@
     let studentPay=0;if(!studying&&l.income>0&&l.studentDebt>0){studentPay=Math.min(l.studentDebt,Math.round(l.income*.08));l.studentDebt-=studentPay;}
     const worldCost=G.CNWorld.costs(l,daily,carCost);
     const careerPostingCost=G.CNCareerArcs?.postingExpense(l)||0,pensionCost=G.CNPension.cost(l);
-    const essential=daily+rent+children+childcare+care+tuition+studentPay+propertyCost+carCost+worldCost+careerPostingCost+pensionCost;
+    const essential=daily+rent+children+childcare+care+tuition+studentPay+propertyCost+carCost+worldCost+careerPostingCost+pensionCost+medical+elderCare;
     const received=pay+spousePay+support+tuitionSupport+campusPay+campusGrant+studentWork+loanFunding+rentalIncome+cohab.pay+careerRevenue;
     const {principal,interest,mortgagePay,assetIn,shortfallPay}=G.CNAssets.settleHousing(l,l.savings+received-essential,pay,log);
     const costs=essential+mortgagePay+shortfallPay;
@@ -608,7 +619,7 @@
     const balance=dependent?0:received+assetIn-expense;
     const savedRent=!campus&&!dependent&&housing.kind==='owned'?G.CNHousehold.rentalPrice(l,housing.rooms)*12:0;
     l.savings+=balance;G.CNAssets.sync(l);
-    l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,rentRooms:!campus&&rent?housing.rooms:0,children,childcare,childAllowance,cohabPay:cohab.pay,careerProjectPay:careerRevenue,careerPostingCost,pensionCost,worldCost,savedRent,care,tuition,mortgagePay,principal,interest,shortfallPay,assetIn,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
+    l.finances={year:l.year,gross:G.CNEconomy.earned(l),pay,spousePay,support,tuitionSupport,campusPay,campusGrant,studentWork,daily,rent,rentRooms:!campus&&rent?housing.rooms:0,children,childcare,childAllowance,cohabPay:cohab.pay,careerProjectPay:careerRevenue,careerPostingCost,pensionCost,worldCost,medical,elderCare,savedRent,care,tuition,mortgagePay,principal,interest,shortfallPay,assetIn,studentPay,loanFunding,rentalIncome,propertyCost,carCost,valueChange,investmentChange,expense,balance,model:true};
     if(!dependent&&(a===18||a%5===0))log(l,'money',`${l.year} 年的家庭账本：到账约${G.CNEngine.money(received-loanFunding)}，生活和还款约${G.CNEngine.money(expense)}。${balance>=0?'本年存下':'本年超支'}约${G.CNEngine.money(Math.abs(balance))}。`,'neutral','薪酬扣除、伴侣共同生活投入、租金、学费、照护和借款均为游戏估算，不对应真实政策或金融合同。');
     if(studying){G.CNAcademics?.year(l,log);G.CNAcademics?.beforeFinish(l,log);}
     const scheduledFinish=studying&&a===(l.flags.gradAge||22);
@@ -734,11 +745,11 @@
     return true;
   }
   function achievements(l){const all=[
-    ['first','一生的起点','完成出生，开始这一生',!!l.started],['graduate','书页翻到下一章','完成高等教育',/本科|大专|硕士/.test(l.eduDone||'')],
+    ['first','一生的起点','完成出生，开始这一生',!!l.started],['graduate','书页翻到下一章','完成高等教育',/本科|大专|专科|高职|硕士|博士/.test(l.eduDone||'')],
     ['away','去远方看看','曾经离开出生城市生活',l.trail.some(t=>t.pref!==l.birthPref||t.city!==l.birthCity)],['family','新的牵挂','迎来自己的孩子',l.kids.length>0],
-    ['buffer','手里有一点余地','曾积攒 10 万元',l.peak.savings>=100000],['home','把灯留给自己','拥有一套住房',!!l.house],
+    ['buffer','手里有一点余地','曾积攒 10 万元',l.peak.savings>=100000],['home','把灯留给自己','拥有一套住房',l.properties.length>0],
     ['hobby','日子有自己的味道','发展了至少两种兴趣',l.hobbies.length>=2],['memoir','留一页给后来的人','整理了自己的回忆',!!l.flags.memoir],
     ['note','记住这一刻','为人生写下便签',l.notes.length>0],['long','和日子慢慢相处','活到 80 岁',l.age>=80]
     ];return all.map(([id,title,text,unlocked])=>({id,title,text,unlocked}));}
-  G.CNLocal={isDependent,init,normalize,addDecisions,housing,year,contextualStory,schoolContact,academicDecisions,kindergartenYear,cityProfile,familyLabel,culture,actionOptions,act,spend,achievements};
+  G.CNLocal={isDependent,init,normalize,addDecisions,timedDecisions,housing,year,contextualStory,schoolContact,academicDecisions,kindergartenYear,cityProfile,familyLabel,culture,actionOptions,act,spend,achievements};
 })(typeof window!=='undefined'?window:globalThis);

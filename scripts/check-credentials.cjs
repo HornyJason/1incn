@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-for(const [,file] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
+for(const [,file] of fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script (?:defer )?src="([^"?]+\.js)(?:\?[^"]*)?"><\/script>/g)){
   if(['data.js','engine.js'].includes(file)||file.startsWith('cn-')&&!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(file))require(path.join(root,file));
 }
 const E=CNEngine;
@@ -82,5 +82,28 @@ const hiring=CNCareer.decisions(retained,kit)[0];
 assert.ok(hiring.options.some(o=>/学历加薪/.test(o.hint)));
 assert.ok(hiring.options.some(o=>/技能课程加薪/.test(o.hint)));
 assert.ok(hiring.options.some(o=>/学历要求 硕士/.test(o.hint)));
+const early=adult(2471839543,'');
+early.age=18;early.year=early.born.y+early.age;early.edu={stage:'work',label:'寻找新的工作',admission:{route:'training',phase:'done'}};
+early.focus='学习';early.flags.gradAge=18;
+assert.equal(CNEconomy.completedDegree(early),'初中');
+const applyKit={dec:(l,id,title,text,options)=>({id,title,text,options:options.map((option,i)=>({...option,i}))}),
+  opt:(label,hint,apply)=>({label,hint,apply}),log(){}};
+const firstWork=CNCareer.decisions(early,applyKit)[0];
+assert.equal(early.eduDone,'初中');
+assert.ok(CNCareer.offers(early).every(o=>!o.educationBonus));
+assert.ok(firstWork.options.every(o=>!/学历加薪/.test(o.hint)));
+E.resolve(early,firstWork,0);
+assert.equal(early.focus,'事业');
+assert.doesNotMatch(early.log.at(-1).t,/学历.*加薪/);
+early.focus='学习';
+CNCareer.hire(early,{title:'新的岗位',kind:'skilled',income:50000});
+assert.equal(early.focus,'学习','已有工作经历后，换工作保留自己选择的重心');
+const young=adult(2471839543,'初中','rural');
+young.age=16;young.year=young.born.y+young.age;young.edu={stage:'training',label:'初中毕业，等待就业'};
+young.flags.earlyWork=true;young.focus='学习';
+const studentJob=E.pendingDecisions(young).find(d=>d.id==='earlyJob');
+assert.ok(studentJob);
+E.resolve(young,studentJob,0);
+assert.equal(young.focus,'事业');
 console.log('400 组同条件求职的最高月薪平均值',Object.fromEntries(degreeList.map(d=>[d,Math.round(academicTotal[d]/400/12)])));
 console.log('通过学历分档、研究生岗位、九门课程的城乡报价、缓存更新、旧课程恢复与晋升帮助。');

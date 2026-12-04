@@ -152,6 +152,42 @@
     if(l.age!==1)return;
     log(l,'family',birthdays[Math.floor(draw(l,0x42445259)*birthdays.length)],'good');
   }
+  const examinations=[
+    '这阵子上楼容易喘。你进医院问了一趟，出来时把复查的日期写在了挂号单背面。',
+    '眼睛看近处总有点发花，你去医院查了视力。拿单子的时候，才发现自己已经把那行小字拿得老远。',
+    '好几天早上都觉得耳朵闷，你去医院检查。候诊时有人叫了你的号，还得旁边的人提醒一声。',
+    '肩膀夜里开始疼，换个方向睡还是醒。你抽空去门诊检查，回来把那袋一直拎上楼的水分成了两趟。',
+    '这两天站起来时，有过两回眼前发黑。去医院查完，医生让你挑个不用赶时间的早上回来复查。',
+    '手指有两节早上握不紧。检查完出来，你才又想起医生问的是哪一只手先开始疼。',
+    '嗓子哑了两个星期。医生问是一直哑着，还是早上轻一点。你想了想，才发现这几天已经没怎么开口说话。',
+    '走多几站路，脚踝就紧得难受。看完门诊，你出了医院就找了个地方坐，才把鞋带松开。',
+    '总在半夜醒过来，你去门诊说了这几天的睡觉时间。回去时才留意到常走的那条街，下午也挺安静。',
+    '上个月做完检查，医生让你再来一次。你把两张报告放在一起，回去路上还特地找了个不漏雨的塑料袋装。'
+  ];
+  const partTime=[
+    pay=>'你在学校旁边的小店替人盘货，把空着的晚上凑了几班。这学年挣了 '+pay+'，用来补生活费。',
+    pay=>'饭点过后，你去附近饭馆帮忙收桌。老板最后一次结给你工钱，你数了数，这学年一共挣了 '+pay+'，够补上一些饭钱。',
+    pay=>'附近书店周末缺人理书，你有空就去。忙完这一学年，课余挣来的 '+pay+' 拿去补生活费。',
+    pay=>'临时活动要有人摆椅子、收签到表，你去做了几次。学年末一算，这些零工挣了 '+pay+'，一并记进生活费。',
+    pay=>'课少的那几天下午，你去帮店家核订单。几笔工钱攒起来有 '+pay+'，先拿来补吃饭和出门的钱。',
+    pay=>'你接了些录入和校对的零活。晚自习结束晚了，就留到没有课的下午再做。最后挣了 '+pay+'，补进生活费。',
+    pay=>'学校附近的打印店忙的时候，你下课过去替人看一会儿店。这学年零零总总挣了 '+pay+'，都用在生活开支上。',
+    pay=>'赶着交作业的那周，你没再接新活。等空下来又替熟人帮了几回忙，这学年靠零工挣了 '+pay+'，填了生活费的缺口。',
+    pay=>'你在洗衣店替人收过几次衣服。最容易夹错的是一块送来的两件，每次接单总要多对一遍号码。这些班一共挣了 '+pay+'，补了些生活费。',
+    pay=>'附近的球场周末要人布置。赶最早那场时，你先把计分牌推出来，等用完了再搬回去。这学年拿到 '+pay+' 报酬，用来补生活费。',
+    pay=>'拍照店要装一批相框。你一边裁纸板一边把名字写到背面，收工前再按单子对一遍。这些零活挣了 '+pay+'，都用在日常开销上。',
+    pay=>'你在早餐铺帮过几次早班。有课的日子只收一会儿盘子，到点就换下围裙去学校。这学年一共挣了 '+pay+'，先拿来充饭卡。'
+  ];
+  function unused(l,prefix,pool,salt){
+    const choices=pool.map((_,index)=>index).filter(index=>!l.done[prefix+index]);
+    const index=choices.length?choices[Math.floor(draw(l,salt+l.age*137)*choices.length)]:Math.floor(draw(l,salt+l.age*137)*pool.length);
+    l.done[prefix+index]=true;
+    return pool[index];
+  }
+  const healthReminder=l=>unused(l,'checkupScene_',examinations,0x484c5431);
+  function studentJob(l,paid){
+    return unused(l,'studentWorkScene_',partTime,0x53545542)(G.CNEngine.money(paid));
+  }
   function pick(l){
     const age=l.age;
     const phase=age<3?'little':age<6?'preschool':age<9?'earlySchool':age<12?'primary':age<15?'junior':
@@ -164,5 +200,5 @@
     l.done['everyday_'+id]=true;
     return text;
   }
-  G.CNEveryday={pick,birthday,schoolStart};
+  G.CNEveryday={pick,birthday,schoolStart,healthReminder,studentJob};
 })(typeof window!=='undefined'?window:globalThis);
