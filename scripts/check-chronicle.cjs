@@ -47,4 +47,8 @@ assert.ok(trial);
 assert.doesNotMatch(campus.log[trial.logIndex].t,/屏幕|水下机器人/);
 const repeated=engine.runAuto(create(41,1949,rural),33);
 assert.ok(repeated.log.filter(entry=>entry.t.includes('食堂师傅已经开始摞椅子')).length<=1);
+const yangling=engine.runAuto(create(11334,1998,{pref:'上海市',settlement:'rural'}),26);
+assert.equal(clone(yangling).eraState.areas[0].home.city,'杨凌');
+assert.ok(!CNHousehold.validAddress({pref:'上海市',city:'杨凌',rural:false}));
+assert.ok(!clone(engine.runAuto(yangling)).alive);
 console.log('年代回顾通过，验证跨年录取、农户养老、旧校园、去重、标记定位和未播放内容隐藏。');

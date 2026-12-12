@@ -1,4 +1,4 @@
-# 十四亿分之一：中国模式 0.23.1
+# 十四亿分之一：中国模式 0.23.2
 
 [在线游玩](https://hornyjason.github.io/1incn/) · [源码仓库](https://github.com/HornyJason/1incn)
 

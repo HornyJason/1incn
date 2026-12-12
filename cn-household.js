@@ -198,7 +198,9 @@
   }
   function validAddress(home){
     const economy=G.CNEconomy;
-    return !!home&&typeof home.rural==='boolean'&&G.CN_DATA.provinces.some(p=>p.name===home.pref&&p.cities.includes(home.city))&&
+    return !!home&&typeof home.rural==='boolean'&&
+      (G.CN_DATA.provinces.some(p=>p.name===home.pref&&p.cities.includes(home.city))||
+       !home.rural&&G.CNEliteCampuses?.campuses.some(c=>c.pref===home.pref&&c.city===home.city))&&
       economy.validCountySeat(home)&&(home.town==null||economy.validTown(home));
   }
   function leaveHome(l){

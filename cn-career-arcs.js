@@ -837,8 +837,7 @@
     const number=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
     const past=v=>number(v,18,l.age);
     const text=(v,max=110)=>typeof v==='string'&&v.length>0&&v.length<=max;
-    const location=x=>x&&typeof x.rural==='boolean'&&G.CN_DATA.provinces.some(p=>p.name===x.pref&&p.cities.includes(x.city))&&
-      G.CNEconomy.validCountySeat(x)&&(!x.town||G.CNEconomy.validTown(x));
+    const location=x=>G.CNHousehold.validAddress(x);
     const caseExists=id=>typeof id==='string'&&Object.hasOwn(cases,id);
     if(!Array.isArray(s.history)||s.history.length>7||s.history.filter(row=>row&&!row.declined).length>3||s.history.some(row=>!row||!caseExists(row.id)||
       !past(row.start)||!number(row.end,row.start,l.age)||!text(row.result)||row.declined!=null&&typeof row.declined!=='boolean'))return false;
