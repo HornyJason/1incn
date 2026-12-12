@@ -7,7 +7,7 @@
     ['bus',()=> '前面一辆公交刚走，你在站牌下算下一趟要多久。旁边的人也不赶时间，指着巷口说，从这里穿过去其实少走一站。'],
     ['book',()=> '阅览室那本翻旧的书换了封皮，书脊上还留着一点原来的蓝。你翻了几页，里面夹着一张早就过期的借书条。'],
     ['stool',()=> '天快黑了，楼下几个人还在下棋。最后一盘没下完，搬凳子的人只好又坐了回去。'],
-    ['bread',()=> '经过早点铺的时候，卷帘门只拉到一半。店里的人留出一道缝，端了一屉没卖完的馒头给隔壁。'],
+    ['bread',()=> '经过早点铺的时候，门已经关上了。隔壁的人敲了两下，门里伸出一只手，递给他一屉刚蒸好的馒头。'],
     ['alley',()=> '风把墙边的纸袋吹到了路中间。骑车的人停下来，用脚把纸袋够回去，后面的人等他扶稳车才过去。'],
     ['lights',()=> '这条街新换了路灯。晚上从路口回去，刚好看见一个人蹲在灯下，把掉了的钥匙从下水篦子边捡出来。'],
     ['fruit',()=> '水果摊快收了，店主把有磕碰的几只挑到一边。一位常来的客人称走了半袋，说回去就煮糖水。'],
@@ -20,22 +20,32 @@
     ['crossing',()=> '过马路等红灯时，路口的人把自行车调了个头，给一辆推货的小车让了位置。灯转绿，他们往同一边走了几步才分开。']
   ];
   const localScenes=[
-    ['firstMeal',({here,food,who})=>`在${here}逛到饭点，你和${who}进店点了${food}。桌角有碟没拆封的筷子，老板添了一双，叫下一桌先坐。`],
+    ['firstMeal',({here,food,who})=>`在${here}逛到饭点，你和${who}进店点了${food}。才在长凳上坐下，旁边的人就把碗往里挪了挪，又腾出半个座。`],
     ['outing',({outing,who})=>`小雨刚停，你和${who}去${outing}。木凳还湿，两个人绕到能站着歇脚的地方才停下来。`,x=>!!x.outing],
     ['takeHome',({here,food})=>`${here}那家店今天收得早。你赶在落锁前买了${food}，店主把袋口松一松，说提回去路上别闷着。`],
     ['lastStall',()=> '镇上的摊子沿路排到车站前。到收摊的时候，几个摊主把空筐套着叠起来，谁也没急着把自己的三轮车开走。',x=>x.town],
     ['schoolLane',()=> '放学的那条街刚铺好一段新路，家长都站在另一边等。门口有人喊出一个名字，两排人同时转过了头。',x=>x.county]
   ];
+  const oldStreets=[
+    ['bicycle',()=> '路口有人新学骑车，脚不敢离地。教他的那个人早松了手，跟在后头跑，嘴里还喊着“我扶着呢”。'],
+    ['shave',()=> '街口理发的师傅把镜子挂在树上。一阵风来，镜子一晃，椅子上那个人也跟着歪了一下头。'],
+    ['paper',()=> '报栏前面的人半天没挪窝。后头有人着急，索性请第一排那位大声念一遍。'],
+    ['water',()=> '水房开门前，门口摆满了暖瓶。有人怕拿错，给自家的瓶把手系了根红毛线，后来这一排瓶子全系上了。'],
+    ['post',({here})=>`在${here}的邮局门口，有人拿信封问路。几个人七嘴八舌比画了半天，最后有个人说，走吧，我正好顺路。`],
+    ['winterCoat',()=> '布店在门边摆了几块布样。挑中那块蓝的以后，旁边才有人说，你看的是背面。']
+  ];
   function year(l,log) {
     const here=l.countySeat||l.city;
-    if(l.rural || l.age<6 || l.flags.cityEvent?.city===here && l.age-l.flags.cityEvent.age<3 || !l.r.chance(.22)) return;
+    if(l.rural || l.age<6 || G.CNHistory?.busy?.(l) || l.flags.cityEvent?.city===here && l.age-l.flags.cityEvent.age<3 || !l.r.chance(.22)) return;
     l.flags.cityEvent={city:here,age:l.age};
     const local=l.countySeat||l.town?null:places[here],who=G.CNSociety.companion(l);
     const roll=local?l.r():G.CNQueer.draw(l.seed,0x4c4f434c+l.age*307);
     const area={here:l.town?.name||l.countySeat||here,food:local?.[0]||G.CNLocal.culture[l.pref][1],outing:local?.[1],who,town:l.town,county:l.countySeat};
     const unseen=([key])=>!l.done['cityScene_'+key];
-    const neighborhood=streetScenes.filter(unseen);
-    const regional=localScenes.filter(row=>unseen(row)&&(!row[2]||row[2](area)));
+    const early=l.year<1985;
+    const allowed=row=>unseen(row)&&(!early||!['chair','crossing','fruit','takeHome','lastStall','outing'].includes(row[0]));
+    const neighborhood=(early?[...streetScenes,...oldStreets]:streetScenes).filter(allowed);
+    const regional=localScenes.filter(row=>allowed(row)&&(!row[2]||row[2](area)));
     const pool=[...neighborhood,...regional,...regional];
     if(!pool.length)return;
     const [key,words]=pool[Math.floor(roll*pool.length)];

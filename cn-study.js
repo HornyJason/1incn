@@ -30,15 +30,29 @@
       match:/农业|园艺|苗圃|农产|果品|农技|育苗|温室|种子|农资/,fields:['agriculture'],
       city:['园艺苗圃管护员',1.27,'本地区域苗圃'],local:['农产品分选技术员',1.21,'乡镇农产品收购点']}
   ];
-  const skillById=id=>skills.find(course=>course.id===id);
+  const vocational={
+    office:{name:'珠算和财会',project:'用算盘复核一张进货单，再把数目记进总账',city:['出纳员',1.25,'商贸公司']},
+    logistics:{name:'仓库保管和盘点',project:'清点一批货，把实收的件数和货单对好',city:['仓库保管员',1.32,'运输站'],local:['乡镇仓库保管员',1.17,'乡粮站']},
+    digital:{name:'微机录入和打字',project:'照着一页手稿录入、排版，再打出一张样稿',city:['数据录入员',1.43,'印刷厂'],local:['文印员',1.17,'镇上文印室']},
+    design:{name:'照相和暗房冲印',project:'自己调一回光，洗出一张完整的黑白照片',city:['照相馆学徒',1.31,'照相馆'],local:['冲印员',1.15,'镇上照相馆']},
+    care:{name:'生活护理',project:'跟着师傅给卧床的老人换床单',city:['护理员',1.32,'敬老院'],local:['生活护理员',1.15,'乡镇敬老院']},
+    retail:{name:'百货销售和理货',project:'清点柜台里的存货，再换一次橱窗布置',city:['百货售货员',1.32,'百货公司'],local:['售货员',1.17,'镇上商店']}
+  };
+  const earlySkills=skills.map(course=>({...course,...vocational[course.id]}));
+  const catalog=l=>l?.year<2000?earlySkills:skills;
+  const skillById=(id,l)=>{
+    const record=l?.skillCourses?.find(row=>row.id===id);
+    const courses=record&&l.born.y+record.age<2000?earlySkills:catalog(l);
+    return courses.find(course=>course.id===id);
+  };
   const recommendedSkill=(l,title=l.job?.title)=>
-    skills.find(course=>title&&course.match.test(title))||skills.find(course=>course.fields.includes(l.flags.major))||skills[0];
+    catalog(l).find(course=>title&&course.match.test(title))||catalog(l).find(course=>course.fields.includes(l.flags.major))||catalog(l)[0];
   function trainedFor(l,title){
     const mostRecent=l.skillCourses?.findLast(row=>{
-      const course=skillById(row.id);
+      const course=skillById(row.id,l);
       return course&&(course.match.test(title)||title===course.city[0]||title===course.local[0]);
     });
-    return mostRecent&&skillById(mostRecent.id);
+    return mostRecent&&skillById(mostRecent.id,l);
   }
   const completedSkill=(l,id)=>l.skillCourses?.some(row=>row.id===id);
   function finishSkill(l,course){
@@ -57,10 +71,10 @@
   }
   const ranks=['高中','大专','本科','硕士','博士'];
   function rank(l){return Math.max(0,ranks.indexOf(G.CNEconomy.completedDegree(l)));}
-  function target(l){return ranks[Math.min(4,rank(l)+1)];}
+  function target(l){return l.year<1980?'':ranks[Math.min(4,rank(l)+1)];}
   function normalize(l){normalizeSkills(l);const s=l.flags.furtherStudy;if(s&&!s.phase)s.phase='enrolled';return s;}
   function active(l){return !!normalize(l)||l.flags.studyReducedAge===l.age;}
-  function begin(l){const targetDegree=target(l);l.flags.furtherStudy={phase:'prep',startAge:l.age,examAge:l.age+1,finishAge:l.age+4,target:targetDegree};return targetDegree;}
+  function begin(l){const targetDegree=target(l);if(!targetDegree)return '';l.flags.furtherStudy={phase:'prep',startAge:l.age,examAge:l.age+1,finishAge:l.age+4,target:targetDegree};return targetDegree;}
   function year(l,log){
     const s=normalize(l);if(!s)return;
     l.flags.studyReducedAge=l.age;
@@ -74,10 +88,12 @@
     const available=G.CNHousehold.currentIncome(l),modern=!!l.edu.funding;
     const food=G.CNLocal.cityProfile(l).food;
     const daily=modern?Math.round(food*(l.edu.campus?.lodging==='commute'?8:13)/100)*100:Math.round(food*12*(l.flags.livesWithParents?.65:1));
-    const tuition=l.edu.stage==='grad'?10000:8000,rent=G.CNEducation.annualDormFee(l);
+    const entered=l.edu.funding?l.born.y+l.edu.funding.startAge:l.year;
+    const tuition=entered<1989?0:entered<1997?2200:l.edu.stage==='grad'?10000:8000,rent=G.CNEducation.annualDormFee(l);
     const support=modern?Math.min(daily,Math.round(available*.18/100)*100):Math.min(tuition+daily+rent,Math.round(available*.2));
     const tuitionSupport=modern?Math.min(tuition+rent,Math.max(0,Math.round(available*.23)-support)):0;
-    return {daily,tuition,rent,available,support,tuitionSupport,gap:Math.max(0,tuition+daily+rent-support-tuitionSupport)};
+    const gap=Math.max(0,tuition+daily+rent-support-tuitionSupport);
+    return {daily,tuition,rent,available,support,tuitionSupport,gap:entered<1989?0:gap};
   }
   function campusDecision(l,{dec,opt}){
     if(!l.alive||l.job||l.retired||l.age<18||l.age>=(l.flags.gradAge||22)||
@@ -103,6 +119,13 @@
   }
   function settleCampus(l,studying,cost,support,log){
     const result={campusPay:0,campusGrant:0};
+    if(studying&&(l.edu.funding?l.born.y+l.edu.funding.startAge:l.year)<1989){
+      result.campusGrant=Math.max(0,cost-support);
+      if(l.age===l.edu.funding?.startAge+1&&!G.CNHistory?.busy?.(l)){
+        log(l,'school','这学年免学费。'+(result.campusGrant?'家里寄来的钱还差一点，学校发的伙食补助刚好补上。':'你领到一沓饭票，小心数好，夹进了课本。'));
+      }
+      return result;
+    }
     const id=l.done.campusRetry?'campusRetry':'campusPlan';
     if(!l.done[id]||l.done[id+'Settled'])return result;
     const choice=l.choices.find(c=>c.id===id);
@@ -132,5 +155,5 @@
       opt('查看结果','',l=>{const pass=l.r.chance(Math.min(.85,.25+l.stats.know*.006+rank(l)*.035));l.flags.studyReducedAge=l.age;if(!pass){delete l.flags.furtherStudy;return '这次没能进入录取名单。你收好复习资料，先把工作和生活安顿下来；以后还可以再试。';}s.phase='enrolled';s.finishAge=l.age+3;return `你被${s.target}阶段的非全日制学习项目录取了。接下来三年继续半工半读，完成课程和毕业要求后才能取得新的学历。期间工作收入按原岗位的七成领取。`;})
     ])];
   }
-  G.CNStudy={skills,skillById,recommendedSkill,trainedFor,completedSkill,finishSkill,skillCost,rank,target,normalize,active,begin,year,decisions,settleCampus,studentBudget};
+  G.CNStudy={skills,catalog,skillById,recommendedSkill,trainedFor,completedSkill,finishSkill,skillCost,rank,target,normalize,active,begin,year,decisions,settleCampus,studentBudget};
 })(typeof window!=='undefined'?window:globalThis);

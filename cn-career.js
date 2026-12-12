@@ -12,7 +12,7 @@
   }
   const civil=l=>!!l.job&&(l.job.sector==='civil'||/基层公共服务|公务员/.test(l.job.title));
   const educated=l=>['大专','本科','硕士','博士'].includes(G.CNEconomy.completedDegree(l));
-  const canSitCivil=l=>educated(l)&&!G.CNCareerArcs?.conviction(l);
+  const canSitCivil=l=>l.year>=1994&&educated(l)&&!G.CNCareerArcs?.conviction(l);
   const floor=l=>G.CNEconomy.profile(l).minMonthly*12;
   function startSearch(l,delay=0){const e=normalize(l);e.searchCount=(e.searchCount||0)+1;delete e.searchStopped;e.search={uid:e.searchCount,since:l.age,availableAge:l.age+delay,kind:l.job?.kind||(/本科|硕士/.test(l.eduDone||l.flags.degree||'')?'college':'skilled'),previousIncome:l.income,round:0};return e.search;}
   function leave(l,delay=0,reason='resign'){
@@ -29,7 +29,7 @@
       ['jhs','hs','voc','training','univ','college','grad'].includes(l.edu.stage));
     if(firstFromSchool&&l.focus==='学习')l.focus='事业';
     l.income=offer.sector==='self'?Math.max(0,offer.income):Math.max(floor(l),offer.income);
-    l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[l.income]};
+    l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[l.income],...(offer.unitHousing?{unitHousing:true}:{})};
     l.edu.stage='work';l.edu.label='工作';l.flags.flexible=offer.sector==='self';
     const e=normalize(l);e.search=null;delete e.searchStopped;
     l.jobHist.push({age:l.age,title:offer.title,income:l.income});
@@ -67,6 +67,7 @@
     l.flags.lastPromotionAge=l.age;
   }
   function canLayOff(l){
+    if(l.year<2008)return false;
     return l.job&&!civil(l)&&!l.retired&&!l.flags.flexible&&!G.CNCareerArcs?.controlsEmployment(l)&&
       (l.flags.lastPromotionAge==null||l.age-l.flags.lastPromotionAge>=3);
   }
@@ -109,12 +110,13 @@
       roll<freeze?1:1+cap(r.norm(expectedGrowth,.01*scale),0,ceiling);
     const catchup=old<region.wage*.65&&factor>1?1+.006*localRate*stage:1;
     const shock=l.flags.workShock?.age===l.age?l.flags.workShock.factor:1;
-    l.income=Math.round(Math.max(floor(l),old*factor*catchup*shock));
+    const adjusted=G.CNEras?.salaryChange(l,factor*catchup)??factor*catchup;
+    l.income=Math.round(Math.max(floor(l),old*adjusted*shock));
     l.job.salaryHistory.push(G.CNEconomy.earned(l));if(l.job.salaryHistory.length>12)l.job.salaryHistory.shift();
     const change=l.income-old,percent=Math.round(100*Math.abs(change)/Math.max(1,old));
     const comparison='月薪折合 '+money(old/12)+' → '+money(l.income/12)+'（'+(change<0?'−':'+')+percent+'%）。';
     if(l.income<old*.98){
-      const reasons=l.flags.flexible?['订单少了，几位老客户也推迟了采购。','这一年有几次活谈到一半就停了，留下几个空闲月份。']:
+      const reasons=l.year<1990?[l.rural?'今年分到手的钱比去年少。':'年底核算，实发的工钱比去年少了一些。']:l.flags.flexible?['订单少了，几位老客户也推迟了采购。','这一年有几次活谈到一半就停了，留下几个空闲月份。']:
         ['市场转弱，单位调减了奖金和绩效。','几笔订单没能落实，年度奖金比原先预计的少。','单位重新核算项目成本，全年到账比预算低了一些。'];
       const reason=reasons[Math.floor(G.CNQueer.draw(l.seed,0x57414700+l.age)*reasons.length)];
       log(l,'work',reason+comparison,'bad');
@@ -172,7 +174,7 @@
       ...(internshipBonus?{internshipBonus}:{}),...(trainingBonus?{trainingBonus,trainingName:training.name}:{})};
   }
   function addTrainingOffer(l,rows,local){
-    const record=l.skillCourses?.at(-1),course=record&&G.CNStudy.skillById(record.id);
+    const record=l.skillCourses?.at(-1),course=record&&G.CNStudy.skillById(record.id,l);
     if(!course||rows.some(row=>[course.city[0],course.local[0]].includes(row.job[0])||course.match.test(row.job[0])))return;
     const i=rows.findLastIndex(row=>!row.matched&&!row.required&&!row.internship&&!row.referral&&!row.network);
     if(i<0)return;
@@ -227,6 +229,20 @@
       matched:false,required:degree};
   }
   const internshipSource=p=>p.strong?'凭专业实习作品应聘':'凭假期实习证明应聘';
+  function quoteRows(market,rows,random,references,local){
+    const offers=rows.map((row,id)=>({
+      id,title:row.job[0],kind:row.kind,matched:local?!!row.matched:row.matched,
+      ...(row.required?{required:row.required}:{}),
+      company:row.referral||row.company||(row.network?'熟人推荐 · '+(row.job[2]||'本地岗位'):row.job[2]||'本地用人单位')
+    }));
+    G.CNEras?.adaptOffers(market,offers,market,references);
+    for(const offer of offers){
+      const row=rows[offer.id];
+      const adjusted=offer.title===row.job[0]?row:{...row,job:[offer.title,G.CNEras.jobFactor(offer,local)]};
+      Object.assign(offer,offerPay(market,adjusted,random));
+    }
+    return offers;
+  }
   function localOffers(l,r,major,matched,social,references){
     const openings=(l.town?townOpenings:villageOpenings).slice();
     const rows=[];
@@ -252,15 +268,17 @@
     }
     addTrainingOffer(l,rows,true);
     addReferrals(rows,references);
-    return rows.map((row,id)=>({id,title:row.job[0],kind:row.kind,matched:!!row.matched,
-      ...offerPay(l,row,r),company:row.referral||row.company}));
+    return quoteRows(l,rows,r,references,true);
   }
   function offers(l){
     const e=normalize(l),s=e.search,inPlace=!l.flags.campusJobCity,village=l.rural&&inPlace,town=l.town&&inPlace;
     const jobMarket=inPlace?l:{...l,city:l.flags.campusJobCity,rural:false,countySeat:null,town:null};
     const degree=G.CNEconomy.completedDegree(l);
     const arc=G.CNCareerArcs;
-    const references=[...(arc?.referrals(l,jobMarket)||[]),...(G.CNFollowups?.referrals(l,jobMarket)||[])];
+    const references=[...(arc?.referrals(l,jobMarket)||[]),...(G.CNFollowups?.referrals(l,jobMarket)||[]),
+      ...(G.CNPursuits?.referrals(l,jobMarket)||[]),...(G.CNPeople?.referrals(l,jobMarket)||[]),
+      ...(G.CNEras?.referrals(l,jobMarket)||[]),...(G.CNThreads?.referrals(l,jobMarket)||[]),...(G.CNHistory?.referrals?.(l,jobMarket)||[])];
+    references.sort((a,b)=>Number(b.scope==='return')-Number(a.scope==='return')||b.age-a.age);
     const market=[village?'village-v5':town?'town-v3':'city-v5',degree,l.skillCourses?.at(-1)?.id,
       jobMarket.pref,G.CNEconomy.locationName(jobMarket),...references.map(r=>arc?.referenceKey(r)??r.title+'|'+r.age)].join('|');
     if(s.offersAge===l.age&&s.offers&&s.market===market)return s.offers;
@@ -322,9 +340,8 @@
     }
     addTrainingOffer(l,rows,false);
     addReferrals(rows,references);
-    s.offers=rows.map((row,i)=>({id:i,title:row.job[0],kind:row.kind,matched:row.matched,
-      ...(row.required?{required:row.required}:{}),...offerPay(jobMarket,row,r),
-      company:row.referral||(row.network?'熟人推荐 · '+(row.job[2]||'本地岗位'):row.job[2]||'本地用人单位')}));s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
+    s.offers=quoteRows(jobMarket,rows,r,references,false);
+    s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
   }
   function prepareExam(l){if(G.CNCareerArcs?.conviction(l))return '本局的招录记录暂不接受这次报名。';const hadJob=!!l.job,e=normalize(l);l.savings-=3000;l.job=null;l.income=0;l.edu.stage='work';l.edu.label='全职备考';l.flags.flexible=false;e.search=null;e.gov={startAge:l.age,resultAge:l.age+1};return `${hadJob?'你办好离职手续，':''}你花了 3,000 元准备资料与课程，开始全职备考。这一年没有工作收入，考试结果明年公布。`;}
   function decisions(l,{dec,opt,log}){
@@ -345,7 +362,8 @@
           opt('先在本地继续找工作','继续查看本地岗位',()=>{delete e.parentCheck;if(!e.search)startSearch(l);return '你说想先看看本地招聘，家里人答应等你确定以后再聊。';},3),
           opt('先休整一下，想清楚再说','保留现有求职安排',()=>{delete e.parentCheck;l.stats.happy+=3;return '你说明最近需要一点时间。电话那头说，有了想法随时打来。';})];
         if(canSitCivil(l))opts.push(opt('留一年全职准备考公','备考花费 3,000 元',()=>{delete e.parentCheck;return prepareExam(l);}));
-        const d=dec(l,'jobParent_'+call.age+'_'+call.id,'工作变动以后，家里打来了电话',
+        const d=dec(l,'jobParent_'+call.age+'_'+call.id,l.year<1994?'家里问起工作的事':'工作变动以后，家里打来了电话',
+          !canSitCivil(l)?'听说原来的工作不做了。下一份有着落吗？需不需要我们也帮你打听一下？':
           call.reason==='layoff'?'我听说你们公司在裁人，你那边还好吧？手头要是撑得住，要不要看看今年招考的岗位？':'你不是说辞职了吗？这回想接着找，还是留几个月试试考公？',opts);
         d.presentation={kind:'call',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[d.text,'你先跟我说说你的打算。']};
         return [d];
@@ -356,6 +374,10 @@
       if(l.edu.stage==='univ'&&!l.done.postgrad)return null;
       const graduate=['univ','college','grad'].includes(l.edu.stage)&&l.edu.funding?.outcome!=='unfinished';
       l.eduDone=(graduate?l.flags.degree:'')||G.CNEconomy.completedDegree(l);
+      if(graduate&&l.year<1990){
+        const placement=G.CNEras?.placement(l,{dec,opt});
+        if(placement)return placement;
+      }
       if(graduate&&l.edu.campus?.lodging==='commute'&&(l.rural||l.town)){
         // 仍住在村里，第一轮投递覆盖通学城市。入职不用强制搬家。
         l.flags.campusJobCity=l.edu.campus.city;
@@ -395,15 +417,20 @@
       },3);
     });
     if(l.age<=35&&canSitCivil(l))options.push(opt('全职准备考公','花费 3,000 元；停止工作，明年公布结果',l=>prepareExam(l)));
-    if(!l.done['jobMove_'+l.age])options.push(opt('换去大城市，重新找工作','搬迁安置费 3,000 元；到当地后继续应聘',l=>{l.done['jobMove_'+l.age]=true;const choices=[['北京市','北京'],['上海市','上海'],['广东省','深圳']].filter(p=>p[1]!==l.city),p=l.r.pick(choices);l.savings-=3000;relocate(l,...p);return `你拖着行李来到${p[1]}，先找到住处。工作还没有着落，需要在这里重新应聘。`;}));
-    options.push(opt('先休整，明年再找',l.job?'保留目前的工作':'保留简历，暂不入职',l=>{s.availableAge=l.age+1;return '你先停下这一轮投递，给自己一点休整时间。明年再继续找合适的岗位。';},2));
+    if(l.year>=1990&&!l.done['jobMove_'+l.age])options.push(opt('换去大城市，重新找工作','搬迁安置费 3,000 元；到当地后继续应聘',l=>{l.done['jobMove_'+l.age]=true;const choices=[['北京市','北京'],['上海市','上海'],['广东省','深圳']].filter(p=>p[1]!==l.city),p=l.r.pick(choices);l.savings-=3000;relocate(l,...p);return `你拖着行李来到${p[1]}，先找到住处。工作还没有着落，需要在这里重新应聘。`;}));
+    options.push(opt('先休整，明年再找',l.job?'保留目前的工作':'暂时不去报到',l=>{
+      s.availableAge=l.age+1;
+      return '你把招工的事先放下，明年再去看看还有哪些岗位。';
+    },2));
     options.push(opt(l.job?'保留现在的工作，以后不再找':'停止求职，以后不再找',
       '以后由你从「生活安排 → 工作迁居」主动开启求职',()=>{
         e.search=null;e.searchStopped=true;
         if(!l.job)l.edu.label='暂不求职';
-        return l.job?'你收起简历，留在目前的岗位。':'你撤下了简历，先按目前的生活安排过。';
+        return l.job?'你决定留在原来的岗位。':'你决定先不找工作了。';
       },.25));
-    return [dec(l,id,'看看正在招聘的岗位','你手上有几份'+workCity+'的录用意向。单位和工资都列在下面，答应了就可以约入职时间。',options)];
+    return [dec(l,id,l.year<1990?'招工栏上贴了新告示':'看看正在招聘的岗位',l.year<1990?
+      '你把'+workCity+'几家单位的招工条件抄回家，逐条看自己能做哪样。':
+      '你手上有几份'+workCity+'的录用意向。单位和工资都列在下面，答应了就可以约入职时间。',options)];
   }
   function requestSearch(l){
     const e=normalize(l);if(!l.alive||l.age<18||l.retired||G.CNCareerArcs?.confined(l)||e.gov||l.edu.admission&&l.edu.admission.phase!=='done'||['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||99))return {ok:false,message:'现在暂不适合开始求职。'};

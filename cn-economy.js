@@ -69,7 +69,8 @@
     if(sameLocation(l,dest)||(onCampus&&!localCountyMove(l,dest)))return null;
     return dest;
   }
-  const moveCost=(l,to)=>Math.round((localCountyMove(l,to)?600:1800)+profile(to).rent*2+(to.returnHome&&l.pref!==to.pref?600:0)-((l.car||l.spouse?.maritalCar)?(localCountyMove(l,to)?250:650):0));
+  const atLocation=(l,to)=>({...to,age:l.age,year:l.year,eraState:l.eraState});
+  const moveCost=(l,to)=>Math.round((localCountyMove(l,to)?600:1800)+profile(atLocation(l,to)).rent*2+(to.returnHome&&l.pref!==to.pref?600:0)-((l.car||l.spouse?.maritalCar)?(localCountyMove(l,to)?250:650):0));
   function moveSupport(l,to,cost){
     if(!to.returnHome||!(l.fam.father.alive||l.fam.mother.alive))return 0;
     return Math.min(Math.max(0,cost-Math.max(0,l.savings)),Math.floor((l.fam.estate?.cash||0)*.1));
@@ -89,7 +90,14 @@
       : town?{rent:Math.min(big?1200:center?800:620,Math.round(rent*.7)),food:big?1430:center?1250:1060,tier:'镇区',homePrice:big?1040000:center?740000:490000}
       : rural?{rent:Math.min(big?1070:center?690:490,Math.round(rent*.56)),food:big?1340:center?1130:975,tier:big||center?'城市周边乡村':'乡村',homePrice:big?890000:center?610000:420000}
       : {rent,food,tier:big?'大城市':center?'区域中心城市':'普通城市',homePrice:big?3200000:center?1400000:780000};
-    return {minMonthly,wage,averageMonthly:Math.round(wage*1.8/12),...prices};
+    const rates=G.CNEras?.rates(l);
+    if(rates){
+      prices.rent=Math.round(prices.rent*rates.rent);
+      prices.homePrice=Math.round(prices.homePrice*rates.housing);
+      prices.food=Math.round(prices.food*rates.daily);
+    }
+    const localWage=Math.round(wage*(rates?.wage??1));
+    return {minMonthly:Math.round(minMonthly*(rates?.floor??1)),wage:localWage,averageMonthly:Math.round(localWage*1.8/12),...prices};
   }
   function completedDegree(l){
     const inSchool=['univ','college','grad'].includes(l.edu.stage)&&l.edu.funding?.outcome!=='completed';
@@ -127,8 +135,8 @@
   function earned(l){
     if(!l.job||l.retired)return Math.round(l.income);
     const studyFactor=G.CNStudy.active(l)?.7:1;
-    return Math.round(l.income*studyFactor*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1)*(G.CNCareerArcs?.workPayFactor(l)??1));
+    return Math.round(l.income*studyFactor*(G.CNHistory?.payFactor?.(l)??1)*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1)*(G.CNCareerArcs?.workPayFactor(l)??1));
   }
   const takeHome=l=>Math.round(earned(l)*(l.job&&!l.retired?.9:1));
-  G.CNEconomy={profile,address,birthAddress,validTown,parentAddress,completedDegree,payQuote,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport,rentSource};
+  G.CNEconomy={profile,address,atLocation,birthAddress,validTown,parentAddress,completedDegree,payQuote,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport,rentSource};
 })(typeof window!=='undefined'?window:globalThis);

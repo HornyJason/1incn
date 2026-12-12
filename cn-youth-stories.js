@@ -81,7 +81,41 @@
           '拿样册和原图对一遍，找漏掉的人','你让最后一排的合照多打一张放大样。店员把钱结给你，也留了一个长期接册子的电话。','图文店校样员','design']]
     ]
   };
-  const all=Object.values(stories).flat();
+  const earlier={
+    town:[
+      ['telegraph','电报上少了一个字','邮局门口有人写电报，怕多花钱，省了又省。你念给他听，念到“明到站”，才发现没写几点。',
+        ['把到站的时辰写清楚','know','你拿废信封试了两遍。省去一个称呼，正好把钟点填上。','写作与校对'],
+        ['问清要谁来接，再替他念一遍','social','听到“东站”两个字，他一拍脑门，说对了，家里人最容易跑错车站。'],
+        ['当年邮局那位师傅记得你字写得清楚。站里积了好些退信，要人照着旧地名抄一份新地址。',
+          '去邮局帮两天，照街巷分开抄','信分到最后一捆，师傅拿来一本写满旧巷名的小本子。有两条街，连他都没听说过。','邮局分拣员','transport']],
+      ['clothRoll','布头上多出半尺','供销社要给布头标尺寸。两个人一人拽一头，量出来的数回回都差一点。',
+        ['请售货员教你怎么量','know','师傅把布摊平，手背轻轻抹一遍。你又试了一回，原来是自己把布扯得太紧。','服装裁剪'],
+        ['请两个人换一头再量','social','换了个位置，布边卷起来那一小截就露出来了。']]
+    ],
+    rural:[
+      ['husk','晒场的两行字叫雨抹花了','雨点落下来，大伙儿忙着把谷子装袋。两家用的都是麻袋，写在地上的姓已经看不清。',
+        ['问清各家袋口的记号','know','一家缝红线，另一家打两个结。你拿根树枝在地上划一道，分开摆好了。','记账'],
+        ['叫两家都来认一认','social','有个袋子两家都不认。一抬头，隔壁的大娘正站在门口数自己少了几袋。'],
+        ['当年一起收谷子的人捎来口信。粮站收粮，来不及把每户的斤两抄到簿子上，问你能不能搭把手。',
+          '去粮站帮忙过两天秤','你一边报数，一边把木牌递过去。那天下午没弄混过一袋粮。','粮站记账员','accounting']],
+      ['reed','晒席子的日子','邻居在院里挑芦苇编席子。你拿了一根最粗的过去，她却挑了根细的，让你摸摸看。',
+        ['照着她的手势压一排席边','know','你头一排压得太死。拆开重编，总算能顺着纹路把席子卷起来了。','编织手艺'],
+        ['把几个小伙伴叫来帮忙挑','social','你们按长短理好。剩下的短芦苇，邻居给你们一人编了只小船。']]
+    ],
+    city:[
+      ['paint','黑板报上还缺一行字','一首诗抄到最后，黑板边上只剩两指宽。负责出板报的同学拿着板擦问你，是擦哪一块？',
+        ['把题目挪到旁边，腾出一行','know','你先在纸上排了一回。搬到黑板上，末尾还够写下作者的名字。','版面设计'],
+        ['去找老师借块小黑板','social','老师顺手又给了几根彩色粉笔，路过的同学也留下来添了两朵花。'],
+        ['当年出黑板报的同学在印刷厂干活，厂里要排一份戏单，正缺个细心的人。',
+          '到厂里帮两天，核对戏名和人名','一行字排了两遍，原来两位演员的名字只差一个偏旁。排字师傅拆开一支新铅笔送给你。','印刷厂校对员','design']],
+      ['record','下课音乐只响了半截','广播室借来一张唱片，放到中间就重复同一句词。值日生慌了，喊你进去想想办法。',
+        ['翻节目单，找另一面能放的曲子','know','换了面，操场上有人跟着吹起口哨。结束时，你把曲名也记下来了。','音乐欣赏'],
+        ['先跟大家报一报明天的值日名单','social','念到最后一个名字，操场那头远远传过来一声“到”。']]
+    ]
+  };
+  const since={minibus:1985,photo:1985,blackout:1995,orderSlip:1995,shop:1995,seedTags:1995,
+    print:1995,court:1990,library:1995,soundCheck:1990,rehearsal:2012,pictureFix:2012};
+  const all=[...Object.values(stories),...Object.values(earlier)].flat();
   function decisions(l,{dec,opt}){
     const starting=l.choices.find(c=>c.id.startsWith('afterSchool_'));
     if(!starting&&!l.done.workshopDoor&&l.age>=13&&(l.age<=16||l.age===17&&['hs','voc'].includes(l.edu.stage))){
@@ -89,7 +123,9 @@
       if(!l.flags.afterSchoolOpening&&draw(l,0x594f5554)>=(l.town?.88:.78))return null;
       const due=l.flags.afterSchoolOpening?14:draw(l,0x594f5555)<.35?13:14;
       if(l.age<due)return null;
-      const local=stories[l.town?'town':l.rural?'rural':'city'];
+      const place=l.town?'town':l.rural?'rural':'city';
+      const local=stories[place].filter(([key])=>l.year>=(since[key]||0));
+      if(l.year<1995)local.push(...earlier[place]);
       const [key,title,text,study,together]=local[Math.floor(draw(l,0x594f5556)*local.length)];
       return [dec(l,'afterSchool_'+key,title,text,[
         opt(study[0],'知识 +5，留下兴趣「'+study[3]+'」',()=>{
@@ -109,17 +145,18 @@
     const samePlace=home?G.CNEconomy.sameLocation(l,home):G.CNEngine.sameHome(l);
     const earliest=home?(l.edu.campus?21:19)+Math.floor(draw(l,0x594f5557)*3):21;
     if(l.age<earliest||!follow||!samePlace||townStory!==!!l.town||ruralStory!==!!l.rural)return null;
-    const [text,label,result,title,field]=follow,pay=480;
+    const [text,label,result,title,field]=follow,pay=Math.round(480*(G.CNEras?.rates(l)?.wage??1));
+    const early=l.year<1995;
     const options=[
-      opt(label,'工钱 480 元，留下本地求职作品，知识 +4',()=>{
+      opt(label,'工钱 '+pay+(early?' 元，认识本地师傅，知识 +4':' 元，留下本地求职作品，知识 +4'),()=>{
         l.stats.know+=4;l.savings+=pay;
         const f=l.finances;if(f?.year===l.year){f.sideJobs=(f.sideJobs||0)+pay;f.balance+=pay;}
         l.flags.projectExperience={...G.CNEconomy.address(l),age:l.age,title,field,village:!!l.rural};
-        return result+'这次做完，你收到 480 元。';
+        return result+'这次做完，你收到 '+pay+' 元。';
       },2),
-      opt('手上有安排，这次先不接','留出周末，心情 +3',()=>{l.stats.happy+=3;return '你提前回了话，免得对方留着位置等你。';})
+      opt('手上有安排，这次先不接','留出空闲，心情 +3',()=>{l.stats.happy+=3;return '你提前回了话，免得对方留着位置等你。';})
     ];
-    if(['univ','college'].includes(l.edu.stage)&&l.flags.major===field&&l.age<(l.flags.gradAge||22)&&!l.flags.internship?.strong){
+    if(!early&&['univ','college'].includes(l.edu.stage)&&l.flags.major===field&&l.age<(l.flags.gradAge||22)&&!l.flags.internship?.strong){
       options.splice(1,0,opt('问暑假能不能跟着做一个月','实习津贴 1,800 元，将来可凭实习应聘',()=>{
         const {city,pref}=l;
         l.flags.internship={age:l.age,title,field,city,pref};
@@ -132,11 +169,11 @@
   }
   const townLife={
     baby:['家人推着你去镇街买豆腐，回家时车兜里多了一把别人送的小葱。','傍晚县里的末班车进站。听到喇叭声，你先往门口爬了几步。'],
-    child:['放学以后，快递点还开着。柜台阿姨知道你家是哪栋，先让你把书包放一边。','下雨放学，你和同学在文具店外面等。店主拉长了门口的遮雨篷，街上刚好容得下两排人。'],
-    teen:['同学家住后头村里，周末要等赶集车才出来。你们把排练约到集日，散场还能一起吃面。','夜里穿过镇街时，最晚亮着的是药房和小超市。你特意绕了两步，走有灯的那边。'],
+    child:['镇上的邮局要关门了。柜台里的阿姨喊住你，从格子里抽出一封信，叫你顺路捎回家。','下雨放学，你和同学在文具店外面等。店主拉长了门口的遮雨篷，街上刚好容得下两排人。'],
+    teen:['同学家住后头村里，赶集那天才会来镇上。你们把排练约到集日，散场还能一起吃面。','夜里穿过镇街时，最晚亮着灯的是药铺。你特意绕了两步，走有灯的那边。'],
     young:['镇里加工厂交班时，卖盒饭的摊子要排一会儿。早点来的邻居替你留了一份。','你等县里的车回来。司机一开口就问你家附近那段路修好没有。'],
-    adult:['县里下来做流动体检，在镇广场停两天。你给住在老街的人发了消息，请他们带上上次的报告。','镇街新画了一排停车线。逢集那天，你第一次能领着孩子从中间走过去。'],
-    old:['你在卫生院取完常用的药，顺路在镇街坐了一会儿。对面摆摊的人已经会替你留把矮凳。','县城往回的车改了发车点。年轻邻居把接你的地方拍了张照片，开车前还打电话确认你看得清。']
+    adult:['县医院的医生来镇上坐两天。你沿老街走了一趟，到几户相熟的人家门口说了一声。','镇街新划了一道白线。逢集那天，沿街的竹筐摆得齐，买菜的人能并排走了。'],
+    old:['你在卫生院取完常用的药，顺路在镇街坐了一会儿。对面摆摊的人已经会替你留把矮凳。','县城往回的车改了发车点。年轻邻居在纸上画了张图，连拐弯处那家卖鞋的铺子都画进去了。']
   };
   G.CNYouthStories={decisions,townLife};
 })(typeof window!=='undefined'?window:globalThis);

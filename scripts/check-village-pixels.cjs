@@ -44,4 +44,48 @@ assert.deepEqual([...highlight],[1]);
 now=6700;a.draw(life,now);assert.equal(highlight.size,0,'场景结束后清理高亮');
 const clerk={...life,job:{title:'企业职员'},year:1941,flags:{heieki:{alive:true}}};
 assert.equal(ctx.CN_PIXEL.pixelChar(clerk),ctx.CN_PIXEL.pixelChar({...clerk,year:2026,flags:{}}));
-console.log('像素场景回归通过：农村照护、随迁进城、职业画面、真实时间线高亮、婴儿出生和当代服装。');
+ctx.CNPlayback.finish(life);
+const rects=[];
+g.fillRect=function(x,y,w,h){rects.push({x,y,w,h,c:this.fillStyle});};
+function event(year,t,label,c='story'){
+  life.year=year;
+  life.log.push({age:life.age,year,c,t});
+  now+=1100;a.update(life);rects.length=0;now+=100;a.draw(life,now);
+  assert.equal(nodes['#pxLabel'].textContent,label);
+}
+function meal(bowls,bottles){
+  for(const width of [172,225,320,710]){
+    cv.parentElement.clientWidth=width;
+    now++;rects.length=0;a.draw(life,now);
+    assert.equal(rects.filter(r=>r.c==='#86aac5').length,bowls);
+    assert.equal(rects.filter(r=>r.c==='#e8b94a'&&r.w===4).length,bottles);
+    const table=rects.find(r=>r.c==='#b08a5a'&&r.h===4);
+    const people=rects.slice(rects.findIndex(r=>r.c==='rgba(43,38,32,.18)')+1);
+    assert.ok(people.length);
+    assert.ok(people.every(r=>r.x>=0&&r.x+r.w<=table.x),'窄屏人物不挡住饭桌');
+  }
+}
+event(2055,'晚上回家吃饭。','开饭了');
+meal(1,1);
+life.partner={name:'小赵',sex:'M'};meal(1,1);
+life.spouse=life.partner;life.partner=null;meal(2,1);
+life.age=34;meal(3,0);
+life.flags.livesWithParents=true;meal(5,0);
+life.fam.separation={primary:'mother'};meal(4,0);
+life.age=53;meal(3,0);
+life.kids[0].id='kid';life.flags.livingWithChild={id:'kid'};meal(4,0);
+life.kids[0].grandchild={name:'亮亮',sex:'M',birthAge:53};meal(4,1);
+life.kids[0].alive=false;meal(3,0);
+life.job={title:'会计'};
+event(1970,'你去厂里上班。','翻账本','work');
+event(1970,'东方红一号发射成功','听广播');
+event(1975,'听收音机。','听广播');
+event(1976,'你举着一把冰棍去找卖冰棍的人。','冰棍摊');
+event(1977,'水井旁边，空地上要放露天电影。','露天电影');
+assert.ok(rects.some(r=>r.c==='#f5edcf'),'放映队挂了银幕');
+event(1982,'邻居家搬来一台黑白电视。','黑白电视');
+event(1983,'中央电视台首届春节联欢晚会播出','黑白电视');
+event(1987,'电视剧《红楼梦》播出','黑白电视');
+event(1988,'你借来一盒磁带。','听磁带');
+event(1962,'这回没听过磁带。','聊聊天');
+console.log('像素场景回归通过：农村照护、随迁进城、职业画面、时间线、同住家人和年代场景。');

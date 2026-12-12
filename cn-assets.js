@@ -42,11 +42,17 @@
   }
   const canFinance=(l,q,use)=>q.years>=5&&Math.ceil(q.annualPayment/12)<=monthlyMortgageRoom(l,use,q.rooms);
   function canOfferHousing(l){
+    if(G.CNEras?.access(l).housing===false)return false;
     if(l.age<42||l.age>=65||l.retired||l.income<=0||l.house||l.properties.length>=5)return false;
     const q=quote(l);
     return l.savings>=q.down+q.fees&&canFinance(l,q,'self');
   }
-  function options(l){normalize(l);return {houses:Object.keys(homes).map(size=>({size,name:homes[size].name,cash:quote(l,size,'cash'),loan:quote(l,size,'loan')})),cars};}
+  function options(l){
+    normalize(l);
+    const access=G.CNEras?.access(l);
+    const houses=access?.housing===false?[]:Object.keys(homes).map(size=>({size,name:homes[size].name,cash:quote(l,size,'cash'),loan:quote(l,size,'loan')}));
+    return {houses,cars:access?.car===false?[]:cars};
+  }
   function record(l,kind,text,delta,log){
     l.assetHistory.push({age:l.age,year:l.year,kind,text,delta});l.savings=Math.round(l.savings+delta);
     if(l.finances?.year===l.year){const f=l.finances;if(delta<0){f.assetOut=(f.assetOut||0)-delta;f.expense-=delta;}else f.assetIn=(f.assetIn||0)+delta;f.balance+=delta;}
@@ -56,6 +62,7 @@
     normalize(l);if(!l.alive||l.age<18)return {ok:false,message:'成年后可以管理自己的资产。'};
     const fail=message=>({ok:false,message});
     if(action==='buyHome'){
+      if(G.CNEras?.access(l).housing===false)return fail('当地还没有面向个人的商品房可选。');
       if(l.properties.length>=5)return fail('最多同时持有 5 套房产。');
       if(!Object.hasOwn(homes,args.size)||!['cash','loan'].includes(args.mode)||!['self','rent'].includes(args.use))return fail('请选择有效的购房方案。');
       const q=quote(l,args.size,args.mode);if(args.mode==='loan'&&q.years<5)return fail('该年龄仅支持全款购房。');
@@ -86,6 +93,7 @@
       }else if(p.use==='self')l.flags.livesWithParents=false;
       p.use=args.use;record(l,'useHome',`你将${G.CNEconomy.locationName(p)}的${p.name}改为${{self:'自住',rent:'出租',vacant:'空置'}[args.use]}${args.use==='rent'?'，租金将从下一年开始结算':''}。`,0,log);
     }else if(action==='buyCar'){
+      if(G.CNEras?.access(l).car===false)return fail('这一带还买不到家用汽车。');
       if(l.car)return fail('已有一辆车，请先卖掉再更换。');const c=cars.find(c=>c.id===args.id);if(!c)return fail('请选择一辆车。');
       if(l.savings<c.price)return fail('存款不足以全款购车。');l.car={...c,value:c.price,purchasePrice:c.price,purchaseYear:l.year};
       record(l,'buyCar',`你买了一辆${c.name}，花费${money(c.price)}。之后每年会结算用车费用和折旧。`,-c.price,log);
@@ -99,16 +107,17 @@
     const principal=loan.yearsLeft<=1?loan.balance:Math.min(loan.balance,Math.max(0,loan.annualPayment-interest));
     return {principal,interest,total:principal+interest};
   }
-  const monthlyRent=p=>G.CNHousehold.rentalPrice(p,homeRooms(p));
+  const monthlyRent=(p,l)=>G.CNHousehold.rentalPrice(l?G.CNEconomy.atLocation(l,p):p,homeRooms(p));
   function year(l){
     normalize(l);let rentalIncome=0,propertyCost=0,valueChange=0;
     for(const p of l.properties){
       const old=p.value;
-      p.value=Math.round(cap(old*cap(l.r.norm(1.01,.07),.82,1.18),p.purchasePrice*.2,p.purchasePrice*5));
+      const local=G.CNEras?.homeChange(l,p)??1;
+      p.value=Math.round(cap(old*cap(l.r.norm(1.01,.07),.82,1.18)*local,p.purchasePrice*.2,p.purchasePrice*5));
       valueChange+=p.value-old;
       propertyCost+=Math.round(p.value*.003);
       if(p.use==='rent'){
-        rentalIncome+=Math.round(monthlyRent(p)*12*(l.r.chance(.12)?.5:.92));
+        rentalIncome+=Math.round(monthlyRent(p,l)*12*(l.r.chance(.12)?.5:.92));
       }
     }
     let carCost=0;

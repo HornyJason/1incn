@@ -6,7 +6,7 @@
   }
 
   function decisions(l, {dec, opt}) {
-    if(!l.rural)return null;
+    if(!l.rural&&!(l.workshop?.practised&&l.age>=48))return null;
     const s = l.stats, w = l.workshop;
     if (!w && l.age===14 && !l.done.workshopDoor &&
         !l.choices.some(c=>c.id.startsWith('afterSchool_')) && eligible(l)) {

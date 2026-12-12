@@ -9,6 +9,11 @@
   function describe(l, d) {
     const parent = l.fam.mother.alive ? '妈妈' : l.fam.father.alive ? '爸爸' : '亲友',pal=G.CNSociety.friend(l,'friend');
     const common = {id:d.id,title:d.title,text:d.text,age:l.age,year:l.year,name:name(l),surname:l.name.sei,options:opts(d)};
+    if(l.year>=1966&&l.year<1977&&['zhongkao','further'].includes(d.id))return {...common,kind:'sheet',replies:[]};
+    if(d.id==='winterExam')return {...common,kind:'exam',doc:'高考报名表',head:'1977 年冬季招生',sub:'要报名吗？',replies:[]};
+    if(d.id==='winterResult')return {...common,kind:'sheet',replies:[]};
+    if(d.id.startsWith('unitPlacement_'))return {...common,kind:'exam',doc:'毕业分配志愿表',head:l.edu.school||'毕业生登记',sub:'接收单位',replies:[]};
+    if(l.year<2000&&d.id==='admission')return {...common,kind:'notice',doc:'院校志愿',from:'招生办公室',msgs:[d.text],replies:[]};
     const kinds = {
       interest:{kind:'notice',doc:d.title,from:'课桌上的活动单',msgs:[d.text]},
       schoolLife:{kind:'notice',doc:d.title,from:'班主任',msgs:[d.text]},
@@ -33,10 +38,14 @@
       children:[{say:'我们一起做好准备，也一起分担照料。',reply:'嗯，不是一个人的事，我们一起慢慢来。'},{say:'先把现在的日子过好，过阵子再认真聊。',reply:'好，不急，我们都想清楚再说。'},{say:'我想把心力留给彼此和现在的生活。',reply:'谢谢你认真说出来，我们一起把日子过好。'}],
       sameConfession:[{say:'谢谢你愿意告诉我。但我没有同样的感情，不能勉强答应。',reply:'谢谢你认真回答。我明白了，也会照顾好自己的感受。'},{say:'我没有同样的心动。我们先留一点空间，好吗？',reply:'好，我尊重你的边界。'}]
     };
-    if(d.presentation)return {...common,...d.presentation,replies:[]};
-    if(d.letter)return {...common,kind:'letter',from:d.letter.from,msgs:d.letter.msgs,replies:[]};
     const negotiation=d.terms?{kind:'sign',doc:'婚前商议单',terms:d.terms}:null;
-    return {...common,...(negotiation || dynamic || kinds[d.id] || special || {kind:'sheet'}),replies:replies[d.id] || []};
+    const letter=d.letter?{kind:'letter',from:d.letter.from,msgs:d.letter.msgs}:null;
+    const format=d.presentation||letter||negotiation||dynamic||kinds[d.id]||special||{kind:'sheet'};
+    if(l.year<2012&&['line','call','mail'].includes(format.kind)){
+      if(!d.presentation||!format.msgs?.length)return {...common,kind:'sheet',replies:[]};
+      return {...common,...format,kind:'letter',video:false,replies:[]};
+    }
+    return {...common,...format,replies:d.presentation||letter?[]:replies[d.id]||[]};
   }
 
   const $ = s => G.document.querySelector(s);

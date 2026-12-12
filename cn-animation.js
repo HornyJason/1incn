@@ -1,12 +1,12 @@
 /* 直接迁移自 satorunet/1injp app.js（MIT）：PROPS、drawFig、drawScene、drawPx、famPixel。
-   修改仅用于中国状态字段、中文场景调度、家属关系与 reduced-motion。上游原文件保留在 app.js。 */
+   中国版增加了年代街景、同住家人和生活事件。上游原文件保留在 app.js。 */
 (function(){
   const pixelChar=CN_PIXEL.pixelChar,PX=CN_PIXEL.PX,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
   const S={life:null},reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pxCol=c=>c==='G'?PX.g:c==='G2'?'#e0b896':c==='Y'?'#f6e3a8':PX[c]||c;
   const pxDpr=()=>Math.min(3,Math.max(2,Math.round(devicePixelRatio||1)));
   function pxSnap(g){g.imageSmoothingEnabled=false;}
-  const HOBBY_ACT=[[/足球|篮球|排球|乒乓/,'ball'],[/运动|跑步|跳绳/,'run'],[/阅读|写作/,'read'],[/音乐|乐器|吉他/,'guitar'],[/旅行/,'walk']];
+  const HOBBY_ACT=[[/足球|篮球|排球|乒乓/,'ball'],[/运动|跑步|跳绳/,'run'],[/阅读|写作|写故事|小说/,'read'],[/音乐|乐器|吉他/,'guitar'],[/旅行/,'walk'],[/摄影/,'photo'],[/手工|服装设计/,'knit'],[/面点|烘焙/,'cook'],[/种植|园艺/,'garden']];
   const ACT_LABEL={love:'心动',baby:'照顾孩子',celebrate:'值得庆祝',sick:'休养中',sad:'整理心情',money:'收支变化',travel:'在路上',move:'搬家',talk:'聊聊天',walk:'散步',sleep:'休息中',idle:'普通的一天',game:'玩一会儿',read:'读书',guitar:'练习音乐',sing:'唱首歌',lift:'锻炼',run:'跑步',fish:'钓鱼',golf:'运动',cook:'下厨',photo:'拍照',garden:'照料花草',dance:'跳舞',phone:'看看消息',cheer:'加油',camp:'露营',shogi:'下棋',tea:'喝杯茶',knit:'做点手工',tv:'看看电视',ball:'课间活动',study:'学习中',work:'工作中',crawl:'慢慢长大',play:'玩耍'};
   const PX_SCENE={q:[],act:'walk',t:0,until:0,x:60,dir:1,tx:120,raf:0,last:0,key:'',grid:null};
   const interval=()=>4000;
@@ -58,21 +58,23 @@
     const [top, bot] = (sex === 'F' ? F : M)[Math.abs(k) % 5]; return { top, bot, collar: null, extra: null, skirt: sex === 'F' && k % 2 === 0 };
   }
   function carersAtHome(l){
+    if(window.CNMissingChild?.separated(l))return [];
     const f=l.villageFamily;
     const parents=['father','mother'].filter(k=>{
-      if(!l.fam[k].alive)return false;
+      if(!l.fam[k].alive||l.fam.separation&&l.fam.separation.primary!==k)return false;
       if(!f||l.age>=18)return true;
       return f.route==='moved'?f.away.includes(k):!f.away.includes(k);
     });
     return parents.length || !f || f.route==='moved' || !f.away.length || l.age>=18 ? parents : ['guardian'];
   }
-  function pxFamily(l,all) {
+  function pxFamily(l,atHome=false) {
     const out=[],base={stats:{happy:72,health:80,know:40},alive:true,flags:{},hobbies:[],year:l.year};
     const person=(age,sex,name,side)=>({...base,age,sex,name,edu:{stage:age<6?'baby':age<12?'elem':age<15?'jhs':age<18?'hs':'work'},job:null,retired:age>=65,side,outfit:casualWear(sex,l.year+age)});
-    const partner=l.spouse||l.partner;if(partner&&partner.alive!==false)out.push(person(Math.max(18,l.age+(partner.ageDiff||0)),partner.sex||(l.sex==='M'?'F':'M'),partner.name,'ahead'));
-    l.kids.filter(k=>k.alive!==false&&(l.age-k.birthAge<22||k.atParents||l.flags.livingWithChild?.id===k.id)).slice(0,3).forEach(k=>{
+    const partner=l.spouse||(!atHome&&l.partner);if(partner&&partner.alive!==false)out.push(person(Math.max(18,l.age+(partner.ageDiff||0)),partner.sex||(l.sex==='M'?'F':'M'),partner.name,'ahead'));
+    const shared=k=>k.atParents||k.id&&l.flags.livingWithChild?.id===k.id;
+    l.kids.filter(k=>k.alive!==false&&(l.age-k.birthAge<(atHome?18:22)||shared(k))).forEach(k=>{
       out.push(person(l.age-k.birthAge,k.sex,k.name,'behind'));
-      if(k.atParents||l.flags.livingWithChild?.id===k.id){
+      if(shared(k)){
         const next=window.CNRaising?.childPartner(l,k);
         if(next)out.push(person(next.age,next.sex,next.name,'behind'));
         if(k.grandchild)out.push(person(l.age-k.grandchild.birthAge,k.grandchild.sex,k.grandchild.name,'behind'));
@@ -83,25 +85,236 @@
       if(k==='guardian'){const name=l.villageFamily.guardian;out.push(person(62+l.age,/奶奶|外婆/.test(name)?'F':'M',name,'ahead'));continue;}
       const p=l.fam[k];out.push(person(p.age0+l.age,k==='father'?'M':'F',p.sei+p.name,k==='father'?'ahead':'behind'));
     }
-    if(l.age<18||l.flags.livesWithParents)l.fam.siblings.filter(k=>k.alive!==false&&k.age+l.age<22).slice(0,2).forEach(k=>out.push(person(k.age+l.age,k.sex||'F',(k.sei||l.name.sei)+k.name,'behind')));
+    if((l.age<18||l.flags.livesWithParents)&&!window.CNMissingChild?.separated(l))l.fam.siblings.filter(k=>k.alive!==false&&k.atHome!==false&&(k.atHome||k.age+l.age<22)).forEach(k=>out.push(person(k.age+l.age,k.sex||'F',(k.sei||l.name.sei)+k.name,'behind')));
     return out;
   }
   function pxBack(g, l, W, ground, T) {
+    if(l.year<2005)return oldStreet({r:brush(g),W,gr:ground,Y:l.year,T},l);
     const area = l.rural?'town':['北京','上海','深圳','广州'].includes(l.city)?'metro':'city', dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
     const c1 = dark ? 'rgba(255,255,255,.07)' : 'rgba(43,38,32,.07)', c2 = dark ? 'rgba(255,255,255,.12)' : 'rgba(43,38,32,.12)';
     g.fillStyle = c1;
     if (area === 'metro') { const hs = [30, 44, 22, 52, 36, 26, 48, 34, 40, 28]; let x = 0; for (let i = 0; x < W; i++) { const h = hs[i % hs.length], w = 14 + (i * 7) % 10; g.fillRect(x, ground - h, w, h); x += w + 2; } g.fillStyle = c2; for (let x2 = 4; x2 < W; x2 += 6) for (let y2 = ground - 40; y2 < ground - 6; y2 += 6) if ((x2 * 7 + y2 * 3) % 5 === 0) g.fillRect(x2, y2, 2, 2); }
     else if (area === 'city') { const hs = [18, 26, 14, 30, 20]; let x = 0; for (let i = 0; x < W; i++) { const h = hs[i % hs.length], w = 16; g.fillRect(x, ground - h, w, h); x += w + 10; g.fillStyle = c2; g.fillRect(x - 6, ground - 10, 4, 10); g.fillRect(x - 8, ground - 14, 8, 6); g.fillStyle = c1; } }
-    else if (area === 'town') { drawVillage(g,W,ground,l.seed); }
+    else if (area === 'town') { drawVillage(g,W,ground,l); }
     else { g.beginPath(); g.moveTo(0, ground); for (let x = 0; x <= W; x += 4) g.lineTo(x, ground - 22 - Math.sin(x / 26) * 10 - Math.sin(x / 9) * 2); g.lineTo(W, ground); g.fill(); g.fillStyle = c2; for (let x = 2; x < W; x += 5) g.fillRect(x, ground - 3, 1, 3); }
     // 雲がゆっくり流れる
     g.fillStyle = c1; const cx = ((T * 4) % (W + 40)) - 40; g.fillRect(cx, 8, 22, 4); g.fillRect(cx + 4, 5, 12, 3);
   }
-  function drawVillage(g,W,gr,seed){
-    CN_PIXEL.villageLane({W,gr,r:(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);}},seed);
+  const brush=g=>(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
+  function drawVillage(g,W,gr,l){
+    const h={W,gr,Y:l.year,r:brush(g)};
+    if(l.year<2005)oldStreet(h,l);
+    else CN_PIXEL.villageLane(h,l.seed);
+  }
+  function oldStreet({W,gr,Y,r,T=0},life){
+    const village=life.rural,low=village||Y<1979,ground=gr-10,roof='#707776';
+    r(0,0,W,gr,'#e4ede9');
+    r(0,ground-15,W,15,village?'#bbc891':'#b5bbb2');
+    r(0,ground,W,10,village?'#daceb7':'#c9c3b5');
+    for(let x=-6;x<W;x+=84){
+      const rise=low?24:Y<1995?38:50;
+      const y=ground-rise;
+      r(x,y,59,rise,village?'#cfb98e':low?'#cca68e':Y<1995?'#d1b29e':'#dad8c8');
+      r(x-2,y-3,63,4,roof);
+      if(low){
+        r(x+2,y-6,55,3,roof);r(x+8,y-8,43,2,roof);
+        r(x+4,y-1,51,2,'#8e7561');
+      }
+      for(let row=0;row<(low?1:Y<1995?2:3);row++){
+        for(const dx of [9,40]){
+          const wy=y+5+row*14;
+          r(x+dx,wy,11,8,'#8c9e9d');
+          r(x+dx+5,wy,1,8,'#ede4d5');r(x+dx,wy+3,11,1,'#ede4d5');
+        }
+      }
+      r(x+25,ground-16,9,16,'#826b5a');r(x+29,ground-16,1,16,'#655a52');
+      r(x+70,ground-20,3,20,'#988369');
+      r(x+64,ground-27,15,14,'#92ab81');r(x+67,ground-31,9,4,'#a4b887');
+    }
+    const pole=W-21;
+    r(pole,ground-52,3,53,'#8f8270');
+    if(Y<1984){
+      r(pole-4,ground-50,10,4,'#707879');
+      for(let i=0;i<4;i++)r(pole-7-i*2,ground-51-i,3,6+i*2,'#758787');
+      r(pole-14,ground-55,2,14,'#565d5e');
+    }else{
+      r(pole-7,ground-52,16,2,roof);
+      for(const dx of [-5,5])r(pole+dx,ground-55,2,4,roof);
+    }
+    const line=ground-(low?19:28);
+    r(3,line,62,1,'#8a796e');
+    [12,29,45].forEach((x,i)=>{
+      const color=['#f7ecdc','#608294','#a76656'][i],wind=Math.round(Math.sin(T*2+i));
+      r(x,line+1,10,5,color);r(x+2+wind,line+6,6,6,color);
+    });
+    if(!village&&Y>=1979){
+      const x=W-68,y=ground-10;
+      r(x,y,32,2,'#776353');r(x+3,y+2,26,13,'#48785d');
+      for(const dx of [6,18])r(x+dx,y+5,8,2,'#304c40');
+      r(x+8,y+15,3,3,roof);r(x+22,y+15,3,3,roof);
+    }
+  }
+  function roomWall({W,gr,Y,r},shelf=true){
+    const old=Y<1995,frame=old?'#9b7150':'#fbf8f2',x=Math.round(W*.12);
+    r(0,0,W,gr,old?'#eee2c8':'#efe6d6');
+    if(old)r(0,gr-27,W,27,'#abc1aa');
+    r(x,8,30,22,'#a9c7e6');r(x+14,8,2,22,frame);r(x,19,30,2,frame);
+    if(!old)return;
+    r(x-2,6,34,2,frame);r(x-2,30,34,2,frame);
+    for(const offset of [-2,30])r(x+offset,8,2,22,frame);
+    const wall=W-42;
+    r(wall,6,15,18,'#fffbeb');r(wall,6,15,4,'#bc5144');
+    for(const dx of [3,9])r(wall+dx,13,2,8,'#bc5144');
+    if(!shelf)return;
+    r(wall-31,25,25,2,'#8b694a');
+    r(wall-28,12,7,13,'#b75540');r(wall-26,9,3,3,'#8e7052');
+    r(wall-21,15,3,7,'#b75540');r(wall-21,16,2,5,'#eee2c8');
+    r(wall-15,18,7,7,'#fffbeb');r(wall-15,18,7,1,'#466480');
+  }
+  function drawHome(h,ages){
+    const {W,gr,r}=h;
+    const width=Math.min(18+ages.length*19,Math.floor(W*.44)),left=Math.floor((W-width)*.85);
+    const space=width/ages.length,half=Math.max(2,Math.min(7,Math.floor(space/2)-1));
+    const wood='#b08a5a',edge='#8a6547',white='#fbf8f2',top=gr-19;
+    roomWall(h);
+    ages.forEach((age,i)=>{
+      const x=left+space*(i+.5),seat=age<6?'#c68a5d':'#ae876c',back=top-(age<6?12:16);
+      r(x-half,back,2*half,3,seat);
+      for(const offset of [-half,half-2])r(x+offset,back,2,gr-back-1,seat);
+      r(x-half,top+7,2*half,2,seat);
+    });
+    r(left,top,width,4,wood);r(left,top+4,width,2,edge);
+    for(const offset of [2,width-5])r(left+offset,top+6,3,13,wood);
+    ages.forEach((age,i)=>{
+      const x=Math.round(left+space*(i+.5));
+      if(age<2){
+        r(x-2,top-6,4,6,white);r(x-2,top-7,4,2,'#e8b94a');r(x-1,top-9,2,2,'#e0a46a');
+      }else{
+        const size=age<6||space<12?2:4;
+        r(x-size,top-4,2*size,2,white);r(x-size+1,top-2,2*size-2,2,'#86aac5');
+        for(const offset of [0,2])r(x-size,top-5-offset,2*size+1,1,'#664530');
+      }
+    });
+    return left;
+  }
+  const mealScene=()=>({bg:'homein',pose:'stand',fam:true,label:'开饭了'});
+  function oldCinema({W,gr,r,T}){
+    const width=Math.min(116,Math.floor(W*.45)),left=W-width-13,top=gr-54;
+    r(0,0,W,gr,'#333e58');
+    for(let i=0;i<24;i++)r((i*71+7)%W,3+(i*13)%26,1,1,'#fcf6d2');
+    r(11,7,8,8,'#fcf6d2');r(14,5,6,8,'#333e58');
+    r(0,gr-9,W,9,'#595345');
+    for(const offset of [-3,width])r(left+offset,top-3,3,54,'#8f805e');
+    r(left,top,width,35,'#f5edcf');
+    // 幕布上，一列火车从两座山之间开过。
+    for(let x=0;x<width;x+=2){
+      const height=Math.round(8+5*Math.sin(x*.13)+4*Math.sin(x*.26));
+      r(left+x,top+26-height,2,height,'#9aa9a0');
+    }
+    r(left,top+28,width,2,'#62696a');
+    const train=(T*21)%(width+60)-56;
+    const onScreen=(dx,y,w,h,color)=>{
+      const start=Math.max(0,Math.round(train+dx)),end=Math.min(width,Math.round(train+dx+w));
+      if(end>start)r(left+start,top+y,end-start,h,color);
+    };
+    const coal='#424c54';
+    for(let car=0;car<3;car++){
+      const x=car*16;
+      onScreen(x,18,15,8,coal);
+      for(let i=0;i<3;i++)onScreen(x+2+4*i,20,2,3,'#f5edcf');
+      for(let i=0;i<2;i++)onScreen(x+2+9*i,26,3,2,coal);
+    }
+    onScreen(47,21,8,5,coal);onScreen(51,15,3,6,coal);
+    for(let i=0;i<4;i++)onScreen(50-i*4,11-i*2+Math.sin(T*4+i),3,2,'#cbc6b3');
+    const box=left-26;
+    for(let y=0;y<32;y++){
+      const distance=Math.round(Math.abs(16-y)*.68);
+      r(box+15+distance,top+1+y,11-distance,1,'#6f705f');
+    }
+    r(box,top+13,15,11,'#232b37');r(box+15,top+16,3,4,'#f0dd9c');
+    for(const offset of [0,9]){
+      r(box+offset,top+7,6,6,'#192432');
+      r(box+offset+2+Math.cos(T*6),top+9+Math.sin(T*6),2,2,'#93a1a5');
+    }
+    r(box-2,top+24,19,3,'#b08a5a');
+    for(const offset of [0,12])r(box+offset,top+27,2,24,'#b08a5a');
+    for(let x=left+5;x<left+width-13;x+=23){
+      r(x,gr-9,16,3,'#9b7756');r(x+1,gr-6,2,6,'#80634b');r(x+13,gr-6,2,6,'#80634b');
+    }
+  }
+  function oldDevice(h,kind){
+    const {W,gr,r,T}=h,x=Math.round(W*.67)-24,y=gr-20,trim='#504537',paper='#f9efd8';
+    roomWall(h,kind==='ledger');
+    r(x-8,y,68,4,'#9c724c');
+    for(const offset of [-5,53])r(x+offset,y+4,4,16,'#805a42');
+    if(kind==='ledger'){
+      for(let i=0;i<4;i++){
+        r(x+i%2,y-4-i*4,21,3,paper);r(x+i%2,y-1-i*4,21,1,'#878873');
+      }
+      r(x+25,y-11,25,11,trim);
+      for(let i=0;i<7;i++){
+        const col=x+28+i*3;
+        r(col,y-10,1,9,'#b99964');
+        r(col-1,y-9,3,2,'#e0c983');r(col-1,y-(Math.floor(T*2+i)%3+4),3,3,'#c89053');
+      }
+    }else if(kind==='tube'){
+      for(let i=0;i<8;i++)for(const side of [-1,1])r(x+26+i*side,y-25-i,2,2,trim);
+      r(x+6,y-26,40,26,'#82583a');r(x+8,y-24,30,21,trim);
+      r(x+10,y-22,26,17,'#cbd3c8');
+      for(let i=0;i<6;i++)r(x+10,y-21+i*3,26,1,'#bfc6c2');
+      const boat=x+15+Math.round(Math.sin(T)*5);
+      r(boat,y-10,14,2,'#687977');r(boat+2,y-8,10,2,'#687977');
+      for(let row=0;row<5;row++)r(boat+6-row,y-20+row*2,row+2,2,'#707b78');
+      for(const dy of [7,15])r(x+40,y-dy,4,4,trim);
+    }else if(kind==='radio'){
+      r(x,y-23,49,23,'#895733');r(x+2,y-21,45,19,'#c7955d');
+      for(let i=0;i<8;i++)r(x+4+i*2,y-18,1,13,'#6e503d');
+      r(x+23,y-18,22,5,paper);r(x+27+Math.sin(T)*3,y-18,1,5,'#b4453e');
+      for(const dx of [24,38])r(x+dx,y-10,5,5,trim);
+    }else{
+      r(x+8,y-26,34,3,trim);r(x+8,y-24,2,5,trim);r(x+40,y-24,2,5,trim);
+      r(x,y-20,50,20,'#414852');r(x+2,y-18,46,4,'#bbc3bc');
+      for(const dx of [3,37])for(let i=0;i<4;i++)r(x+dx,y-12+i*3,10,2,'#252d2c');
+      for(const dx of [14,25]){
+        r(x+dx,y-11,10,8,'#838a8c');
+        for(const hole of [2,6])r(x+dx+hole,y-8,2,2,'#242e30');
+      }
+      for(let i=0;i<14;i++)r(x+5+i*3,y-17,2,2,i<(8+Math.sin(T*6)*5)?'#b7493b':'#b8b0a5');
+    }
+  }
+  function iceCart(h,life){
+    oldStreet(h,life);
+    const {W,gr,r}=h,x=Math.round(W*.68),top=gr-24;
+    r(x-2,top-26,3,31,'#785e47');
+    for(let i=-3;i<=3;i++){
+      const edge=Math.abs(i)*4;
+      r(x-4+i*8,top-29+edge,8,18-edge,i%2?'#b74b3c':'#faf2d6');
+    }
+    r(x-20,top,40,16,'#ece8d3');r(x-24,top,47,3,'#8e7764');
+    for(const dx of [-17,10]){
+      r(x+dx,top+15,8,8,'#4a4846');r(x+dx+2,top+17,4,4,'#b6ad9f');
+    }
+    r(x-3,top+4,6,7,'#cb5248');r(x-1,top+11,2,4,'#ad855b');
+    r(x+4,top-5,15,5,'#7897a8');r(x+5,top-3,12,1,'#dedccf');
+  }
+  function periodScene(l,kind){
+    const label={cinema:'露天电影',radio:'听广播',tape:'听磁带',tube:'黑白电视',ledger:'翻账本',ice:'冰棍摊'}[kind];
+    return {bg:kind,pose:'stand',out:l.age>=18&&l.year<1980?'work':null,x:.18,label,crewOnly:true};
+  }
+  function periodEvent(l,text){
+    if(l.year<2005&&/露天电影|放映|银幕|换片|片盒/.test(text))return periodScene(l,'cinema');
+    if(l.year<2005&&/收音机|听广播|东方红一号|中国女排首次夺得世界冠军/.test(text))return periodScene(l,'radio');
+    if(l.year>=1984&&l.year<2006&&/磁带|倒带|录音机|录了一段报幕/.test(text))return periodScene(l,'tape');
+    if(l.year>=1975&&l.year<1998&&/黑白电视|看电视|春节联欢晚会|电视剧《红楼梦》/.test(text))return periodScene(l,'tube');
+    if(l.year<2005&&/冰棍箱|卖冰棍|买冰棍/.test(text))return periodScene(l,'ice');
+    if(l.year<1995&&/账本|算盘/.test(text))return periodScene(l,'ledger');
+    return null;
   }
   function workScene(l){
     if(!l.job||l.retired)return null;
+    if(l.year<1995&&CN_PIXEL.officeJob(l.job))return periodScene(l,'ledger');
+    if(l.year<2005&&/放映员/.test(l.job.title))return periodScene(l,'cinema');
+    if(l.year<1995&&/售货|供销|商店|店员/.test(l.job.title))return {bg:'shoten',pose:'stand',label:'站柜台',crewOnly:true};
     const bg=CN_PIXEL.jobSetting(l.job.title);
     const roles={farm:['farm','田间工作'],factory:['work','在车间'],truck:['work','配送途中'],shop:['apron','在店里'],kitchen:['chef','在厨房']};
     if(!roles[bg])return null;
@@ -112,6 +325,14 @@
     const a = l.alive ? l.age : l.deathAge, w = { walk: 3, idle: 2, sleep: a <= 1 ? 6 : a >= 80 ? 3 : 1 };
     if (l.stats.health < 35) w.sleep += 3;
     if (a <= 1) return { sleep: 5, crawl: 4, play: 2 };
+    w.meal=2;
+    if(a>=5&&l.year<2005){
+      if(l.year<1998)w.cinema=l.hobbies?.includes('电影放映')?3:1;
+      if(l.year<1984)w.radio=1.5;
+      else w.tape=l.hobbies?.includes('录音和剪辑')?3:1;
+      if(l.year>=1978&&l.year<1995)w.tube=1;
+      if(a<=15)w.ice=1;
+    }
     if (a <= 5) Object.assign(w, { play: 3, run: 2 });
     if (a >= 6 && a <= 17) w.study = 1.5;
     if (a >= 6 && a <= 11) w.ball = 2;
@@ -156,8 +377,13 @@
     const sp = PX_SCENE, e = T - sp.t, X = window.PXS;
     if (sc.shake) g.translate(Math.round(Math.sin(T * 40) * 1.5), 0);
     const h = { Y: l.year || (S.life && S.life.year) || 2026, g, W, gr: ground, T, e, P, r: (x, y, w, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, hh); }, prop: (n, x, y, pal, f) => prop(n, x, y, pal, f) };
-    if (sc.bg==='villageLane') drawVillage(g,W,ground,l.seed);
-    else if (X.BG[sc.bg]) X.BG[sc.bg](h);
+    const household=sc.bg==='homein'?pxFamily(l,true):null;
+    const tableLeft=household?drawHome(h,[l.age,...household.map(m=>m.age)]):0;
+    if (sc.bg==='villageLane') drawVillage(g,W,ground,l);
+    else if(sc.bg==='cinema')oldCinema(h);
+    else if(sc.bg==='ice')iceCart(h,l);
+    else if(['radio','tape','tube','ledger'].includes(sc.bg))oldDevice(h,sc.bg);
+    else if (!household&&X.BG[sc.bg]) X.BG[sc.bg](h);
     g.fillStyle = 'rgba(43,38,32,.18)'; g.fillRect(0, ground, W, 1);
     sp.sg = sp.sg || {};
     const grid = (who, outName, key) => { const k = key + '|' + outName; if (!sp.sg[k]) { const of = outName && X.OUT[outName] ? X.OUT[outName](who) : null; sp.sg[k] = pixelChar(of ? { ...who, outfit: of } : who, true); } return sp.sg[k]; };
@@ -169,13 +395,26 @@
     // 家族・まわりの人
     const others = [];
     const famBg = ['homein', 'park', 'station', 'airport', 'sakura', 'sea', 'snow', 'festival', 'fireworks', 'shrine', 'mountain', 'onsen', 'newhouse', 'truck', 'hospital', 'grave', 'bus', 'lottery'];
-    if (sc.fam || (!sc.crewOnly && (!l.indep && l.age <= 12 || l.age >= 20) && famBg.includes(sc.bg) && sc.pose !== 'lie')) pxFamily(l, true).forEach((m) => others.push({ who: m, out: sc.out === 'black' ? 'black' : null, pose: sc.pose === 'bow' ? 'bow' : 'stand' }));
+    if (sc.fam || (!sc.crewOnly && (!l.indep && l.age <= 12 || l.age >= 20) && famBg.includes(sc.bg) && sc.pose !== 'lie')) (household||pxFamily(l)).forEach((m) => {
+      if(sc.held&&m.name===sc.held&&m.age<2)return;
+      others.push({ who: m, out: sc.out === 'black' ? 'black' : null, pose: sc.pose === 'bow' ? 'bow' : 'stand' });
+    });
     (sc.npc || []).forEach((n) => others.push({ who: personLike(l, n), out: n.outfit || n.out || null, pose: n.pose || 'stand', x: n.x }));
     if (sc.partner) { const sx = (l.spouse && l.spouse.sex) || (l.sex === 'M' ? 'F' : 'M'); others.unshift({ who: personLike(l, { age: -1, sex: sx, tint: '#6f9a6a' }), out: sc.partner === 'casual' ? null : sc.partner, pose: 'stand', x: (sc.x || 0.3) + 0.13 }); }
+    const heldSpace=sc.held?12:0;
+    let stride;
+    if(household){
+      const room=tableLeft-heldSpace-4;
+      if(room<(others.length+1)*12*P)P=2;
+      const count=Math.max(1,Math.min(others.length+1,Math.floor(room/(12*P))));
+      others.length=count-1;
+      stride=Math.min(14*P,room/count);
+      mx=Math.round((room-(count-1)*stride-mainG.G*P)/2)+2;
+    }
     let fx = mx + mainG.G * P * 0.75;
     others.forEach((o, i) => {
       const gd2 = grid(o.who, o.out, [o.who.age, o.who.sex, o.who.tint || '', o.who.outfit ? o.who.outfit.top : '', o.who.edu.stage].join());
-      const x = o.x != null ? Math.round(W * o.x) : (fx += gd2.G * P * 0.62);
+      const x = household?Math.round(mx+heldSpace+(i+1)*stride):o.x != null ? Math.round(W * o.x) : (fx += gd2.G * P * 0.62);
       if (x > W) return;
       drawFig(g, gd2, x, ground, P, { pose: o.pose, T, e, ph: i, flip: o.x != null && o.x > (sc.x || 0.3) });
     });
@@ -238,6 +477,8 @@
       sp.withPar = l.age <= 6 ? Math.random() < 0.9 : l.age <= 12 ? Math.random() < 0.6 : Math.random() < 0.35;
       sp.ev = false; sp.scene = null; sp.act = l.alive ? pxPick(pxActs(l)) : 'sleep'; sp.t = T; sp.until = T + 3 + Math.random() * 4;
       if(sp.act==='work'){sp.scene=workScene(l);if(sp.scene)sp.act='scene';}
+      if(sp.act==='meal'){sp.scene=mealScene();sp.act='scene';}
+      if(['cinema','radio','tape','tube','ice'].includes(sp.act)){sp.scene=periodScene(l,sp.act);sp.act='scene';}
       if (['walk', 'run', 'crawl'].includes(sp.act)) { sp.tx = 4 + Math.random() * Math.max(10, W - cw - 30); sp.dir = sp.tx > sp.x ? 1 : -1; }
       $('#pxLabel').textContent = sp.scene ? sp.scene.label || '' : ACT_LABEL[sp.act] || '';
     }
@@ -301,7 +542,7 @@
       case 'cook': prop('pot', rx, hy - P); g.globalAlpha = 0.5; g.fillStyle = '#b9b4ab'; for (let k = 0; k < 3; k++) g.fillRect(rx + P * (1 + k * 1.4) + Math.sin(e * 3 + k) * 2, hy - 4 * P - ((e * 10 + k * 5) % 14), 2, 3); g.globalAlpha = 1; break;
       case 'photo': prop('camera', rx - P, hy - 4 * P); if (Math.floor(e * 1.3) % 3 === 0) { g.fillStyle = 'rgba(255,240,170,.85)'; g.fillRect(rx + 4 * P, hy - 7 * P, 6, 6); } break;
       case 'garden': prop('can', rx, hy - P); prop('sprout', rx + 7 * P, ground - 3 * P - (e > 2 ? P : 0)); g.fillStyle = '#7fb3e0'; for (let k = 0; k < 3; k++) g.fillRect(rx + 5 * P + k * 2, hy + P + ((e * 20 + k * 4) % 10), 1, 2); break;
-      case 'phone': if (((S.life && S.life.year) || 2026) < 1997) prop('book', rx - P, hy - 3 * P); else prop('phone', rx - P, hy - 3 * P, { t: '#a9c7e6' }); if (Math.floor(e * 2) % 2) prop('heart', rx + 3 * P, hy - 9 * P - (e * 4) % 8); break;
+      case 'phone': if (l.year<2012) prop('book', rx - P, hy - 3 * P); else prop('phone', rx - P, hy - 3 * P, { t: '#a9c7e6' }); if (Math.floor(e * 2) % 2) prop('heart', rx + 3 * P, hy - 9 * P - (e * 4) % 8); break;
       case 'cheer': prop('flag', rx - P, hy - 9 * P + (Math.floor(e * 4) % 2) * P); break;
       case 'camp': prop('fire', rx + 4 * P, ground - 3 * P, { z: Math.floor(e * 6) % 2 ? '#e0604c' : '#e8b94a' }); break;
       case 'shogi': prop('board', rx + P, hy - P); break;
@@ -350,18 +591,19 @@
       const T = reduced?0:now / 1000, e = reduced?0:(now - t0) / 1000;
       g.setTransform(sc, 0, 0, sc, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, Hc);
       const h = { Y: (S.life && S.life.year) || 2026, g, W, gr: ground, T, e, P, r: (x, y, w, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, hh); }, prop };
-      if(l.rural)drawVillage(g,W,ground,l.seed);else window.PXS.BG.homein(h);
+      const room=l.rural?W*.75:drawHome(h,[...ppl.map(o=>o.p.age),0]);
+      if(l.rural)drawVillage(g,W,ground,l);
       g.fillStyle = 'rgba(43,38,32,.2)'; g.fillRect(0, ground, W, 1);
-      const tot = grids.reduce((t, gd) => t + gd.G * P * 0.72, 0);
-      let x = Math.max(4, (W * 0.58 - tot) / 2), caregiverX = 0, top = ground;
+      const scale=room<grids.length*32?2:P,spacing=Math.min(12*scale,room/grids.length);
+      let x = Math.round((room-(grids.length-1)*spacing-grids[0].G*scale)/2), caregiverX = 0, top = ground;
       grids.forEach((gd, i) => {
-        const r = drawFig(g, gd, x, ground, P, { pose: happy && i!==holding && Math.floor(e * 1.2 + i) % 5 === 0 ? 'jump' : 'stand', T, e, ph: i });
+        const r = drawFig(g, gd, Math.round(x), ground, scale, { pose: happy && i!==holding && Math.floor(e * 1.2 + i) % 5 === 0 ? 'jump' : 'stand', T, e, ph: i });
         if(i===holding)caregiverX=x;
         top = Math.min(top, r.top);
-        x += gd.G * P * 0.72;
+        x += spacing;
       });
       const mg = grids[holding];
-      prop('babyb', caregiverX + mg.G * P * 0.45, ground - (mg.R - mg.hand) * P - 4 * P + (Math.floor(e * 2) % 2));
+      prop('babyb', Math.round(caregiverX + mg.G * scale * 0.45), ground - (mg.R - mg.hand) * scale - 4 * P + (Math.floor(e * 2) % 2));
       const cx=caregiverX+20;
       switch (['hearts','notes','sun'][l.seed%3]) {
         case 'hearts': for (let k = 0; k < 3; k++) prop('heart', cx + Math.sin(e * 2 + k * 2) * 20, top - 4 - ((e * 12 + k * 9) % 24)); break;
@@ -376,10 +618,13 @@
   function pxEvent(ev,duration=4){
     const l=S.life,T=reduced?0:performance.now()/1000,sp=PX_SCENE;if(!l)return;
     const t=ev.t||'',village=l.rural?'villageLane':null;
-    const baby=l.kids.some(k=>k.birthAge===ev.age&&t.startsWith(k.name+'出生了'));
-    const adopted=l.kids.some(k=>k.adopted&&k.joinedAge===ev.age&&t.startsWith('你迎来了 ')&&t.includes(k.name));
-    const work=ev.c==='work'?workScene(l):null;
-    const sc=work|| (baby||adopted?{bg:village||'homein',pose:'stand',fx:'baby',fam:true,label:baby?'孩子出生':'孩子回家'}:/买下|住房|买房|搬家|收房/.test(t)?{bg:village||'newhouse',pose:'stand',fx:'box',fam:true,label:'安一个家'}:/恋|喜欢|伴侣|心动|告白/.test(t)?{bg:village||'park',pose:'stand',fx:'hearts',fam:true,label:'心里的事'}:/录取|毕业|考试/.test(t)?{bg:'classroom',pose:'stand',fx:ev.tone==='bad'?'cloud':'diploma',label:'又一个路口'}:/团圆|年夜饭|春节/.test(t)?{bg:village||'festival',pose:'stand',fam:true,fx:'talk',label:'团聚'}:null);
+    const baby=l.kids.find(k=>k.birthAge===ev.age&&t.startsWith(k.name+'出生了'));
+    const adopted=l.kids.find(k=>k.adopted&&k.joinedAge===ev.age&&t.startsWith('你迎来了 ')&&t.includes(k.name));
+    const work=periodEvent(l,t)||(ev.c==='work'?workScene(l):null);
+    const held=baby?.name||(adopted&&l.age-adopted.birthAge<2?adopted.name:null);
+    const sc=work|| (baby||adopted?{bg:village||'homein',pose:'stand',held,fx:held?'baby':'hearts',fam:true,label:baby?'孩子出生':'孩子回家'}:
+      ev.tone!=='bad'&&/回家吃饭|家里的饭桌|开饭了|年夜饭|搬回来住|搬回家住|一家人吃/.test(t)?mealScene():
+      /买下|住房|买房|搬家|收房/.test(t)?{bg:village||'newhouse',pose:'stand',fx:'box',fam:true,label:'安一个家'}:/恋|喜欢|伴侣|心动|告白/.test(t)?{bg:village||'park',pose:'stand',fx:'hearts',fam:true,label:'心里的事'}:/录取|毕业|考试/.test(t)?{bg:'classroom',pose:'stand',fx:ev.tone==='bad'?'cloud':'diploma',label:'又一个路口'}:/团圆|年夜饭|春节/.test(t)?{bg:village||'festival',pose:'stand',fam:true,fx:'talk',label:'团聚'}:null);
     sp.scene=sc;sp.ev=true;sp.t=T;sp.until=T+duration;sp.sg={};
     sp.act=sc?'scene':ev.c==='money'?'money':ev.c==='health'?'sick':ev.tone==='bad'?'sad':ev.c==='family'?'talk':ev.c==='school'?'study':ev.c==='work'?'work':/读|书|技能/.test(t)?'read':ev.c==='action'?'walk':'talk';
     $('#pxLabel').textContent=sc?.label||ACT_LABEL[sp.act]||'';

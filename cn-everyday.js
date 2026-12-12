@@ -78,7 +78,7 @@
     ],
     young:[
       ['firstBreak','到了换班时间，新人还在核一张表。旁边的人接过去，先把水杯往新人那头推了一下。',employed],
-      ['rentSign','房东带人换门锁，约好留两把钥匙。走后才发现钥匙都在他口袋里，你们又在楼下碰了一回面。',l=>!l.house&&!l.flags.livesWithParents],
+      ['rentSign','房东带人换门锁，约好留两把钥匙。走后才发现钥匙都在他口袋里，你们又在楼下碰了一回面。',l=>!l.house&&!l.flags.livesWithParents&&!l.job?.unitHousing&&!l.flags.livingWithChild&&!dorm(l)],
       ['differentCity','上学时常见的人发来一张下班路的照片。照片上那条街你没去过，路过的人都打着伞。',l=>l.friends.some(f=>f.alive!==false)],
       ['shelf','旧邻居搬走，楼道少了一只装鞋的架子。门口空了几天，新搬来的人先在那儿放了袋还没拆的米。',city],
       ['repairReceipt','换完手机电池，店里给了一张小收据。隔了一阵手机又打不开，翻回背面才看见，师傅把受理时间写得比号码还大。'],
@@ -106,6 +106,56 @@
       ['townTailor','镇上补拉链的人还在原处。这次换的是衣袋上的那条。他摸出一盒旧拉头，一次给你挑出两个差不多的。',town],
       ['soupCall','孩子打电话问一道汤先放什么。说到最后，他那边有人把锅盖掀开，你在电话里都能听见响。',children],
       ['retireTime','工作日的中午，面馆大半桌空着。常来的人遇见你，问怎么改到这个钟点。你说今天没赶时间。',l=>l.retired]
+    ]
+  };
+  // 趁手的东西换了几代。旧故事也按自己的编号去重。
+  const since={lid:1985,call:2012,shopBell:1990,renovate:1995,homeworkCorner:1995,uniform:1990,boardbus:1985,
+    cornerRice:1983,timetable:2000,dryer:2000,bankqueue:2000,reheat:2000,rentSign:1992,differentCity:2012,
+    repairReceipt:2012,shopSleeve:1990,daughterMessage:2012,medicineBag:1985,liftDoor:1995,parkReceipt:2012,
+    secondHelp:1995,townCounter:1990,littleHand:2012};
+  const oldDays={
+    little:[
+      ['enamel','搪瓷脸盆磕掉了一小块蓝边。每回洗脸，你都要伸手抠一抠，看看那一点黑能不能洗干净。'],
+      ['cotton','大人去拆棉袄，拔出一长串线。你捏住线头不放，跟着从床这头爬到了那头。'],
+      ['woodenDoor','街边的铺子早上卸门板，第一块吱呀一响，你就醒。等到门板全卸完，你又睡着了。',city]
+    ],
+    preschool:[
+      ['thread','缝衣裳剩下一只空线轴。你往里面插了一截筷子，推着满地跑。家里人喊吃饭，你还得先给它找个地方停。'],
+      ['puff','爆米花的师傅喊了一声。你赶紧捂住耳朵。等了半天，刚把手放下，“砰”的一声响了。']
+    ],
+    earlySchool:[
+      ['ink','同桌把砚台边的水抹掉，顺手在你袖子上按了个黑指印。你去找他算账，发现他脸上还有一道。'],
+      ['cloth','书包带子断了。晚上家里找了块布缝回去。第二天一看，正好和你裤子上的补丁一个花色。'],
+      ['queueWater','水龙头下排了一溜桶。你替家里站着队，数到前头只剩一只桶，才想起来自己两只手都空着。',city]
+    ],
+    primary:[
+      ['peel','下了雨操场全是泥。进教室前，大家排着队拿半截瓦片刮鞋底。刮到你时，上课铃响了。'],
+      ['bookStall','放学路上蹲在小摊前看连环画。好不容易等到前头的人看完，翻开一瞧，他借的是下册。',city]
+    ],
+    junior:[
+      ['lunchSteam','食堂的蒸笼一揭盖，十几个饭盒全是一样的。有个人认准了盖上的凹坑，端起来才知道那是你的。',schooling],
+      ['trousers','家里把你的裤脚又放下去一寸。洗过几回，那道白印子还在。同桌也把腿伸过来，比谁这半年蹿得高。'],
+      ['creek','鞋底湿了，几个同学索性把鞋拎在手里。到村口才想起，刚才趟水的时候，袜子没脱。',village]
+    ],
+    student:[
+      ['pencilCase','上衣口袋露出一点蓝。摸到钢笔才知道笔帽松了。洗干净以后，口袋里那张纸上只剩下铅笔写的几行。'],
+      ['cartTyre','巷口补车胎的师傅把内胎摁进水盆。你看了好一阵，先看见气泡的，倒是蹲在旁边的小孩。'],
+      ['basketLunch','你带了饭，忘了带筷子。旁边的人递给你一根。两个人各拿一根筷子，轮流从饭盒里扎萝卜吃。'],
+      ['hotWater','宿舍门背后挂了一溜水壶塞。打水回来，试到第四个才把自己的壶塞严实。',dorm],
+      ['cooking','今晚轮到你生火。头一把柴烧尽了，锅里还没动静。来添水的人一摸，才发现烧热的是隔壁那口锅。',village]
+    ],
+    young:[
+      ['postmark','老同学寄来一封信，落款是上个月。翻到信封背面，原来收信地址改了两回，辗转找到了你。',l=>l.friends.some(f=>f.alive!==false)],
+      ['lunchTin','午休时食堂有人喊你的名字。你低头看饭盒，才明白怎么回事。两只饭盒刻的是同一个姓。',employed],
+      ['repairClock','表走慢了。师傅看一眼表带背面的小记号，说上回修过，今天不收钱。'],
+      ['dormRepair','宿舍里有张床，夜里一翻身整间屋都听得见。白天大家围着试，越是用劲，它越不响。',l=>!!l.job?.unitHousing]
+    ],
+    middle:[
+      ['autumnCoat','天气刚凉，家里翻出一叠旧衣裳。你探进口袋，摸到两粒瓜子壳和一张早就忘了去哪儿的车票。'],
+      ['clothbag','借来的布袋还回去，主人说留着吧。过了几天又来敲门，说袋子底下的补丁里夹着张收据。']
+    ],
+    late:[
+      ['familyBook','晚辈来翻相册，指着照片里一件条纹衣服。你一眼认出来，那件衣裳后来改成了两条围兜。',children]
     ]
   };
   const birthdays=[
@@ -145,12 +195,24 @@
     ]
   };
   function schoolStart(l){
+    if(l.year<1990){
+      const first=l.age===6;
+      const places=l.rural?['小学开学那天，村里几个大孩子领你认路。你把每个拐弯都数了一遍，回家时竟多数了一个。','初中远，得趁早出门。家里给你缝了个小布袋，专装路上吃的干粮。']:
+        l.town?['镇小学报到那天，先生怕重名，把你家门前那棵树也记在了名册边上。','镇上初中开学，几家住得远的孩子带着铺盖来。你帮人抬了一趟，回到教室才知道两个人是同桌。']:
+        ['小学报到，你背着新书包出门。走到校门口，才发现里面还塞着家里试大小用的旧报纸。','初中第一天，领回来的课本用麻绳扎了两道。你一路没松手，到了家，手心里勒出两条红印。'];
+      if(draw(l,0x53434812+l.age*53)<.6)return places[first?0:1];
+      return schoolDays[l.rural?'village':l.town?'town':'city'][first?0:1][l.town?0:first?0:2];
+    }
     const group=schoolDays[l.rural?'village':l.town?'town':'city'][l.age===6?0:1];
     return group[Math.floor(draw(l,0x53434812+l.age*53)*group.length)];
   }
   function birthday(l,log){
     if(l.age!==1)return;
-    log(l,'family',birthdays[Math.floor(draw(l,0x42445259)*birthdays.length)],'good');
+    const pool=l.year<1985?[birthdays[1],birthdays[5],birthdays[7],
+      '过周岁时，大人把算盘和笔摆在你面前。你一样没拿，抓住桌布一角，把两样都拽到了跟前。',
+      '家里在门框上比着你的个头划了一道。你踮起脚，大人又在上头补了一道。']:
+      l.year<2012?birthdays.filter((_,i)=>i!==3):birthdays;
+    log(l,'family',pool[Math.floor(draw(l,0x42445259)*pool.length)],'good');
   }
   const examinations=[
     '这阵子上楼容易喘。你进医院问了一趟，出来时把复查的日期写在了挂号单背面。',
@@ -186,13 +248,19 @@
   }
   const healthReminder=l=>unused(l,'checkupScene_',examinations,0x484c5431);
   function studentJob(l,paid){
+    if(l.year<1995)return unused(l,'studentOddJobs_',[
+      pay=>'课余你去图书室理书，把借阅卡按姓氏插好。这学年领到 '+pay+'，先买了饭票。',
+      pay=>'你替食堂择过几回菜。算到学年末，一共有 '+pay+' 的补贴。',
+      pay=>'教研室要誊一批讲义。你把空下来的晚上凑起来，抄完了两本，这学年领了 '+pay+'。'
+    ],0x53545542)(G.CNEngine.money(paid));
     return unused(l,'studentWorkScene_',partTime,0x53545542)(G.CNEngine.money(paid));
   }
   function pick(l){
     const age=l.age;
     const phase=age<3?'little':age<6?'preschool':age<9?'earlySchool':age<12?'primary':age<15?'junior':
       age<22?'student':age<36?'young':age<61?'middle':'late';
-    const available=rows[phase].filter(([id,,fits])=>!l.done['everyday_'+id]&&(!fits||fits(l)));
+    const choices=l.year<2000?[...rows[phase],...oldDays[phase]]:rows[phase];
+    const available=choices.filter(([id,,fits])=>l.year>=(since[id]||0)&&!l.done['everyday_'+id]&&(!fits||fits(l)));
     if(!available.length)return '';
     const specific=available.filter(row=>row[2]);
     const pool=[...available,...specific];

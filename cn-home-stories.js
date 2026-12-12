@@ -78,38 +78,58 @@
   }
   function keyStory(l,{dec,opt}){
     const first=chose(l,'homeKey'),last=chose(l,'homeKeyReturn'),aunt=friend(l,'zhou-402');
-    if(!first&&l.age>=7&&l.age<=10&&!l.rural&&l.origin.settlement==='城区'&&draw(l,0x43495459)<.53){
+    const courtyard=!l.flags.lamp&&l.born.y+(first?.age??l.age)<1980;
+    if(!first&&!l.flags.lamp&&l.thread?.kind!=='aunt'&&l.age>=7&&l.age<=10&&!l.rural&&l.origin.settlement==='城区'&&draw(l,0x43495459)<.53){
       const end=()=>G.CNSociety.addContact(l,'zhou-402','老邻居',{sex:'F',name:'周姨',ageDiff:27});
-      return dec(l,'homeKey','对门先把书桌灯开着','你放学到家，大人还没下班。对门 402 的周姨把门打开：“我把台灯开了。你要不要过来写作业？”',[
+      const intro=courtyard?'你放学回来，家门上挂着锁。院子对面，周姨把煤油灯的灯芯挑高了一点：“作业拿过来吧，趁着亮写。”':
+        '你放学到家，大人还没下班。对门 402 的周姨把门打开：“我把台灯开了。你要不要过来写作业？”';
+      return dec(l,'homeKey',courtyard?'周姨先把灯点上了':'对门先把书桌灯开着',intro,[
         opt('抱上作业本，去对门写','认识一位老邻居，社交 +4',()=>{end();l.stats.social+=4;return '你后来常把练习册放在周姨那边。冬天你妈下班晚，等你写完，对门的灯也一直亮着。';},2),
         opt('今天想在自己家，但请她帮忙看一下作业','认识一位老邻居，知识 +4',()=>{end();l.stats.know+=4;return '你把最拿不准的一题拿到门口问她。周姨在你的练习册里夹了条窄纸，让你第二天别忘记交。';})]);
     }
     if(first&&!last&&l.age>=first.age+19){
       const alive=aunt?.alive;
-      const text=alive?'周姨要搬去跟女儿住，临走想起你家还替她收着 402 的钥匙。她说新家也没多远，问以后回来还能不能去你家坐坐。':
-        '402 已经换了住户，你家抽屉里还有那把打不开门的钥匙。周姨的女儿来清东西，说找到了你以前留在隔壁的练习册。';
-      return dec(l,'homeKeyReturn','402 的备用钥匙，还在你家',text,[
+      const place=courtyard?'对门那间屋':'402';
+      const text=alive?'周姨要搬去跟女儿住，临走想起你家还替她收着 '+place+' 的钥匙。她说新家也没多远，问以后回来还能不能去你家坐坐。':
+        place+' 已经换了住户，你家抽屉里还有那把打不开门的钥匙。周姨的女儿来清东西，说找到了你以前留在隔壁的练习册。';
+      return dec(l,'homeKeyReturn',(courtyard?'周姨':'402 ')+'的备用钥匙，还在你家',text,[
         opt(alive?'送她去新家，再约个日子吃饭':'和她女儿约见，取回练习册','保留这个联系人，预留 180 元出行',()=>{
           cash(l,-180,'homeStoryOut');if(aunt?.alive)aunt.lastContactAge=l.age;
           if(!alive)G.CNSociety.addContact(l,'zhou-daughter','老邻居的女儿',{sex:'F',name:'周宁',ageDiff:3});
+          if(alive&&l.year<2012)return '你跟着周姨走到新家门口。她把下回见面的日子圈在挂历上，问你那天能不能早点来。';
           return alive?'你们一路说到新家门口。分开时你把下次见面的日子写进手机，她立刻问那天能不能早点来。':'你们认出几本并不属于同一个人的练习册，坐到门口慢慢分。周宁把烧水壶拎过来，和她妈妈当年一样。';
         },2),
-        opt(alive?'把钥匙交还，认真道个别':'请她寄回一张照片就好','保留回忆，各自安顿',()=> '你把那串钥匙放下。楼道转过去之前，你已经很久没有听见自己小时候敲门用的那两下。')]);
+        opt(alive?'把钥匙交还，认真道个别':'请她寄回一张照片就好','保留回忆，各自安顿',()=>courtyard?
+          '你放下钥匙。关上院门，手背碰到门环，你又照小时候的习惯敲了两下。':'你把那串钥匙放下。楼道转过去之前，你已经很久没有听见自己小时候敲门用的那两下。')]);
     }
     if(last?.option===0&&!l.done.homeKeyAgain&&l.age>=last.age+5&&
       (friend(l,'zhou-402')?.alive||friend(l,'zhou-daughter')?.alive||l.kids.some(p=>p.alive!==false))){
       const from=friend(l,'zhou-402')?.alive?'周姨':'周姨的家人';
       const d=dec(l,'homeKeyAgain','练习册里夹着一张便条',
         from+'寄来一本练习册。翻开第一页，有你妈当年写的字：“今天又要晚点下班。写完作业先吃饭，别等我。”',[
-          opt('回一条消息，说说今天轮到谁等你','维持联系，社交 +4',()=>{l.stats.social+=4;return '你拍了张自己家开着灯的照片。过了一会儿，对方回了两个字，好着。';}),
+          l.year<2012?opt('回一封信，讲讲现在住的地方','维持联系，社交 +4',()=>{l.stats.social+=4;return '你在信纸背面画了张小图，特意把桌子旁边那盏灯也画了进去。';}):
+            opt('回一条消息，说说今天轮到谁等你','维持联系，社交 +4',()=>{l.stats.social+=4;return '你拍了张自己家开着灯的照片。过了一会儿，对方回了两个字，好着。';}),
           opt('把这几页夹进现在的相册','心情 +4',()=>{l.stats.happy+=4;return '你把那件事记在自己的相册里。后来别人问起这是谁的字，你一下就能说出是哪一年。';})]);
-      d.presentation={kind:'letter',from,msgs:['前两天翻东西，又找到一本你的练习册。里头夹了张纸，我没拿出来，你翻开看看。']};return d;
+      d.presentation={kind:'letter',from,msgs:['前两天翻东西，又找到一本你的练习册。里头夹了张纸，我没拿出来，你翻开看看。',d.text]};return d;
     }
     return null;
   }
+  function breakfastShift(l,{dec,opt},intro){
+    const pay=Math.round(480*(G.CNEras?.rates(l)?.wage??1));
+    return dec(l,'homeBreakfastReturn','上早班的人都赶这十分钟',
+      intro+'门口挤满了赶早班的人。里面喊要一碗，外头也喊要一碗。阿诚看看你：“明早能来替我记个数吗？”',[
+        opt('来帮两个早班','工钱 '+pay+' 元，和阿诚一起守窗口',()=>{
+          cash(l,pay,'homeStoryIn');
+          const cheng=G.CNSociety.addContact(l,'breakfast-kid','早点铺的街坊',{sex:'M',name:'阿诚',ageDiff:1});
+          if(cheng)cheng.lastContactAge=l.age;
+          return '你把一截粉笔掰成两半，坐下来吃的记左边，提饭盒走的记右边。第二天收摊，阿诚给你结了 '+pay+' 元工钱。';
+        },2),
+        opt('没法来，帮他腾出一个窗口','让提饭盒的人去窗边排队',()=> '你们把窗下的两张凳子搬进去。次日开门，最先在窗边等着的是夜班刚下工的那拨人。'),
+        opt('明早有事，今天先吃碗热的','心情 +3',()=>{l.stats.happy+=3;return '阿诚把碗放在你面前，顺手把那小碟葱推给了旁边的人。';})]);
+  }
   function breakfast(l,{dec,opt}){
     const first=chose(l,'homeBreakfast'),last=chose(l,'homeBreakfastReturn');
-    if(!first&&l.age>=8&&l.age<=12&&!l.rural&&l.origin.settlement==='城区'&&draw(l,0x43495459)>=.53){
+    if(!first&&!l.flags.lamp&&l.thread?.kind!=='cook'&&l.age>=8&&l.age<=12&&!l.rural&&l.origin.settlement==='城区'&&draw(l,0x43495459)>=.53){
       return dec(l,'homeBreakfast','老板放葱前总要问一声','上学前，你跟家里人在楼下买早饭。老板刚要往碗里撒葱，他儿子阿诚从作业本上抬起头：“这碗别放。”',[
         opt('坐到柜台边，和他对一下题','这个人会记得你，知识 +4',()=>{
           G.CNSociety.addContact(l,'breakfast-kid','童年街坊',{sex:'M',name:'阿诚',ageDiff:1});
@@ -121,6 +141,7 @@
     const onVisit=oldPlace&&!G.CNEconomy.sameLocation(l,oldPlace);
     if(first&&!last&&l.age>=first.age+15&&l.age<=first.age+24&&friend(l,'breakfast-kid')?.alive!==false){
       const reunion=first.option===0?'他认出了你，叫你坐下：“你那碗还不放葱？”':'你认出了以前在柜台里写作业的阿诚，点单时还是照旧说了句不要葱。';
+      if(l.year<2014)return breakfastShift(l,{dec,opt},(onVisit?'回'+oldPlace.city+'办事，':'')+'你在小学旁边的早点铺见到了阿诚。'+reunion);
       return dec(l,'homeBreakfastReturn','阿诚接了他爸的早餐铺',
         (onVisit?'回'+oldPlace.city+'办事，你顺路去小学旁边吃早饭。':'路过以前的小学，你又进了那家早餐铺。')+
         reunion+'一位骑手来取餐，借过两次才挤到柜台。阿诚擦着桌子说：“我爸以前只管店里这几桌，现在外卖也得做。周末你有空吗？我想试试把两拨人分开，缺个人在门口帮忙。”',[
@@ -134,16 +155,18 @@
           opt('说声来不了，坐下来吃完早饭','心情 +3',()=>{l.stats.happy+=3;return '你跟他说了声周末有事。他端来一碗热的，问你现在还知不知道小学门口那条近路。';})]);
     }
     if(last&&last.option<2&&!l.done.homeBreakfastAgain&&l.age>=last.age+4&&(friend(l,'breakfast-kid')?.alive!==false)){
+      const early=l.born.y+last.age<2014;
       const text=(onVisit?'这趟回来，你又经过那家早餐铺。':'经过早餐铺，你往里看了一眼。')+(last.option===0?
         '阿诚还留着堂食的位子。柜台里有个小孩在写作业，铅笔掉下来，一路滚到你脚边。':
+        early?'窗台下的木板让饭盒底磨出了一道道印子。阿诚伸手敲敲那块板，隔窗问你，今天坐下来吃吧？':
         '取餐的架子摆在窗外，骑手从街上伸手就够得着。阿诚隔窗招呼你，问你今天在店里吃还是带走。');
       return dec(l,'homeBreakfastAgain','这回你的碗摆在另一头',text,[
-        opt('停下来吃完，再走剩下的路','重续旧联系，社交 +4',()=>{l.stats.social+=4;return '你是真的吃完了才走。临走两个人重新加了联系方式，约好不光在叫餐的时候说话。';}),
+        opt('停下来吃完，再走剩下的路','重续旧联系，社交 +4',()=>{l.stats.social+=4;return early?'你坐下来等他忙完。等到阿诚解下围裙，早班的人都走了。你们总算能好好说几句话。':'你是真的吃完了才走。临走两个人重新加了联系方式，约好不光在叫餐的时候说话。';}),
         opt('替今天一起上班的人多带一份','把旧地方介绍给现在的人，心情 +3',()=>{l.stats.happy+=3;return '另一个人拿到热乎的那份，问你怎么这么熟。你讲起早上赶着上学的那条路。';})]);
     }
     return null;
   }
-  const canShare=l=>!l.rural&&!l.house&&!l.spouse&&!l.flags.livesWithParents&&!l.flags.livingWithChild&&
+  const canShare=l=>!(l.year<1998&&l.job?.unitHousing)&&!l.rural&&!l.house&&!l.spouse&&!l.flags.livesWithParents&&!l.flags.livingWithChild&&
     !['univ','college','grad'].includes(l.edu.stage)&&!l.kids.some(k=>k.alive!==false&&(l.age-k.birthAge<18||k.atParents))&&
     !G.CNHousehold.parentResidents(l).length;
   const roommate=l=>friend(l,l.flags.sharedRental?.id||'yang-roommate');
@@ -166,6 +189,15 @@
       name=>'同学群里，'+name+'贴了张两居室的照片。厨房只有一口灶，也没什么家具。对方问，你要是能带张桌子来，冰箱自己想办法。',
       '搬家那天一趟装桌子，一趟装冰箱。晚饭点菜前，你们终于把燃气灶擦干净了。']
   ];
+  const oldArrangements=[
+    ['布告栏上的招租纸',name=>'你照着纸上的门牌号找过去。'+name+'领你看了里屋的小床，床头有一只前房客留下的木箱。',
+      '箱盖有点松。你在五金店找了两个合页换上，两个人换季的被子都放了进去。'],
+    arrangements[1],
+    ['房门上那张招租纸要撕了',arrangements[2][1],
+      '你把入住那天的电表读数抄了两份。室友把一份贴在门后，另一份让你收起来。'],
+    ['一人带锅，一人带桌子',name=>'老同学碰到你，提起'+name+'空着半间房。厨房里有灶没锅，有凳子没桌子。你们一碰头，发现正好凑得齐。',
+      '第一顿饭还没开锅，桌子就支好了。等到揭锅，谁都没想到还缺两双筷子。']
+  ];
   function leaseCandidate(l){
     const r=G.LifeEngine.R(l.seed^0x4c454153);
     const origin=r.pick(l.job?[0,1,2,3]:[0,2,3]);
@@ -183,7 +215,7 @@
     return lease?G.CNEconomy.sameLocation(l,lease.address):l.flags.sharedRentCity===l.pref+'/'+l.city;
   }
   function leaseStart(l,{dec,opt},lease){
-    const [title,text,after]=arrangements[lease.origin],name=lease.person.name;
+    const [title,text,after]=(l.year<2012?oldArrangements:arrangements)[lease.origin],name=lease.person.name;
     return dec(l,'homeRentStart',title,
       text(name)+' 你的押金是 '+money(lease.deposit)+'，每月房租约 '+money(Math.round(G.CNEconomy.profile(l).rent*lease.factor))+'。',[
         opt('付押金，搬进去合租','押金 '+money(lease.deposit)+'，合租期间房租为独租的 '+Math.round(lease.factor*100)+'%',()=>{
@@ -196,7 +228,7 @@
   }
   const midLease=[
     ['洗衣机过了十一点还在甩','最近有人上夜班，洗衣机只有深夜才空着。卧室那面墙跟着震，第二天你要早起。',
-      ['直接约好洗衣和洗澡的时间','社交 +5，少为作息争执','你们商量出两个都能用的时间段。后来谁临时换班，就在晚饭前发个消息。','social',5],
+      ['直接约好洗衣和洗澡的时间','社交 +5，少为作息争执','你们商量出两个都能用的时间段。后来谁临时换班，就在晚饭前打声招呼。','social',5],
       ['花 120 元买防震垫，一起试试','支出 120 元，健康 +3','垫子装好以后，甩干还听得见，但桌上的水杯不再跟着跳。','health',3,120]],
     ['冰箱里有一格一直清不出来','两个人买的菜全挤在中间一格。周末要准备饭，翻出来两盒已经坏了的豆腐。',
       ['各给自己留一层，腾一格放公用的','社交 +4','你们清了冰箱。下一回买东西回来，东西放哪儿不用再问。','social',4],
@@ -244,6 +276,11 @@
       name+'去世后，家人带着箱子来清房。房东也到了，手里的押金单还只有一个总数，两份怎么退得当面算清。',
       ['核对清单，把各自的押金分开退',0,'你们按两份清单收清楚了钱。临走时，家人把钥匙交给了房东。',false],
       ['先帮家人清出几件大件，约时间退押金',150,'两趟车把屋里清空了。几天后房东发来押金单，你把两份分别算好。',false]
+    ]:l.year<2012?[
+      '房东让你们把水电本也交了',name+'把抽屉翻了个底朝天，找到了每月抄表的本子。房东要拿走，你们还没对过最后一个月的账。',
+      ['把表再抄一遍，三个人当面结清',0,'房东把押金数了两回。你和室友一人揣着一叠钱，出门后又把钥匙送了回来。',true],
+      ['车在等，留一笔钱抵水电',160,'你收好押金和房东开的收条，拎起箱子赶上了车。',false],
+      ['让室友代交，再跑一趟拿钱',80,'你去室友的新住处拿押金，顺路带去一只落在你行李里的搪瓷缸。',true]
     ]:endings[staying?lease.ending:2];
     return dec(l,'homeRentEnd',title,!staying&&contact?'你先搬了出去。'+text:text,choices.map(([label,cost,after,kept])=>{
       const refund=Math.max(0,lease.deposit-cost);
@@ -283,8 +320,10 @@
       name+'帮以前的单位找人，翻到你的号码。对方问这几年在忙什么，还记得以前谁早起关门最轻。',
       name+'用旧手机找聊天记录，翻出了你们对过的那张账单。顺手又发了一条，问要不要找天吃饭。'
     ];
-    const text=messages[Math.floor(draw(l,0x4c454152)*messages.length)];
-    return dec(l,'homeRentAgain',warm?'以前合租的人发来消息':'那位室友换了头像',text,[
+    const early=l.year<2012;
+    const text=early?name+'打来电话，说以前住的那栋楼刚刷了墙。以前门框边上记的电表数，全给刷没了。':
+      messages[Math.floor(draw(l,0x4c454152)*messages.length)];
+    return dec(l,'homeRentAgain',early?'合租过的室友来电话了':warm?'以前合租的人发来消息':'那位室友换了头像',text,[
       opt(nearby?'约出来坐坐，问问彼此的近况':'回个电话，听听对方这几年过得怎样',
         nearby?'支出 160 元，获得本地求职推荐':'社交 +5，重新联系这位朋友',()=>{
           person.lastContactAge=l.age;
@@ -292,11 +331,11 @@
           cash(l,-160,'homeStoryOut');l.flags.roommateReferral={...G.CNEconomy.address(l),age:l.age};
           return '见面后，'+name+'说有几家认识的单位在招人。你把岗位记下来，也给对方留了现在用的号码。';
         },2),
-      opt('回条简短消息','各自忙眼下的事',()=> '你回了最近还好，也问了一句近况。之后你们偶尔会在朋友圈点个赞。')]);
+      opt(early?'说两句近况，先挂了':'回条简短消息','各自忙眼下的事',()=>early?'挂断前你又问了一遍现在的号码，记在电话本上。':'你回了最近还好，也问了一句近况。之后你们偶尔会在朋友圈点个赞。')]);
   }
   function rentStory(l,kit){
     const start=chose(l,'homeRentStart'),end=chose(l,'homeRentEnd'),lease=l.flags.sharedRental;
-    if(!start&&l.age>=22&&l.age<=33&&canShare(l)&&l.friends.length<30&&draw(l,0x52454e54)<.64){
+    if(!start&&l.year>=1995&&l.age>=22&&l.age<=33&&canShare(l)&&l.friends.length<30&&draw(l,0x52454e54)<.64){
       const offer=leaseCandidate(l);
       if(l.savings>=offer.deposit)return leaseStart(l,kit,offer);
     }
@@ -318,13 +357,16 @@
       const who=l.fam.mother.alive&&l.fam.father.alive?'爸妈':l.fam.mother.alive?'妈妈':'爸爸';
       const fare=wage?Math.max(160,Math.round(l.income/450)):160;
       const sender=l.fam.mother.alive?'妈妈':'爸爸';
+      const early=l.year<2012;
       const options=[
         opt(wage?'调半天班，去车站接人':'去车站接人','出行和改签 '+money(fare)+'，家人来住两晚',()=>{
           cash(l,-fare,'homeStoryOut');l.stats.social+=3;
+          if(early)return '你提早到站，守在出站口旁边。隔着人群，'+who+'还没看见你，先朝一个穿着同样颜色外套的人挥起手。';
           return '你把见面的出口和车牌发过去。车到站时，你已经在出口等着。晚上吃饭，'+who+'还问起你住的这栋楼是不是只走楼梯就能到。';
         },2),
-        opt('改成白天到，发一份从车站过来的路线','家人来住两晚，往后愿意自己再来',()=>{
+        opt(early?'换白天的车，把路线讲清楚':'改成白天到，发一份从车站过来的路线','家人来住两晚，往后愿意自己再来',()=>{
           l.stats.know+=2;
+          if(early)return '你说一段，'+who+'记一段。第二天敲门时，你写在纸上的那几个路口，一个没走错。';
           return '你们换了白天的车，把换乘和下车的地方写在一条消息里。'+who+'到站后照着找到楼下，打电话喊你下来开门。';
         },3),
         opt('这周先别来，下次回老家见','保留这周的安排，另约团聚时间',()=>{

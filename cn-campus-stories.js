@@ -38,6 +38,31 @@
       '一起去宿管室借卡','给屋里的人留消息，先去买早饭',
       '宿管核了你们的名字，把备用卡借了出来。进屋以后，你们把门卡挂到了各自的钥匙上。','你们到食堂坐了一会儿。等室友醒来回消息，两个人才拎着早饭上楼。']
   ];
+  const earlierDorm=[
+    ['饭票洗掉了半张','室友在水盆底下捞出一把湿纸。饭票上的蓝印还在，面额只剩半个数字。月底还有一星期。',
+      '凑几张饭票，陪室友去伙房认票','先把湿票摊在窗台上晾干',
+      '伙房师傅把票拼起来，认出是昨天发的那一批。室友把借你的票还回来，晚饭又多打了一个菜。','干透了，数字反倒清楚了。室友翻出个铁盒，从此饭票再也不放裤兜里。'],
+    ['下铺的家信寄错了','两个人同名同姓，收发室把信送到了你们寝室。室友拆开读了半页，才发现写信的人连村名都不对。',
+      '陪室友去隔壁系找人','帮室友把信重新封好，送回收发室',
+      '找到人时，对方已经在等回信了。室友把信交还，提醒对方以后在名字后头多写个系名。','你贴了张小纸条，写明拆错了信。隔了两天，门缝底下塞进来一张致谢的字条。'],
+    ['谁的脸盆扛得住热水','寝室里只剩一个暖水瓶，偏偏塞子掉进去了。水房快关门了，大伙儿翻箱倒柜找能装热水的东西。',
+      '端上搪瓷盆，跟室友去打水','留下来想办法取瓶塞',
+      '回来的路上，热水在盆里来回晃。走过三间寝室，沿途的人都替你们开了门。','你把一截细绳拴在筷子上，试了好几回，把塞子套了出来。'],
+    ['灯绳还在晃','熄灯铃一响，寝室里就黑了。上铺还差两页笔记没抄完，摸黑问你这层楼哪边的灯亮得久。',
+      '带上笔记，陪室友去楼梯口','把本子借出去，明早再一起对',
+      '你们挨着墙坐下。抄到最后一行，身边已经坐了一排人，连楼梯转角都没空了。','早晨枕头边放着你的本子。室友抄完了，顺手把你漏记的公式补在旁边。'],
+    ['有人要借半床棉被','同学从南边来，带的薄被盖到半夜就醒。清早起来，借了你的针线，想把两件旧棉袄缝在一块儿。',
+      '陪同学去找多余的棉被','拿根粗针，教同学缝牢一点',
+      '宿舍值班室压箱底还有一床被子。你们趁中午晒了晒，那晚同学一觉睡到早饭后。','同学照着你示范的针脚缝了两道边。第二天，把针线盒送回来，里面还多了两枚纽扣。']
+  ];
+  const oldClassmates={
+    F:['女排比赛要开始了','楼下传来一阵欢呼，值班室把收音机放在了窗台上。室友说能听清解说的地方都站满了，想去找楼上的同学借一台。',
+      '陪她去借，两个人一起听','留下来，明天再看报纸',
+      '收音机借来了，声音时大时小。打到最后一个球，隔壁寝室的姑娘也都凑到你们床边。','第二天你刚翻开报纸，室友已经把整场球讲完了。'],
+    M:['剃头推子卡住了','同寝的男生图省钱，合伙买了把推子。轮到第三个人，推子夹住一撮头发不肯松，理发的人也慌了。',
+      '接过推子，陪他们想想办法','把镜子递过去，先劝他坐稳',
+      '你请楼下的老师傅帮忙，才把推子取下来。室友的后脑勺缺了一小块，过了半个月就长齐了。','理发的人慢慢松了手，头发也跟着退了出来。后来谁再借推子，室友都先递一面镜子。']
+  };
   const sexDorm={
     F:[
       ['家长把视频打到了你手机上','室友决定退一门课，家里不同意。她把手机调了静音，过了一会儿，你的屏幕上亮起她妈妈的名字。',
@@ -64,15 +89,17 @@
   function holidayOption(l,opt){
     if(!inSchool(l)||l.edu.trip)return null;
     const {gap,available}=G.CNStudy.studentBudget(l);
-    const places=trips.filter(([,city])=>city!==l.city&&city!==l.birthCity);
+    const places=trips.filter(([,city])=>city!==l.city&&city!==l.birthCity&&
+      (l.year>=2012||!['长沙','大理','三亚','苏州','西安'].includes(city)));
     const [pref,city,activity,cost,detail]=places[Math.floor(draw(l,0x54524950)*places.length)];
     const personal=l.savings>=cost+gap;
-    const sponsor=!personal&&gap===0&&available>=85000&&l.fam.estate.cash>=cost;
+    const sponsor=!personal&&gap===0&&available>=85000*(G.CNEras?.rates(l)?.wage??1)&&l.fam.estate.cash>=cost;
     if(!personal&&!sponsor)return null;
     return opt(activity,(sponsor?'家里出':'自付')+' '+money(cost)+'，学校和学籍照旧',()=>{
       if(sponsor)l.fam.estate.cash-=cost;
       else charge(l,cost,'vacationCost');
-      l.edu.trip={pref,city,detail,age:l.age,scene:Math.floor(draw(l,0x54524951)*12)};
+      const scene=Math.floor(draw(l,0x54524951)*12);
+      l.edu.trip={pref,city,detail,age:l.age,scene:l.year<1990&&scene>=4&&scene<8?scene+4:scene};
       l.stats.happy+=4;
       return '你订好去'+city+'的票，打算开学前回来。';
     });
@@ -81,7 +108,7 @@
     const trip=l.edu.trip;
     if(!trip||l.done.campusTrip)return null;
     const {city,pref,scene,detail}=trip;
-    const title=city+'假期',major=G.CN_DATA.majors.find(m=>m.id===l.flags.major);
+    const title=city+'假期',major=(G.CNEras?.majors(l)||G.CN_DATA.majors).find(m=>m.id===l.flags.major);
     if(scene<4&&!l.partner&&!l.spouse&&!l.romance?.candidate){
       const r=G.LifeEngine.R(l.seed^0x54524952),sex=G.CNQueer.partnerSex(l),D=G.CN_DATA;
       const name=r.pick(D.surnames)+r.pick(D.given[sex]);
@@ -92,10 +119,10 @@
         ['楼下有人等着送你',name+'和你住同一家民宿。这几天，你们白天各忙各的，晚上总能在楼下聊上一会儿。今早对方下楼帮你提行李，问：“我还想见你。回学校以后，我们能不能再约一次？”'],
         ['下个月见，还是今天道别？',name+'拿着你落在店里的伞赶到车站。两个人之前聊过想再见面，还没定日子。对方把伞递给你：“我下月有空去你学校那边。你愿意跟我约会吗？”']
       ][scene];
-      return [dec(l,'campusTrip',meeting[0],meeting[1],[
+      return [dec(l,'campusTrip',meeting[0],l.year<2012?meeting[1].replace('民宿','招待所'):meeting[1],[
         opt('试着异地交往','你回学校，对方留在'+city,()=>{
           G.CNSociety.beginRelationship(l,{name,sex,hometown:place,ageDiff:0,distance:{pref,city}});
-          return '你们在车站道别。检票的时候，'+name+'发来消息：“到了给我说一声。”';
+          return '你们在车站道别。检票的时候，'+name+(l.year<2012?'隔着栏杆喊：“到了记得写信！”':'发来消息：“到了给我说一声。”');
         }),
         opt('留个联系方式，先做朋友','增加一位旅行认识的联系人',()=>{
           G.CNSociety.addContact(l,'vacation-friend','旅行认识的朋友',{name,sex});
@@ -113,7 +140,9 @@
         ['参观结束，有人问你读什么','参观结束，一起看作品的人顺手翻了你带的作业。对方问那个部分是不是你做的，接着说，他们组正缺个暑假肯来几周的人。'],
         ['吃饭拼到同一个专业的人','拼桌的时候，对面的人听说你在学这门课，拿手机翻出他们单位下周要做的活：“有一块正好用得上，你有空的话，可以来做几周。”']
       ][scene-4];
-      return [dec(l,'campusTrip',opportunity[0],opportunity[1],[
+      const description=l.year<2012?opportunity[1].replace('民宿','招待所').replace('结账前手机响了，他问了两句才挂','结账前，他忽然想起一件事')
+        .replace('拿手机翻出','从包里掏出'):opportunity[1];
+      return [dec(l,'campusTrip',opportunity[0],description,[
         opt('改签，在当地做'+internship,'报酬 '+money(stipend)+'，毕业后可用实习证明',()=>{
           if(!l.flags.internship?.strong)l.flags.internship={age:l.age,pref,city,title:internship,field:major?.id||'general',travel:true};
           l.savings+=stipend;
@@ -143,7 +172,8 @@
     const contact=l.friends.find(x=>x.id==='campus-roommate');
     if(!c&&!l.done[key]){
       if(l.age<Math.max(start+2,dormYear))return null;
-      const pool=[...sharedDorm,...sexDorm[l.sex]],x=pool[Math.floor(draw(l,0x444f524d)*pool.length)];
+      const pool=l.year<2012?[...earlierDorm,oldClassmates[l.sex]]:[...sharedDorm,...sexDorm[l.sex]];
+      const x=pool[Math.floor(draw(l,0x444f524d)*pool.length)];
       return [dec(l,key,x[0],x[1],[
         opt(x[2],'和室友更熟，社交 +5',()=>{
           G.CNSociety.addContact(l,'campus-roommate','大学室友',{sex:l.sex});
@@ -153,7 +183,7 @@
         opt(x[3],'先照顾自己的安排',()=>{l.stats.happy+=2;return x[5];})
       ])];
     }
-    if(!l.done.campusDormLater&&contact?.alive&&c&&l.age>=c.age+1&&G.CNEngine.sameHome(l)===false&&draw(l,0x444f524e)<.65){
+    if(l.year>=1990&&!l.done.campusDormLater&&contact?.alive&&c&&l.age>=c.age+1&&G.CNEngine.sameHome(l)===false&&draw(l,0x444f524e)<.65){
       return [dec(l,'campusDormLater','室友问你要不要看看单位的招聘',contact.name+'发来一张招聘截图：“我实习这组下个月招应届生。你要是还想留在这儿，我先帮你问问。”',[
         opt('约个时间去看看','这座城求职时可看室友推荐的岗位',()=>{
           l.flags.dormReferral={pref:l.pref,city:l.city,age:l.age};contact.lastContactAge=l.age;
@@ -194,11 +224,11 @@
         delete p.distance;return p.name+'先把这边能投的工作问了一圈。春天来时，对方带了两个箱子。';
       }));
     }
-    options.push(opt('先约好哪天打电话','保持异地，各自完成现有安排',()=>{
-      d.reviewAge=l.age;return '你们把下次联系约在周日晚上。这一周谁也不用临时空等。';
+    options.push(opt(l.year<1990?'记下地址，约好写信':'先约好哪天打电话','保持异地，各自完成现有安排',()=>{
+      d.reviewAge=l.age;return l.year<1990?'你把寄信的地址抄了两遍。一张放在抽屉里，一张塞进随身的本子。':'你们把下次联系约在周日晚上。这一周谁也不用临时空等。';
     },2),opt('说清楚，结束这段交往','结束关系',()=>{
       G.CNSociety.rememberEx(l,p);l.partner=null;l.flags.familyCrisisAge=l.age;l.stats.happy-=4;
-      return '你们在电话里分开。第二天醒来，手机上还有一条没用上的车次提醒。';
+      return l.year<1990?'来回写了好几封，最后一封里，你把没用上的车票也放了进去。':'你们在电话里分开。第二天醒来，手机上还有一条没用上的车次提醒。';
     }));
     return [dec(l,id,'下一次见面什么时候',p.name+'在'+d.city+'。两个人翻着日历算下一次见面的日子：你有空的时候，对方得上课或上班。再往后看，就得等好几周。',options)];
   }

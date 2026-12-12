@@ -9,6 +9,9 @@
     covered:{name:'有棚书市', fee:14}
   };
   const dates = ['春日周末', '暑假周末', '秋季开学后的周末'];
+  const fairDays = ['开春头一个集日', '放暑假后的集日', '秋季开学前的集日'];
+  const season = (l,i) => (l.year<1995?fairDays:dates)[i];
+  const canOpen = l => l.year>=1984;
   const startup = 18 + goods.fiction.batch * goods.fiction.cost;
   const shelf = s => s.sold >= 24 ? 40 : 24;
   const count = s => s.fiction + s.reference;
@@ -35,11 +38,12 @@
       log(l,'money',message,tone);
       return {ok:true,message};
     };
-    if (!l.alive || l.age < 18) return fail('成年后可以自己安排周末摆摊。');
+    if (!l.alive || l.age < 18) return fail('成年后可以自己安排摆摊。');
     const s = l.market;
     if (action === 'marketStart') {
+      if(!canOpen(l))return fail('附近还没有能摆旧书摊的集市。');
       if (s && (s.closedAge == null || s.closedAge === l.age)) return fail('这一年已经开过摊了。');
-      if (l.savings < startup) return fail('手头结余不够买第一箱书和摊布。');
+      if (l.savings < startup) return fail('存款不够买第一箱书和摊布。');
       const next = {startedAge:l.age, lastAge:l.age, visits:0, boughtTurn:null,
         fiction:goods.fiction.batch, reference:0, sold:0, spent:0, received:0, closedAge:null};
       l.market = next;
@@ -59,13 +63,13 @@
         '从开摊到现在，算清进货、摊费和回款，' + (net >= 0 ? '结余 ' : '亏了 ') + money(Math.abs(net)) + '。');
     }
     const visit = visits(l,s);
-    if (visit >= dates.length) return fail('今年的三个周末都已出过摊，库存可以留到明年。');
+    if (visit >= dates.length) return fail('今年已经摆了三回摊，剩下的书可以留到明年。');
     if (action === 'marketBuy') {
       if (!has(goods,args.kind)) return fail('请选择有效的进货品类。');
       const g = goods[args.kind], cost = g.batch * g.cost;
       if (s.boughtTurn === args.turn) return fail('这趟已经进过货了。');
       if (count(s) + g.batch > shelf(s)) return fail('这箱书放不下，先卖掉一部分库存。');
-      if (l.savings < cost) return fail('手头结余不足，这次先不进货。');
+      if (l.savings < cost) return fail('存款不够，这次先不进货。');
       cashflow(l,s,0,cost);
       s[args.kind] += g.batch;
       s.boughtTurn = args.turn;
@@ -73,7 +77,7 @@
     }
     if (action !== 'marketSell' || !has(venues,args.venue)) return fail('请选择出摊地点。');
     const place = venues[args.venue];
-    if (l.savings < place.fee || !count(s)) return fail('出摊前要备好库存，并能用手头结余付摊费。');
+    if (l.savings < place.fee || !count(s)) return fail('出摊前得有书，还得留够摊费。');
     const ticket = Math.imul(args.turn,0x9e3779b1);
     const draw = salt => G.CNQueer.draw(l.seed,ticket ^ salt);
     const rain = draw(0x733214) < .26;
@@ -92,7 +96,7 @@
     s.visits = visit + 1;
     const weather = rain ? (street ? '雨赶走了不少行人。' : '外面下了雨，棚下还有人慢慢翻书。') : '天色晴好。';
     const result = '闲书卖了 ' + fiction + ' 本，参考书卖了 ' + reference + ' 本，收款 ' + money(earned) + '，摊费 ' + money(place.fee) + '。';
-    return finish(dates[visit] + '，你去了' + place.name + '。' + weather + result +
+    return finish(season(l,visit) + '，你去了' + place.name + '。' + weather + result +
       (shelf(s) > capacity ? '熟客愿意帮你留书，你也腾出了第二只书箱，库存上限增加到 40 本。' : ''),
       earned >= place.fee ? 'good' : 'neutral');
   }
@@ -103,11 +107,13 @@
       '<button class="ghost small" data-asset="' + action + '" data-args="' + JSON.stringify(args).replace(/"/g,'&quot;') +
       '" data-confirm="' + hint + '"' + (disabled || !l.alive ? ' disabled' : '') + '>' + label + '</button>';
     const s = l.market, open = s && s.closedAge == null;
-    const wrap = body => '<details class="cn-move"' + (open ? ' open' : '') + '><summary>周末旧书摊</summary>' + body + '</details>';
+    if(!canOpen(l)&&!open)return '';
+    const early=l.year<1995;
+    const wrap = body => '<details class="cn-move"' + (open ? ' open' : '') + '><summary>'+(early?'赶集卖旧书':'周末旧书摊')+'</summary>' + body + '</details>';
     if (!open) {
       const closed = s?.closedAge === l.age;
       return wrap('<p class="small muted">' + (s ? '上一次收摊共回款 ' + money(s.received) + '，支出 ' + money(s.spent) + '。' : '') +
-        '每年最多挑三个周末出摊，时间可以和上班、上学错开。存货可留到下一年。</p>' +
+        (early?'开春、暑假、开学前各赶一次集，没卖完的书先留着。':'每年最多挑三个周末出摊，时间可以和上班、上学错开。存货可留到下一年。')+'</p>' +
         button(closed ? '今年已经收摊' : '开一个旧书摊 · ' + money(startup),'marketStart',{},
           '摊布 18 元，第一箱 8 本闲书共 16 元。出摊时另付摊费。',closed || l.savings < startup));
     }
@@ -115,7 +121,7 @@
     const intro = '<p>闲书 ' + s.fiction + ' 本 · 参考书 ' + s.reference + ' 本 · 书箱可放 ' + shelf(s) + ' 本</p>' +
       '<p class="small muted">累计卖出 ' + s.sold + ' 本，回款 ' + money(s.received) + '，支出 ' + money(s.spent) +
       '。现金' + (net >= 0 ? '结余 ' : '净流出 ') + money(Math.abs(net)) + '，余书尚未变现。</p>';
-    let session = '<p class="small muted">今年的三个周末都已出过摊，余书留到明年也不会产生摊费。</p>';
+    let session = '<p class="small muted">'+(early?'今年已赶过三回集':'今年的三个周末都已出过摊')+'，余书留到明年也不会产生摊费。</p>';
     if (visit < dates.length) {
       const orders = Object.entries(goods).map(([id,g]) => {
         const cost = g.batch*g.cost;
@@ -126,7 +132,7 @@
       const selling = Object.entries(venues).map(([id,v]) => button(v.name + ' · 摊费 ' + money(v.fee),
         'marketSell',{venue:id,turn:token},'本次摊费 ' + money(v.fee) + '。卖不完的书带回家，下次还能卖。',
         !count(s) || l.savings < v.fee)).join('');
-      session = '<h4>' + dates[visit] + '</h4><p class="small muted">闲书每本卖 6 元，暑假更好卖。参考书每本卖 10 元，开学后更多人来问。露天遇雨客人会少，有棚的摊费更高。</p>' +
+      session = '<h4>' + season(l,visit) + '</h4><p class="small muted">闲书每本卖 6 元，暑假更好卖。参考书每本卖 10 元，开学前后更多人来问。露天遇雨客人会少，有棚的摊费更高。</p>' +
         '<div class="cn-asset-actions">' + orders + selling + '</div>';
     }
     return wrap(intro + session + '<div class="cn-asset-actions">' +

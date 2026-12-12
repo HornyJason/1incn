@@ -2,7 +2,7 @@
 (function(G){
   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
   const draw=(l,key)=>G.CNQueer.draw(l.seed,key);
-  const majors=()=>G.CN_DATA.majors;
+  const majors=l=>G.CNEras?.majors(l)||G.CN_DATA.majors;
   const stages=['univ','college'];
   const tiers=['三本','二本','一本','211','985'];
   const flagship=new Set(['北京大学','清华大学']);
@@ -31,6 +31,7 @@
     return a?.years?Math.round(a.total/a.years):grade(l);
   }
   function recommendation(l){
+    if(l.year<1985)return false;
     const score=average(l);
     return score>=82&&draw(l,0x5245434d)<.09+(score-82)*.035;
   }
@@ -42,20 +43,26 @@
     return '';
   }
   function internships(l,{dec,opt}){
-    const studyYear=l.age-fundingStart(l),major=majors().find(m=>m.id===l.flags.major);
+    const studyYear=l.age-fundingStart(l),major=majors(l).find(m=>m.id===l.flags.major);
     if(!stages.includes(l.edu.stage)||!major||!l.edu.campus||studyYear<2||l.age>=(l.flags.gradAge||22)||
       l.done.academicInternship||l.flags.internship?.strong)return null;
     const score=average(l),odds=clamp((score-66)*.017+fit(l)*.028,.03,.90);
     if(score<69||draw(l,0x494e544e+l.age)>=odds)return null;
-    const {city,pref}=l.edu.campus,pay=['engineering','mechanical'].includes(major.id)?7200:5400;
+    const {city,pref}=l.edu.campus;
+    const earlier=l.year<1990;
+    const pay=earlier?Math.round(G.CNEconomy.profile(l).wage/240)*10:['engineering','mechanical'].includes(major.id)?7200:5400;
     const title=major.internship||'专业方向实习';
+    const description=earlier?'系里给了两个去'+city+'做'+title+'的名额。老师把你上回的作业带过去，对方肯接收，问你暑假能不能留两个月。':
+      '你同意老师把作业给合作单位看。对方回了消息，问你暑假是不是还在'+city+'。岗位是'+title+'，时间是两个月，有位带教会跟你做同一项工作。';
+    const benefit=earlier?'实习补贴 '+G.CNEngine.money(pay)+'，分配工作时定级更高':'报酬 '+G.CNEngine.money(pay)+'，求职时可凭作品应聘';
     return [dec(l,'academicInternship','课程老师问你暑假想不想去实习',
-      '你同意老师把作业给合作单位看。对方回了消息，问你暑假是不是还在'+city+'。岗位是'+title+'，时间是两个月，有位带教会跟你做同一项工作。',[
-        opt('留下来做这份实习','报酬 '+G.CNEngine.money(pay)+'，求职时可凭作品应聘，知识 +5',()=>{
+      description,[
+        opt('留下来做这份实习',benefit+'，知识 +5，社交 +3',()=>{
           l.savings+=pay;
           if(l.finances?.year===l.year){l.finances.internshipPay=(l.finances.internshipPay||0)+pay;l.finances.balance+=pay;}
           l.stats.know+=5;l.stats.social+=3;
           l.flags.internship={age:l.age,title,field:major.id,city,pref,strong:true};
+          if(earlier)return '最后一天，带你的师傅把鉴定表交给你。表上盖着红章，背面还写了你这两个月单独做过的活。你领了 '+G.CNEngine.money(pay)+' 补贴。';
           return '交接前，带教和你把可以对外展示的成果挑出来，留了个号码，让你求职时发给招聘的人。你拿到了 '+G.CNEngine.money(pay)+'。';
         },3),
         opt('这个暑假按原计划过','不接实习，心情 +3',()=>{l.stats.happy+=3;return '你告诉老师暑假已经排好了。对方没再等你回复，把名额给了另一位同学。';})
@@ -88,18 +95,20 @@
     const jump=tiers.indexOf(target.tier)-tiers.indexOf(home.tier);
     const base=(score-75)*.016+(l.stats.know-55)*.005;
     const prep=route==='exam'?(l.focus==='学习'?.08:0):.15;
-    const odds=clamp(.57+base+prep-(isHome?0:.13+.09*Math.max(0,jump-1)),.12,.94);
+    const odds=clamp(.57+base+prep-(isHome?0:.13+.09*Math.max(0,jump-1))-(l.year<1990?.19:0),.12,.94);
     const pass=draw(l,0x47524131)<odds;
     const fallback=!isHome&&route==='exam'&&!pass&&draw(l,0x47524132)<clamp(.42+base,.08,.85);
     const title=route==='exam'?'查考研拟录取名单':'学校回了推免申请';
-    return [dec(l,'graduateResult_'+l.age,title,
-      (route==='exam'?'复试考完后，研招系统的拟录取一栏终于可以点开了。':'复试结束，推免系统发来新通知。你点进去看是不是待录取。')+'志愿是'+target.school+'。',[
+    const message=l.year<2012?'复试过后，系里贴出了名单。':
+      route==='exam'?'复试考完后，研招系统的拟录取一栏终于可以点开了。':'复试结束，推免系统发来新通知。你点进去看是不是待录取。';
+    return [dec(l,'graduateResult_'+l.age,title,message+'志愿是'+target.school+'。',[
         opt('查看结果','查询拟录取情况',()=>{
           delete l.edu.graduateApplication;
           if(pass)return enroll(l,target,route);
           if(fallback)return '你没进'+target.school+'的名单。本校还有缺额，你通过了本校的调剂复试。'+enroll(l,home,route);
           l.stats.happy-=4;
-          return '你没有收到'+target.school+'的录取通知。'+(isHome||route==='recommend'?'':'本校的调剂也没录取你。')+'这段时间先把简历发出去。';
+          return '你没有收到'+target.school+'的录取通知。'+(isHome||route==='recommend'?'':'本校的调剂也没录取你。')+
+            (l.year<1990?'你回系里问过，毕业分配还赶得上。':'这段时间先把简历发出去。');
         })
       ])];
   }
@@ -120,8 +129,13 @@
       for(const c of higher.slice(0,2))options.push(opt('申请推免 · '+c.school,'竞争外校名额，仍需参加复试',()=>apply('recommend',c)));
     }
     for(const c of higher)options.push(opt('考研 · '+c.school,'冲一所更高档的院校，未录取可争取本校调剂',()=>apply('exam',c)));
-    options.push(opt('考研 · '+home.school,'报考本校，仍需通过初试和复试',()=>apply('exam',home),2),
-      opt('参加毕业招聘','到学校所在城市看岗位',()=> '毕业照发给家人以后，你把实习和课程作品整理进了简历。',4));
+    options.push(opt('考研 · '+home.school,'报考本校，仍需通过初试和复试',()=>apply('exam',home),2));
+    if(l.year<1990){
+      options.push(opt('登记参加毕业分配','去系里填工作志愿',()=> '你把毕业照装进信封寄回家。分配表放在桌上，明天得去系里问问都有哪些接收单位。',5));
+      return [dec(l,'postgrad','毕业前还有一次考试','本科累计均分 '+average(l)+' 分。'+
+        (qualified?'老师通知你，系里愿意推荐你读研。':'老师问你打算跟着同学一起参加研究生考试，还是等毕业分配。'),options)];
+    }
+    options.push(opt('参加毕业招聘','到学校所在城市看岗位',()=> '毕业照发给家人以后，你把实习和课程作品整理进了简历。',4));
     return [dec(l,'postgrad','简历和考研资料，都摆在桌上','本科累计均分 '+average(l)+' 分。'+
       (qualified?'学院刚贴了推免名单，你的名字在上面。各校的复试还得单独过。':'推免名单上没有你。想继续读，可以报名参加统考。'),options)];
   }
@@ -166,7 +180,7 @@
     if(l.edu.stage!=='grad'||!g)return null;
     const year=l.age-g.startAge;
     if(year<1||year>2)return null;
-    const options=projects.filter(p=>p[0]===year);
+    const options=projects.filter(p=>p[0]===year&&(l.year>=1995||!['offer','money','data'].includes(p[1])));
     const [,key,title,text,choices]=options[Math.floor(draw(l,0x54485300+year)*options.length)];
     const id='graduateStory_'+key;
     if(l.done[id])return null;
@@ -179,7 +193,7 @@
         l.stats.health-=strain*2;l.stats.happy+=mood;
         if(pay){l.savings+=pay;if(l.finances?.year===l.year){l.finances.internshipPay=(l.finances.internshipPay||0)+pay;l.finances.balance+=pay;}}
         if(key==='offer'&&pay&&!l.flags.internship?.strong){
-          const major=majors().find(m=>m.id===l.flags.major);
+          const major=majors(l).find(m=>m.id===l.flags.major);
           l.flags.internship={age:l.age,title:major?.internship||'专业方向实习',field:major?.id||'general',city:l.city,pref:l.pref,strong:true};
         }
         if(delay)g.requestedDelay=true;

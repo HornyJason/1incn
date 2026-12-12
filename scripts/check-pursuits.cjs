@@ -1,0 +1,168 @@
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs');
+const root=path.resolve(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+for(const [,file] of html.matchAll(/<script (?:defer )?src="(cn-[^"?]+\.js)/g)){
+  if(!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(file))require(path.join(root,file));
+}
+const {parseHTML}=require('linkedom');
+
+const engine=CNEngine,plans=CNPursuits;
+const sample=(age=26,seed=1201,eraYear)=>{
+  const life=engine.createLife({seed,date:'2026-12-12T12:00:00+08:00',settlement:'urban',eraYear});
+  life.age=age;
+  life.year=life.born.y+age;
+  life.edu.stage=age<18?'elem':'work';
+  life.savings=12000;
+  life.finances={year:life.year,expense:0,balance:0};
+  return life;
+};
+const act=(life,action,id='photo',route=0)=>engine.transact(life,'pursuit',{id,action,route}).ok;
+function next(life){
+  life.age++;
+  life.year++;
+  delete life.calendar;
+  life.finances={year:life.year,expense:0,balance:0};
+  plans.year(life,()=>{});
+}
+const life=sample();
+assert.ok(act(life,'start'));
+assert.equal(engine.freeTime(life),1);
+assert.equal(act(life,'start'),false);
+assert.equal(act(life,'practice'),false);
+assert.equal(act(life,'share'),false);
+assert.equal(engine.freeTime(life),1);
+assert.ok(plans.summary(life).includes('人像'));
+life.focus='兴趣';
+next(life);
+plans.year(life,()=>{});
+assert.equal(life.pursuits.current.progress,2);
+assert.ok(act(life,'practice'));
+assert.equal(act(life,'share'),false);
+next(life);
+const resumed=engine.hydrate(engine.serialize(life));
+const amount=resumed.savings;
+assert.ok(act(resumed,'share'));
+assert.ok(resumed.savings>amount);
+assert.equal(resumed.finances.balance,resumed.savings-amount);
+assert.equal(resumed.finances.sideJobs,resumed.finances.balance);
+assert.equal(act(resumed,'share'),false);
+assert.equal(plans.summary(resumed),'');
+CNCareer.startSearch(resumed);
+assert.ok(CNCareer.offers(resumed).some(job=>job.title==='婚礼摄影师'));
+assert.equal(plans.referrals(resumed,{...resumed,rural:true})[0].title,'照相馆摄影师');
+assert.equal(plans.memories(resumed).length,1);
+next(resumed);
+assert.equal(act(resumed,'start'),false);
+for(let age=0;age<8;age++)next(resumed);
+assert.equal(plans.referrals(resumed).length,0);
+
+const old=engine.serialize(life);
+delete old.pursuits;
+assert.ok(engine.hydrate(old).pursuits);
+for(const mutation of [{id:'__proto__'},{progress:4},{route:2},{start:3}]){
+  const corrupted=engine.serialize(life);
+  Object.assign(corrupted.pursuits.current,mutation);
+  assert.throws(()=>engine.hydrate(corrupted));
+}
+const child=sample(8);
+assert.equal(act(child,'start','bread'),false);
+assert.ok(act(child,'start','garden'));
+next(child);
+assert.equal(act(child,'lesson','garden'),false);
+assert.ok(act(child,'help','garden'));
+next(child);
+assert.equal(act(child,'share','garden'),false);
+assert.ok(act(child,'keep','garden'));
+assert.ok(CNEducation.interests(child,'agriculture'));
+assert.equal(plans.referrals(child).length,0);
+
+const saver=sample();
+assert.ok(act(saver,'start','sewing',1));
+next(saver);
+assert.ok(act(saver,'lesson','sewing'));
+assert.equal(saver.savings-12000,saver.finances.balance);
+assert.equal(saver.finances.other,saver.finances.expense);
+assert.ok(act(saver,'stop','sewing'));
+assert.equal(plans.memories(saver).length,0);
+assert.equal(engine.freeTime(saver),1);
+next(saver);
+engine.useTime(saver,'陪家人');
+engine.useTime(saver,'读书');
+assert.equal(act(saver,'start','music'),false);
+saver.hobbies.push('读书<b>故事');
+assert.equal(plans.render(saver).includes('读书<b>'),false);
+
+const saving=sample(29);
+const tab=CNViews.assetSections(saving).find(page=>page.id==='pursuit');
+const click=(id,action,route)=>{
+  const {document}=parseHTML('<main>'+tab.render()+'</main>');
+  const button=[...document.querySelectorAll('[data-asset="pursuit"]')].find(element=>{
+    const args=JSON.parse(element.dataset.args);
+    return args.id===id&&args.action===action&&args.route===route;
+  });
+  assert.ok(button&&!button.disabled);
+  assert.ok(engine.transact(saving,button.dataset.asset,JSON.parse(button.dataset.args)).ok);
+};
+click('reserve','start',0);
+assert.equal(engine.freeTime(saving),2);
+assert.equal(saving.pursuits.current.target,32000);
+saving.finances.daily=20000;
+saving.finances.expense=20000;
+click('reserve','cook');
+assert.equal(saving.finances.daily,18400);
+assert.equal(saving.finances.expense,18400);
+assert.equal(saving.finances.balance,1600);
+assert.equal(saving.savings,13600);
+assert.equal(engine.freeTime(saving),1);
+assert.ok(engine.hydrate(engine.serialize(saving)).pursuits.current);
+assert.equal(act(saving,'shift','reserve'),false);
+next(saving);
+click('reserve','shift');
+assert.equal(saving.savings,13600+saving.finances.sideJobs);
+saving.savings=32000;
+next(saving);
+assert.equal(saving.pursuits.current,undefined);
+assert.ok(plans.memories(saving)[0].text.includes('32,000'));
+assert.ok(engine.hydrate(engine.serialize(saving)).pursuits.history.length);
+
+const projector=sample(20,665,1949);
+assert.equal(projector.year,1969);
+assert.match(plans.render(projector),/放一场露天电影/);
+assert.match(plans.render(projector),/食堂的早饭/);
+assert.doesNotMatch(plans.render(projector),/磁带|早饭摊|再攒两万元/);
+assert.equal(act(projector,'start','tape'),false);
+assert.ok(act(projector,'start','cinema'));
+next(projector);
+assert.ok(act(projector,'lesson','cinema'));
+next(projector);
+assert.ok(act(projector,'share','cinema'));
+CNCareer.startSearch(projector);
+assert.ok(CNCareer.offers(projector).some(job=>job.title==='影院放映员'));
+assert.equal(plans.referrals(projector,{...projector,rural:true})[0].title,'流动电影放映员');
+assert.ok(engine.hydrate(engine.serialize(projector)).pursuits.history.length);
+const kitchen=sample(23,41,1959);
+assert.ok(act(kitchen,'start','bread'));
+next(kitchen);
+assert.ok(act(kitchen,'lesson','bread'));
+next(kitchen);
+assert.match(plans.render(kitchen),/食堂的早饭/);
+assert.doesNotMatch(plans.render(kitchen),/早饭摊/);
+assert.ok(act(kitchen,'share','bread'));
+assert.equal(plans.referrals(kitchen)[0].title,'食堂面点工');
+assert.match(plans.render(kitchen),/录一盘自己的磁带/);
+const cassette=sample(19,557,1985);
+assert.ok(act(cassette,'start','tape'));
+next(cassette);
+assert.ok(engine.hydrate(engine.serialize(cassette)).pursuits.current);
+assert.equal(act(sample(),'start','tape'),false);
+assert.equal(act(sample(),'start','cinema'),false);
+
+const focused=engine.createLife({seed:125,date:'2026-12-12T12:00:00+08:00'});
+focused.focus='兴趣';
+engine.runAuto(focused,55);
+assert.ok(focused.pursuits.invited.length>0);
+assert.ok(focused.pursuits.invited.length<=3);
+assert.ok(engine.hydrate(engine.serialize(focused)).pursuits);
+console.log('主动目标通过：年度空档、兴趣、付费学习、童年互助、拒绝与中止、求职作品和存档。');

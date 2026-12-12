@@ -8,19 +8,23 @@
     return l.age-k.birthAge<end+Number(billing);
   });
   const adult=n=>n?.alive!==false;
-  const parentNames={mother:'妈妈',father:'爸爸'};
   const childTitle=k=>k.sex==='F'?'女儿':'儿子';
+  const kinBond=(l,id)=>l.people?.ties.find(tie=>tie.id===id)?.bond??4;
+  const childId=(l,k)=>'child-'+l.kids.indexOf(k);
   function childPartner(l,k){
     if(!k.grandchild)return null;
     const sex=k.sex==='F'?'M':'F',salt=0x46504152+k.birthAge*593;
     const d=G.CN_DATA;
-    const name=d.surnames[Math.floor(draw(l,salt)*d.surnames.length)]+
-      d.given[sex][Math.floor(draw(l,salt+1)*d.given[sex].length)];
-    return {age:l.age-k.birthAge+Math.floor(draw(l,salt+2)*7)-3,sex,name,title:k.sex==='F'?'女婿':'儿媳'};
+    const age=l.age-k.birthAge+Math.floor(draw(l,salt+2)*7)-3;
+    const names=G.CNSociety.givenNames(l.year-age,sex);
+    const name=d.surnames[Math.floor(draw(l,salt)*d.surnames.length)]+names[Math.floor(draw(l,salt+1)*names.length)];
+    return {age,sex,name,title:k.sex==='F'?'女婿':'儿媳'};
   }
   function caregiver(l,k){
     const p=l.fam[k];
-    return p?.alive&&p.health>=52&&p.age0+l.age>=52;
+    const care=l.fam.parentCare;
+    return p?.alive&&p.health>=52&&p.age0+l.age>=52&&p.age0+l.age<78&&
+      !(care?.key===k&&!care.closed&&care.plan);
   }
   function childcareAtHome(l,p){
     return activeKids(l,true).length>0&&G.CNEconomy.sameLocation(l,p.home||G.CNHousehold.parentPlace(l,p.since));
@@ -32,8 +36,22 @@
     if(p.mode==='grandparent'&&(!caregiver(l,p.key)||!childcareAtHome(l,p)))return null;
     return p;
   }
+  // 旧时场景参照北京街道园所和厂矿托幼的安排，价格按游戏里的当地开销估算。
+  // https://www.beijing.gov.cn/zhengce/zfwj/zfwj/szfwj/201905/t20190523_70427.html
+  function olderCare(l){
+    const choice=l.kinship?.childcare;
+    const start=choice?.mode==='nanny'?l.born.y+choice.since:l.year;
+    return start<1998;
+  }
+  function paidCare(l){
+    if(!olderCare(l))return '全职育儿嫂';
+    return l.rural?'邻居白天帮带':l.town?'镇上托儿所':'街道托儿所';
+  }
+  const historicalCost=(l,n)=>Math.round(n*(G.CNEras?.rates(l)?.daily??1)/10)*10;
+  const setupCost=l=>historicalCost(l,G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))?350:650);
   function quote(l){
     const p=G.CNEconomy.profile(l);
+    if(olderCare(l))return Math.round(p.food*(l.rural?.65:.83)/10)*10;
     return ({上海:9500,北京:9500,深圳:9000,广州:8400,杭州:8200,苏州:7700,成都:7800,武汉:6900})[!l.rural&&!l.countySeat&&!l.town?l.city:'']||
       (l.rural?4800:l.town?5000:l.countySeat?5200:p.tier==='区域中心城市'?6800:5800);
   }
@@ -44,37 +62,49 @@
     const id='childcare_'+k.id+(refusal?'_afterRefusal':previous?'_'+l.age:'');
     if(l.done[id])return null;
     const same=G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l));
-    const backup=['mother','father'].find(key=>caregiver(l,key));
-    const fee=quote(l),setup=same?350:650;
+    const backup=['mother','father'].filter(key=>caregiver(l,key)).sort((a,b)=>kinBond(l,b)-kinBond(l,a))[0];
+    const fee=quote(l),setup=setupCost(l);
     const set=(mode,extra={})=>{l.kinship.childcare={mode,id:k.id,since:l.age,...extra};};
     const choices=[];
     const monthly=n=>Math.round(n/12).toLocaleString('zh-CN')+' 元';
     const halfPay=n=>'税前月薪 '+monthly(n)+' → '+monthly(n/2);
     const working=l.job&&!l.retired;
-    choices.push(opt(working?'我改做兼职，腾出时间带孩子':'我先在家带孩子',
+    const partTime=olderCare(l)?'少做半天活':'改做兼职';
+    choices.push(opt(working?'我'+partTime+'，腾出时间带孩子':'我先在家带孩子',
       working?halfPay(l.income):'目前没上班，带娃期间上班按半薪计算',()=>{
         set('self');
+        if(working&&olderCare(l))return '你改上半天班。为了赶在孩子睡醒前到家，头天傍晚就把第二天的菜买好了。';
         return working?'你和单位约好暂时少上班，把空出来的时间用来带孩子。':'这段时间你先在家带孩子。家里的日常开支按现有收入来算。';
       },2));
-    if(l.spouse)choices.push(opt('和'+l.spouse.name+'商量，由对方做兼职带孩子',halfPay(l.spouse.income),()=>{
+    if(l.spouse)choices.push(opt('和'+l.spouse.name+'商量，由对方'+partTime+'带孩子',halfPay(l.spouse.income),()=>{
       set('spouse',{name:l.spouse.name});
+      if(olderCare(l))return l.spouse.name+'改上半天班。每天你一进门，先接过孩子，好让两个人都能吃口热饭。';
       return l.spouse.name+'同意先做兼职。你们把接下来每个月少领的工资重新算进了家用。';
     },2));
-    choices.push(opt('请一位全职育儿嫂','每月 '+money(fee)+'，全年 '+money(fee*12),()=>{
-      set('nanny');return '你们选定了长期白班，每月发工资。这笔钱在孩子上托班或上学之前都要留出来。';
-    },.35));
+    const careLabel=olderCare(l)?(l.rural?'出钱请邻居白天帮带':'白天送去'+paidCare(l)):'请一位全职育儿嫂';
+    choices.push(opt(careLabel,'每月 '+money(fee)+'，全年 '+money(fee*12),()=>{
+      set('nanny');
+      if(olderCare(l))return l.rural?'你把小被子抱到隔壁。要是回来得晚，从院墙那边一喊，就有人抱着孩子探出头来。':
+        '托儿所门口有一排小格子。你在毛巾角上缝了个记号，和孩子那一格上的小鱼一模一样。';
+      return '你们选定了长期白班，每月发工资。这笔钱在孩子上托班或上学之前都要留出来。';
+    },olderCare(l)?1.8:.35));
     if(backup&&!refusal){
-      const who=parentNames[backup];
+      const who=G.CNSociety.parentTitle(backup,l);
+      const bond=kinBond(l,backup);
+      const family=bond>4?'平时常走动，更好开口。':bond<4?'上回闹了点别扭，未必肯答应。':'可能婉拒。';
       const housing=G.CNHousehold.rentChange(l,{addParents:[backup]});
       choices.push(opt('问问'+who+'能不能帮忙带',
-        '可能婉拒。答应后同住，每月添 '+money(setup)+' 家用。'+housing,()=>{
+        family+'答应后同住，每月添 '+money(setup)+' 家用。'+housing,()=>{
           const trust=l.stats.social;
-          const accepts=trust>=35&&draw(l,0x43435200+k.birthAge)<Math.min(.9,.43+(trust-35)*.012+(same?.12:0));
+          const chance=.43+(trust-35)*.012+(same?.12:0)+(bond-4)*.1;
+          const accepts=trust>=35&&draw(l,0x43435200+k.birthAge)<Math.min(.9,chance);
           if(!accepts){
             set('refused');return who+'没答应。“偶尔替你看一天行，天天带我吃不消。”你得再找个办法。';
           }
+          const here=G.CNHousehold.parentResidents(l).includes(backup);
           set('grandparent',{key:backup,home:G.CNEconomy.address(l)});
-          return who+'答应搬来一起住，白天帮你带孩子。'+housing+'。你们说好了，每月再添 '+money(setup)+' 家用。';
+          G.CNPeople?.favor(l,backup,'一起带过'+k.name+'。');
+          return who+(here?'答应白天帮你带孩子。':'答应搬来一起住，白天帮你带孩子。')+housing+'。你们说好了，每月再添 '+money(setup)+' 家用。';
         },2));
     }
     const title=refusal?'长辈带不了，换个办法':previous?'接下来谁来带孩子？':
@@ -92,7 +122,7 @@
     const p=plan(l);
     if(!p||!activeKids(l,true).length||l.age<=p.since)return 0;
     if(p.mode==='nanny')return quote(l)*12;
-    if(p.mode==='grandparent')return (G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))?350:650)*12;
+    if(p.mode==='grandparent')return setupCost(l)*12;
     return 0;
   }
   function year(l){
@@ -102,7 +132,7 @@
     const p=plan(l);
     if(!p||!activeKids(l).length)return '';
     return {self:'你负责白天带孩子 · 工资减半',spouse:p.name+'负责白天带孩子 · 工资减半',
-      nanny:'全职育儿嫂 · 每月 '+money(quote(l)),grandparent:parentNames[p.key]+'白天帮忙带孩子'}[p.mode]||'';
+      nanny:paidCare(l)+' · 每月 '+money(quote(l)),grandparent:G.CNSociety.parentTitle(p.key,l)+'白天帮忙带孩子'}[p.mode]||'';
   }
   function develop(l,k,i,age){
     if(age>18)return;
@@ -115,6 +145,18 @@
     else k.social=cap(k.social+draw(l,seed+age*13+1)*1.3+l.stats.social*.006);
   }
   function school(l,k,i,age,log){
+    if(l.year>=1966&&l.year<=1976){
+      if(age===12&&!k.middleSchool){
+        k.middleSchool=l.rural?'乡里的中学':l.city+'的中学';
+        log(l,'family',k.name+'到了上初中的年纪。你收好小学用完的本子，没写过的那几页都拆下来，订成了一个新本。');
+      }
+      if(age===15&&!k.highSchool){
+        k.schoolTrack='中学';
+        k.highSchool=k.middleSchool||l.city+'的中学';
+        log(l,'family',k.name+'带回几本旧教材。扉页一列名字从上写到下，轮到孩子，得写在反面了。');
+      }
+      return;
+    }
     if(age===12&&!k.middleSchool){
       k.middleSchool=(l.rural?'镇中心初中':l.city+'的片区初中');
       log(l,'family',k.name+'收到了'+k.middleSchool+'的报到通知。周一带户口资料过去，放学时间比小学晚半小时。','good');
@@ -138,18 +180,23 @@
     return '我考上了'+chosen.school+'，在'+chosen.city+'。想读'+subject+'。';
   }
   const access={work:'用课余打工补缺口',basic:'能正常吃饭通学，额外开支要算着来',open:'能自付异地实习或材料费'};
-  const baseline=(l,k)=>Math.round(G.CNEconomy.profile({pref:k.pref||l.pref,city:k.city||l.city,rural:false}).food*.81/100)*100;
+  const baseline=(l,k)=>Math.round(G.CNEconomy.profile({pref:k.pref||l.pref,city:k.city||l.city,rural:false,
+    year:l.year,age:l.age,eraState:l.eraState}).food*.81/100)*100;
+  const supportTrack=(l,monthly,need)=>monthly<need?'work':monthly<need+historicalCost(l,1100)?'basic':'open';
   function allowanceOptions(l,k,opt,finish){
     const income=G.CNEconomy.earned(l)+(l.spouse?.income||0)*.55;
     const capacity=Math.max(0,l.savings)+income*.36;
-    return [3800,2600,1800,1200,600,0].filter(amount=>!amount||amount*12<=Math.max(7200,capacity)&&capacity>=amount*4).map(amount=>{
-      const need=baseline(l,k),track=amount<need?'work':amount<need+1100?'basic':'open';
+    const meals=historicalCost(l,600);
+    return [3800,2600,1800,1200,600,0].map(n=>historicalCost(l,n)).filter(amount=>!amount||amount*12<=Math.max(meals*12,capacity)&&capacity>=amount*4).map(amount=>{
+      const need=baseline(l,k),track=supportTrack(l,amount,need);
       return opt(amount?'每月给 '+money(amount):'生活费由孩子自己筹',
         (amount?'一年最多 '+money(amount*12)+' · ':'')+access[track],()=>{
           finish(amount);
+          if(l.year<2005)return amount?'你说好每月汇 '+money(amount)+'。'+k.name+'把学校的地址和邮编写在信封上，留了一叠在家。':
+            k.name+'问了系里的老师，想在图书馆上几班，挣点饭钱。';
           return amount?'你答应每月转 '+money(amount)+'。'+k.name+'说每月一号要交住宿网费，先算进来了。':
             k.name+'把助学岗和补助申请日期抄在桌上，准备先问辅导员。';
-        },amount===1200||amount===1800?2:1);
+        },amount===historicalCost(l,1200)||amount===historicalCost(l,1800)?2:1);
     });
   }
   function settle(l,available,log){
@@ -160,16 +207,20 @@
       const annual=Math.min(p.monthlyAllowance*12,Math.max(0,Math.floor(available-spent)));
       spent+=annual;
       const received=Math.floor(annual/12),need=baseline(l,k);
-      const track=received<need?'work':received<need+1100?'basic':'open';
+      const track=supportTrack(l,received,need);
       const before=p.supportLevel;
       p.supportLevel=track;p.paidMonthly=received;
       if(track==='work')p.shortYears=(p.shortYears||0)+1;
       if(!before||before!==track){
-        const text={
+        const text=(l.year<2005?{
+          work:['晚饭后在图书馆帮忙上架。到了闭馆的时候，才有空看看自己的书。','写信说在食堂收碗，打算把攒下的钱换一张回家的硬座票。'],
+          basic:['把这个月的饭钱先换成饭票。新课本太贵，有两本先找高年级的同学借。','来信说车钱已经留好了。这学期头一次回家，能赶上吃晚饭。'],
+          open:['跟着同学坐火车去外地实习，车钱和招待所的床位费都付清了。','在旧书摊买到一套参考书，来信时还夹了一张书签。']
+        }:{
           work:['这学期去食堂收餐盘。周五有门课卡着下班时间，只能和同事换班。','来电话说周末在便利店替班，原来约一起做作业的同学先走了。'],
           basic:['把伙食、交通和话费分开放。社团要先垫一笔材料费，打算下月再参加。','发来一张这个月的开支表。食堂卡够用，周末那趟出城就先不去了。'],
           open:['报了暑假的外地实习。单位不给住宿补贴，好在能先把床位订下来。','买齐了做作品的材料。舍友去问哪里借设备，孩子跟着去约了一次。']
-        }[track];
+        })[track];
         log(l,'family',k.name+text[Math.floor(draw(l,0x4d4f4e00+l.age+k.birthAge)*text.length)],track==='work'?'neutral':'good');
       }
     }
@@ -184,11 +235,11 @@
       const options=[opt('暂时加不了','维持每月 '+money(current),()=>{
         return k.name+'把周末两班都接了，问你放假能不能回来住几天。';
       })];
-      for(const amount of [400,800])if(current+amount<=6000&&l.savings+G.CNEconomy.earned(l)*.12>=amount*6)options.unshift(
+      for(const amount of [400,800].map(n=>historicalCost(l,n)))if(current+amount<=6000&&l.savings+G.CNEconomy.earned(l)*.12>=amount*6)options.unshift(
         opt('每月加 '+money(amount),'此后每年多支出 '+money(amount*12),()=>{
-          p.monthlyAllowance+=amount;return '下个月起，你每月多转 '+money(amount)+'。'+k.name+'说可以先少上一班周末班。';
+          p.monthlyAllowance+=amount;return '下个月起，你每月多给 '+money(amount)+'。'+k.name+'说可以少上一班。';
         },2));
-      return [dec(l,id,k.name+'问能不能多给一点生活费',''+k.name+'把这月的饭钱、车费和杂费列在消息里：“我算了一下，每个月大概要 '+money(ask)+'。这个月还能靠多上一班凑，家里下个月能加一点吗？”',options)];
+      return [dec(l,id,k.name+'问能不能多给一点生活费',k.name+'把这月的饭钱、车费和杂费列在'+(l.year<2005?'信':'消息')+'里：“我算了一下，每个月大概要 '+money(ask)+'。这个月还能靠多上一班凑，家里下个月能加一点吗？”',options)];
     }
     return null;
   }
@@ -235,13 +286,17 @@
         !(l.pref===k.pref&&l.city===k.city));
       if(k&&elapsed>=delay&&elapsed<=3){
         const cost=G.CNEconomy.moveCost(l,{pref:k.pref,city:k.city});
+        const bond=kinBond(l,childId(l,k));
         const options=[];
         if(l.savings>=cost)options.push(opt('在'+k.city+'另租一套，住近一点','安置费 '+money(cost)+'，以后按当地支付租金',()=>{
           moveNear(l,k,false,cost);return '新家离'+k.name+'家三站公交。你们先约了每周一起吃一顿饭。';
         },2));
-        if(l.savings>=cost&&l.stats.social>=40)options.push(opt('问'+k.name+'能不能一起住','看孩子是否同意，搬过去可免租',()=>{
-          if(draw(l,0x5245544e+k.birthAge)>.46+(l.stats.social-40)*.011)return k.name+'说现在那套房住不开。你先留在原住处。';
-          moveNear(l,k,true,cost);return '搬过去那天，'+childTitle(k)+'把床铺好了。'+
+        if(l.savings>=cost&&l.stats.social>=40)options.push(opt('问'+k.name+'能不能一起住',
+          (bond>4?'平时常有来往，孩子更可能答应。':'看孩子是否同意。')+'安置费 '+money(cost)+'，搬过去可免租',()=>{
+          if(draw(l,0x5245544e+k.birthAge)>.46+(l.stats.social-40)*.011+(bond-4)*.1)return k.name+'说现在那套房住不开。你先留在原住处。';
+          moveNear(l,k,true,cost);
+          G.CNPeople?.favor(l,childId(l,k),'又住到了一起。');
+          return '搬过去那天，'+childTitle(k)+'把床铺好了。'+
             (k.grandchild?'孩子听见门响，从屋里跑出来看自己房间隔壁住谁。':'晚上谁也没来得及做饭，你们在楼下吃了一顿。');
         }));
         options.push(opt('先留在现在的住处','往来探望',()=> '你们约好了过一阵在家见。下次来住几天，先不用收拾行李。',2));
@@ -265,8 +320,8 @@
         return who+'把行李搬了进来。'+(family?family.title+'牵着孩子，先问小书桌能放哪儿。':'吃饭时你重新拿了套餐具，摆回以前那个位置。')+
           '他们先住两年，水电和饭钱每月一起算。';
       },3));
-    options.push(opt('帮忙看看附近的出租房','各自住，不增加家用',()=> '你把两处房源发过去，周末顺便一起看看。'));
-    return [dec(l,'childReturns',who+'想回来住一阵',who+'发来房东催续租的消息。'+
+    options.push(opt('帮忙看看附近的出租房','各自住，不增加家用',()=> '你记下两处房子的地址，约好休息日一起看看。'));
+    return [dec(l,'childReturns',who+'想回来住一阵',who+'说房东又在催续租。'+
       (family?'“我们商量了，想回去住两年。我找工作，孩子上学也在附近看。你那儿住得开吗？”':
         '“我不想续了，找工作也想换个地方。要是家里住得开，我能不能先回来住一阵？”'),options)];
   }

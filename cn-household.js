@@ -59,7 +59,7 @@
   }
   function currentIncome(l){
     const living=Number(l.fam.father.alive)+Number(l.fam.mother.alive);
-    return Math.round(l.fam.parentHH*living/2*(l.fam.incomeChange?.factor??1)*(l.fam.separation&&living===2?.67:1));
+    return Math.round(l.fam.parentHH*living/2*(G.CNHistory?.familyFactor?.(l)??1)*(l.fam.incomeChange?.factor??1)*(l.fam.separation&&living===2?.67:1));
   }
   const parents=['father','mother'];
   const parentName=key=>key==='father'?'爸爸':'妈妈';
@@ -147,6 +147,55 @@
     return h==null||Array.isArray(h.keys)&&h.keys.length>=1&&h.keys.length<=2&&new Set(h.keys).size===h.keys.length&&
       h.keys.every(key=>parents.includes(key))&&validAddress(h.home);
   }
+  function studentCosts(life,mode=life.flags.campusFamily?.mode){
+    if(!life.spouse&&!childrenAtHome(life).length)return {rent:0,food:0,travel:0,amount:0};
+    const economy=G.CNEconomy;
+    const home=mode==='apart'&&life.flags.campusFamily?.home||economy.address(life);
+    const place=economy.atLocation(life,home);
+    const local=economy.profile(place);
+    const rooms=1+Number(childrenAtHome(life).length>0);
+    const originalHome=life.properties.some(property=>economy.sameLocation(property,home)&&property.use!=='rent')||
+      life.spouse?.maritalHome&&economy.sameLocation(life.spouse.maritalHome,home);
+    const familyHome=life.flags.livesWithParents&&economy.sameLocation(life,home);
+    const rent=originalHome||familyHome?0:rentalPrice(place,rooms)*12;
+    const food=life.spouse?Math.round(local.food*12*(mode==='apart'?.83:.65)):0;
+    const travel=mode==='apart'?Math.round(local.food*(home.pref===life.pref?.7:1.8)):0;
+    return {rent,food,travel,amount:rent+food+travel};
+  }
+  function studentDecision(life,{dec,opt}){
+    if(!life.spouse||!campusLife(life)||!life.edu.campus||life.done.campusFamily||
+       life.flags.familyCrisisAge===life.age||life.choices.filter(item=>item.age===life.age).length>=2)return null;
+    const since=life.edu.funding?.startAge??life.age;
+    const previous=life.trail.findLast(point=>point.age<since);
+    if(!previous||G.CNEconomy.sameLocation(life,previous))return null;
+    const home=G.CNEconomy.address(previous);
+    const child=childrenAtHome(life)[0];
+    const who=life.spouse.name;
+    const arranging=life.kinship?.childcare;
+    const handoff=child&&arranging?.mode==='self'&&life.age-child.birthAge<3;
+    const locality=G.CNEconomy.locationName(home);
+    const stay=studentCosts({...life,flags:{...life.flags,campusFamily:{home}}},'apart');
+    const move=studentCosts(life,'near');
+    const rent=cost=>'每年另付家用约 '+G.CNEngine.money(cost.amount)+'（含家属房租 '+G.CNEngine.money(cost.rent)+'）';
+    const text=life.edu.campus.school+'给你留了床位，宿舍住不下一家人。'+who+'摊开地图，指着'+life.city+'问：“'+
+      (child?'那我和'+child.name+'呢？':'我也跟你过去，还是先留在这边？')+'”';
+    return [dec(life,'campusFamily','录取通知书只写了一个人的名字',text,[
+      opt('家里人留在'+locality+'，放假我回去',rent(stay)+(handoff?'。改由'+who+'半薪带孩子':''),()=>{
+        life.flags.campusFamily={mode:'apart',home,since:life.age};
+        if(handoff)life.kinship.childcare={mode:'spouse',name:who,since:life.age,id:child.id};
+        life.stats.happy-=3;
+        return '送你走的时候，'+who+'问下次什么时候能回家。你翻到校历最后一页，把寒假第一天折了个角。';
+      }),
+      opt('一起搬到学校附近',rent(move)+'，搬家另付 '+G.CNEngine.money(900),()=>{
+        life.flags.campusFamily={mode:'near',home,since:life.age};
+        life.savings-=900;life.stats.happy+=4;
+        return '屋子找在学校后门。'+(child?child.name+'先挑了个靠窗的位置，说要在那儿放自己的小凳子。':'搬了四趟，最后一趟两个人抬着饭桌走过一条街。');
+      })])];
+  }
+  function validStudentFamily(life){
+    const plan=life.flags.campusFamily;
+    return plan==null||['apart','near'].includes(plan.mode)&&validAddress(plan.home)&&Number.isInteger(plan.since)&&plan.since>=18&&plan.since<=life.age;
+  }
   function validAddress(home){
     const economy=G.CNEconomy;
     return !!home&&typeof home.rural==='boolean'&&G.CN_DATA.provinces.some(p=>p.name===home.pref&&p.cities.includes(home.city))&&
@@ -160,6 +209,6 @@
       delete care.home;
     }
   }
-  G.CNHousehold={income,birthIncome,currentIncome,provinces,sources,parentName,parentPlace,parentResidents,pendingDeath,
+  G.CNHousehold={studentCosts,studentDecision,validStudentFamily,income,birthIncome,currentIncome,provinces,sources,parentName,parentPlace,parentResidents,pendingDeath,
     rentalPrice,rentMoney,housing,rentChange,hostingOptions,host,validHosting,validAddress,leaveHome};
 })(typeof window!=='undefined'?window:globalThis);
