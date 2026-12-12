@@ -537,7 +537,8 @@
   // 便于本地验证，与上游保留的调试入口一致；不参与随机抽样或存档。
   window.__life=()=>S.life;window.__advance=()=>advance(true);
   window.CNFeedback?.setup(logIndex=>{
-    const l=S.life,d=S.choice,event=logIndex==null?null:l?.log[logIndex];
+    const inline=$('#encounter').dataset.decision;
+    const l=S.life,d=S.choice||(inline&&{id:inline,title:$('#encounter b')?.textContent}),event=logIndex==null?null:l?.log[logIndex];
     const pastChoice=event&&l.choices.find(c=>c.logIndex===logIndex);
     return {view:S.view,age:event?.age??l?.age??null,year:event?.year??l?.year??null,seed:l?.seed??null,
       city:event&&event.age!==l.age?null:l?.city??null,

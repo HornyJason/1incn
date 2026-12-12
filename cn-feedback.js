@@ -2,6 +2,7 @@
 (function(G){
   'use strict';
   const markable=[
+    '#encounter b','#encounter p','#encounter [data-encounter]','#years summary','#years p','#yearPreview',
     '[data-index] .tw','.cn-followup p','.cn-followup button','#mTitle','#mText','.phlist .bub>span','.mlitem p',
     '.paper p','.paper h3','.paper .pterms li','.paper .tshead b','.lthead','.lnhead b',
     'button[data-i]','.phres p','#assetSummary','#assetBody button','#assetBody p','#assetBody summary',
@@ -28,14 +29,14 @@
     const targetFor=node=>(node?.nodeType===1?node:node?.parentElement)?.closest(markable);
     function capture(element,selected){
       const text=trim(selected||element?.textContent||'',400);
-      const card=element?.closest('[data-index]'),choice=element?.closest('button[data-i]');
+      const card=element?.closest('[data-index]'),choice=element?.closest('button[data-i],button[data-encounter]');
       const asset=element?.closest('[data-asset]'),dialog=element?.closest('dialog');
       const logIndex=card?Number(card.dataset.index):null;
       return {
         id:G.crypto.randomUUID(),text,...context(logIndex),
         surface:dialog?.id||'page',
         ...(logIndex!=null?{logIndex}:{}),
-        ...(choice?{option:Number(choice.dataset.i)}:{}),
+        ...(choice?{option:Number(choice.dataset.i??choice.dataset.encounter)}:{}),
         ...(asset?{action:asset.dataset.asset}:{})
       };
     }
@@ -115,7 +116,7 @@
       send.disabled=close.disabled=true;
       message.textContent='正在发送…';
       try {
-        await saveFeedback({...draft,issue,version:'0.23.0'});
+        await saveFeedback({...draft,issue,version:'0.23.1'});
         draft=null;
         dialog.close();
         setMarking(false,'已发送');

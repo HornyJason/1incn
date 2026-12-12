@@ -102,7 +102,14 @@
     if(year===1995&&working&&publicJob(life)){health(3);mood(3);detail='头一个双休日，你六点就醒了。摸到床边那双鞋，又躺了回去。';}
     if([1997,1998].includes(year)&&coast&&trade(life)){pay(year===1997?.95:.88);detail='老客户来信，先退了半张订单。仓库门口的木箱慢慢堆了起来。';}
     if(year===1999&&age===18&&enrolled)mood(3);
-    if(year>=2002&&year<=2005&&trade(life))pay(1.08);
+    if(year>=2002&&year<=2005&&trade(life)){
+      const translator=selected(life,'english',0);
+      pay(translator?1.12:1.08);
+      if(translator){
+        record.origin='english';
+        if(year===2002)detail='一批货的装箱单要赶在下班前译完。你认得那几个词，去年就写在那箱样品上。厂里给你加了翻译的工钱。';
+      }
+    }
     if(year===2003){
       if(frontline(life)){health(-3);mood(-4);detail='科室换了值班表。你把换洗衣服塞进袋子，托同事捎了句话回家。';}
       else if(customer(life)){pay(.88);detail=passenger(life)?'原本满座的几趟车，发车时还空着一大半。排班减了，收入也少了。':'有几个星期几乎见不到客人。月底发工资时，少了往常那份提成。';}
@@ -121,6 +128,7 @@
     if([2008,2009].includes(year)&&trade(life)){
       const protectedJob=selected(life,'orders',1);
       pay(protectedJob?1:year===2008?.91:.84);
+      if(year===2009&&selected(life,'orders'))record.origin='orders';
       if(!detail)detail=protectedJob?'原先的货改了包装，在国内找到了买家。这个月终于又发足了工钱。':year===2008?'国外的订单缩了。排班表上，周末那一列先空了出来。':'车间今年还没开满。你把发下来的工钱摊开，先挑出交房租的那一份。';
     }
 
@@ -142,6 +150,13 @@
       else if(customer(life)&&!selected(life,'storefront',0))pay(.87);
       else if(enrolled)mood(-3);
     }
+    if([2021,2022].includes(year)&&counter(life)&&selected(life,'storefront')){
+      record.origin='storefront';
+      if(selected(life,'storefront',0)){
+        detail=year===2021?'去年那本预订单又派上了用场。熟客隔着门接过袋子，照旧结账。这个月的工资一分没少。':
+          '老客又带了新客来。一瓶酱油、一袋米，凑够一车才送。店里轮流送货，工钱照发。';
+      }
+    }
     if(year===2023&&customer(life)){pay(1.06);detail=passenger(life)?'客流回来得比预计快。春运刚开始，班表已经补了两次。':counter(life)?'又得排号了。你把收在抽屉里的号码牌翻出来，一张张理好。':'客人又多起来了。你把空白的排班表摊开，这回满满当当写了两页。';}
     if(year===2026&&/会计|财务|税务/.test(life.job?.title||'')){mood(-2);detail='开年第一张发票，隔壁组的小姑娘拿过来找你核了两回。';}
     if(['文化','体育','科技'].includes(calendar.get(year).category)&&age>=6&&age<80){
@@ -161,6 +176,8 @@
     const story=detail||(!restricted&&life.age>=5&&(effects.length||record.busy)?entry.detail:'');
     log(life,'history',entry.title+'。'+story);
     const row=life.log[record.index];
+    const origin=record.origin&&chosen(life,record.origin);
+    if(origin)row.fromYear=life.born.y+origin.age;
     if(effects.length)row.effect=effects.join(' · ');
     if(!restricted)echo(life,log);
   }
@@ -376,7 +393,7 @@
         opt('去再就业培训班，重新找工作','结束原工作，学会记账，明年可找新岗位',()=>{
           G.CNCareer.leave(life,1,'restructuring');delete life.employment.parentCheck;
           stats.know+=6;remember(life,'店铺记账');
-          return '你把工牌放进抽屉，拿出孩子用剩的半本练习簿。新的一页，先画上借贷两栏。';
+          return '你把工牌放进抽屉，翻出一本只用了一半的练习簿。新的一页，先画上借贷两栏。';
         })]);
     }
     if(year===2008&&trade(life)&&life.job?.sector!=='self'&&!life.employment?.search){
@@ -414,37 +431,73 @@
     }
     return null;
   }
-  function echo(life,log){
+  function echo(life,append){
+    const follow=(id,category,text,tone='neutral')=>{
+      const original=chosen(life,id);
+      if(!original)return;
+      const index=life.log.length;
+      append(life,category,text,tone);
+      if(life.log[index])life.log[index].fromYear=life.born.y+original.age;
+      life.chronicle.busy=true;
+    };
     const migration=chosen(life,'south');
     if(migration&&life.age===migration.age+2){
       if(migration.option===0&&life.job?.title==='电子厂装配工'&&life.job.sinceAge===migration.age){
         if(life.stats.know>=45||life.hobbies.includes('机械维修')){
           G.CNCareer.promote(life,'电子厂质检组长');
-          log(life,'work','上回有批货退回来，你查出六个零件的编号印反了。新线投产，厂里让你带质检组，年收入涨到'+G.CNEngine.money(life.income)+'。','good');
-        }else log(life,'work','宿舍换了两拨人，当年带你进厂的老乡也回去了。最近，隔壁车间常来找你带新人。');
-      }else if(migration.option===1&&G.CNEngine.sameHome(life))log(life,'story','一辆货车停在门前。司机下车就问，谁是当年替人清点货物的那位？镇上的货站正想招人。');
+          follow('south','work','上回有批货退回来，你查出六个零件的编号印反了。新线投产，厂里让你带质检组，年收入涨到'+G.CNEngine.money(life.income)+'。','good');
+        }else follow('south','work','宿舍换了两拨人，当年带你进厂的老乡也回去了。最近，隔壁车间常来找你带新人。');
+      }else if(migration.option===1&&G.CNEngine.sameHome(life))follow('south','story','一辆货车停在门前。司机下车就问，谁是当年替人清点货物的那位？镇上的货站正想招人。');
     }
-    if(life.year===1977&&selected(life,'textbook',0))log(life,'story','听说又能考大学了，你找到了抄在旧本子里的那四十道题。空着的几道，今天动笔居然做出来了。');
+    if(life.year===1977&&selected(life,'textbook',0))follow('textbook','story','听说又能考大学了，你找到了抄在旧本子里的那四十道题。空着的几道，今天动笔居然做出来了。');
+    if(life.year===1977&&selected(life,'textbook',1))follow('textbook','story','当年借你代数书的同桌托人捎话，问你还考不考。随信来了一张手抄的卷子，题号旁边，还是那一行行小字。');
+    if(life.year===1982&&selected(life,'radio',0)){
+      remember(life,'家电维修');
+      follow('radio','story','十几年前，你只敢拧两下收音机的旋钮。这回你帮邻居换了根松动的线。第二天起，陆续有人提着收音机来敲门。');
+    }
+    if(life.year===2007&&selected(life,'rail')){
+      follow('rail','story',selected(life,'rail',0)?'铁路提速，你把旧时刻表从抽屉里翻出来。原先记下的两趟慢车，一趟改了点，一趟已经找不着了。':
+        '新时刻表刚贴出来，旁边有人小声问，去广州还得换车吗？这回不用排队，你指给他看，从这一行直着往下找。');
+    }
+    if(life.year===2012&&selected(life,'novel')){
+      const wrote=selected(life,'novel',0);
+      remember(life,wrote?'读书会':'插画');
+      follow('novel','story',wrote?'读书会上有人聊起《红楼梦》，问谁头一遍就看完了。你举了手。等人家追问，又老实交代，头一遍只看了结尾。':
+        '书店要办一场小画展。你把二十五年前画的两张黛玉一起拿去。来看画的人偏偏最喜欢第一张，说长得像自己邻居。');
+    }
+    if(life.year===2022&&selected(life,'games')&&!frontline(life)){
+      const health=selected(life,'games',1);
+      const key=health?'health':'happy';
+      const before=life.stats[key];
+      life.stats[key]=Math.min(100,before+3);
+      follow('games','story',health?'北京冬奥会开幕那天，你翻出一张旧照片。那双凉鞋还在，穿凉鞋的人已经陪你跑过了好几双球鞋。':
+        '冬奥会的电视声调得很小。你在旁边试着说了两句解说，有人把遥控器递过来：“你接着说，电视我给你静音。”');
+      const gain=Math.round(life.stats[key])-Math.round(before);
+      if(gain&&life.log.at(-1)?.fromYear===2008)life.log.at(-1).effect=(health?'健康':'心情')+' +'+gain;
+    }
     if(life.year===1985&&selected(life,'show')){
-      log(life,'story',selected(life,'show',0)?'街坊们又把小板凳摆出来。这回是看你跟搭档说相声。':'隔壁电视机没了图像，来敲门的人直接喊了你的名字。');
+      follow('show','story',selected(life,'show',0)?'街坊们又把小板凳摆出来。这回是看你跟搭档说相声。':'隔壁电视机没了图像，来敲门的人直接喊了你的名字。');
     }
     if(life.year===1993&&selected(life,'stall',0)&&life.job?.title==='百货店合伙人'){
       const succeeds=life.stats.social+life.stats.know+Math.floor(G.CNThreads.random(life,'shop')()*45)>=95;
       if(succeeds){
         G.CNCareer.changeRole(life,'百货店店主',Math.round(life.income*1.35));
-        log(life,'work','进的第一批货卖空了。老同事拿了分红去外地，你接下铺子，自己做了店主。年收入涨到'+G.CNEngine.money(life.income)+'。','good');
+        follow('stall','work','进的第一批货卖空了。老同事拿了分红去外地，你接下铺子，自己做了店主。年收入涨到'+G.CNEngine.money(life.income)+'。','good');
       }else{
         G.CNCareer.leave(life);delete life.employment.parentCheck;
-        log(life,'work','最后两箱货只好赔本处理。押金抵了欠租，你把卷帘门拉下去，又去找工作了。','bad');
+        follow('stall','work','最后两箱货只好赔本处理。押金抵了欠租，你把卷帘门拉下去，又去找工作了。','bad');
       }
     }
-    if(life.year===2022&&selected(life,'lessons',1))log(life,'story','两年前和你隔着屏幕讲题的同学来问，上次没做完的最后一道大题，你后来算出来了吗？');
+    if(life.year===2022&&selected(life,'lessons',1))follow('lessons','story','两年前和你隔着屏幕讲题的同学来问，上次没做完的最后一道大题，你后来算出来了吗？');
   }
   function referrals(life,market){
     if(market.rural&&!selected(life,'south',1))return [];
     const paths=[
       ['south',1,9,'货站理货员','替老乡收发过货物'],
       ['english',0,12,'外贸跟单助理','译过样品标签'],
+      ['english',1,12,'商品摄影助理','给样品拍过照片'],
+      ['rail',0,15,'货站调度助理','熟悉铁路时刻表'],
+      ['novel',1,12,'美工学徒','留有一册人物速写'],
       ['library',0,8,'图书校对员','投稿时留下的稿样'],
       ['radio',0,18,'无线电维修学徒','学过无线电'],
       ['reform',1,7,'门店记账员','再就业班老师介绍'],
@@ -460,14 +513,30 @@
       return [{title,kind:'skilled',coefficient:1.18,source,age:moment.age,scope:'portfolio',home:G.CNEconomy.address(life)}];
     });
   }
+  function connect(life,id,entry){
+    if(!active(life))return;
+    const previous=id==='history_return'?'history_country':
+      id==='winterExam'?'further':
+      life.year===1978&&(id==='winterResult'||id==='admission'||id==='major'&&!life.edu.funding)?'winterExam':
+      id==='campusFamily'&&life.year<=1982?'admission':'';
+    if(!previous)return;
+    const origin=life.choices.find(choice=>choice.id===previous);
+    if(!origin||origin.age>=life.age)return;
+    const year=life.born.y+origin.age;
+    if(previous==='further'&&(year<1966||year>1976))return;
+    if(calendar.has(year))entry.fromYear=year;
+  }
   function valid(life){
+    if(life.log.some(row=>row.fromYear!=null&&(!Number.isInteger(row.fromYear)||row.fromYear<life.born.y||
+       row.fromYear>=row.year||!calendar.has(row.fromYear))))return false;
     const record=life.chronicle;
     if(record==null)return true;
     if(!Number.isInteger(record.year)||record.year>life.year||!calendar.has(record.year)||!Number.isInteger(record.index)||
        life.log[record.index]?.year!==record.year||life.log[record.index]?.c!=='history'||typeof record.busy!=='boolean')return false;
+    if(record.origin!=null&&!['english','orders','storefront'].includes(record.origin))return false;
     if(record.job!=null&&(typeof record.job!=='string'||record.job.length>100||!Number.isInteger(record.since)||record.since<0||record.since>life.age))return false;
     return [record.family,record.pay].every(value=>Number.isFinite(value)&&value>=.4&&value<=1.8);
   }
-  G.CNHistory={startYear,lastYear,busy,birth,year,preview,decisions,moments,referrals,childSupport,welcome,cashFlow,settle,valid,familyFactor:parentFactor,payFactor};
+  G.CNHistory={startYear,lastYear,busy,birth,year,preview,decisions,moments,connect,referrals,childSupport,welcome,cashFlow,settle,valid,familyFactor:parentFactor,payFactor};
 
 })(typeof window!=='undefined'?window:globalThis);

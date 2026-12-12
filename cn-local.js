@@ -663,7 +663,7 @@
     if(a>=22&&l.job)candidates.push(l.flags.flexible?'你接到一位老客户的新订单。忙完以后，你给自己留了半天休息。':'下班后的路上，你顺手买了点菜。到家开灯的那一刻，忙碌的一天慢慢落下来了。');
     if(a>=18&&!l.job&&!l.retired&&['univ','college','grad'].includes(l.edu.stage)&&a<(l.flags.gradAge||22))candidates.push('期末周，图书馆很早就坐满了人。你和'+(l.edu.campus?.lodging==='commute'?'同学':'室友')+'约好，交完最后一份作业后一起吃顿好的。');
     const used=new Set(l.log.map(e=>e.t));
-    const options=candidates.filter(t=>!used.has(t)&&(l.year>=2012||!/快递|网有些慢|互留了联系方式|发给|转发|群里|语音|助餐点|扫码|手机/.test(t)));
+    const options=candidates.filter(t=>!used.has(G.CNEras?.wording(l,t)??t)&&(l.year>=2012||!/快递|网有些慢|互留了联系方式|发给|转发|群里|语音|助餐点|扫码|手机/.test(t)));
     return options.length?l.r.pick(options):'';
   }
   function actionOptions(l){

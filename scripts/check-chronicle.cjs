@@ -1,0 +1,50 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+for(const [,file] of html.matchAll(/<script (?:defer )?src="(cn-[^"?]+\.js)/g)){
+  if(!['cn-app.js','cn-animation.js','cn-visuals.js'].includes(file))require(path.join(root,file));
+}
+const engine=CNEngine;
+const create=(seed,eraYear,options={})=>engine.createLife({seed,eraYear,date:'2026-12-12T12:00:00+08:00',...options});
+const clone=life=>engine.hydrate(engine.serialize(life));
+
+const {parseHTML}=require('linkedom');
+const rural={pref:'河南省',settlement:'rural'};
+const page=(life,year)=>{
+  const {document}=parseHTML('<main>'+CNViews.chronicle(life,true)+'</main>');
+  const result=document.querySelector('[data-entry="'+year+'"]');
+  assert.ok(result,'missing year '+year);
+  return result;
+};
+const radio=engine.runAuto(create(10,1969),16);
+const note=radio.log.findIndex(row=>row.fromYear===1983);
+assert.ok(note>0);
+assert.equal(radio.log[note].year,1985);
+CNPlayback.start(radio,note);
+assert.equal(page(radio,1983).querySelector('.cn-later'),null);
+CNPlayback.finish(radio);
+const later=page(clone(radio),1983).querySelector('.cn-later');
+assert.match(later.textContent,/1985 年/);
+assert.equal(Number(later.dataset.index),note);
+const changed=engine.serialize(radio);
+changed.log[note].fromYear=1988;
+assert.throws(()=>engine.hydrate(changed));
+const student=engine.runAuto(create(4518,1949,{...rural,settlement:'urban'}),31);
+const winter=page(clone(student),1977);
+assert.match(winter.textContent,/冬季高考出了成绩/);
+assert.match(winter.textContent,/昆明理工大学/);
+assert.match(page(student,1978).textContent,/学校附近/);
+const grower=engine.runAuto(create(64,1949,rural),51);
+assert.equal(grower.job?.title,'蔬菜育苗户');
+assert.ok(!grower.retired);
+assert.ok(!engine.pendingDecisions(grower).some(item=>item.id==='retirement'));
+assert.match(page(grower,1985).textContent,/靠育苗吃饭/);
+const campus=engine.runAuto(create(459,1949,rural),31);
+const trial=campus.choices.find(choice=>choice.id==='campus985_nwpu');
+assert.ok(trial);
+assert.doesNotMatch(campus.log[trial.logIndex].t,/屏幕|水下机器人/);
+const repeated=engine.runAuto(create(41,1949,rural),33);
+assert.ok(repeated.log.filter(entry=>entry.t.includes('食堂师傅已经开始摞椅子')).length<=1);
+console.log('年代回顾通过，验证跨年录取、农户养老、旧校园、去重、标记定位和未播放内容隐藏。');

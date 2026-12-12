@@ -307,6 +307,10 @@ html:has(#assetDialog[open]),body:has(#assetDialog[open]),html:has(#yearDialog[o
 .cn-chronicle header p { margin:.2em 0 .6em; line-height:1.6; }
 .cn-chronicle label { display:inline-flex; align-items:center; gap:6px; font-size:.88rem; cursor:pointer; }
 .cn-chronicle input { accent-color:var(--accent); }
+.hero .lead br { display:inline; }
+#years .cn-later { border-left-color:var(--accent); }
+#years .cn-later b { color:var(--accent); font-weight:550; }
+#years summary .cn-after { margin-left:8px; color:var(--accent); }
 #years details { border-bottom:1px solid var(--line); }
 #years summary { font-size:.95rem; cursor:pointer; line-height:1.6; padding:12px 0; }
 #years summary span { color:var(--muted); font-size:.82rem; font-variant-numeric:tabular-nums; }

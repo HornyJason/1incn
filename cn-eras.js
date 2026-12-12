@@ -427,6 +427,7 @@
       life.stats.know+=5;
       log(life,'work','赶早市那天，半条街都在卖菜苗。收摊只收回来几把零钱。你把剩下的苗分给左邻右舍，在木牌背面记下了该提早几天下种。','bad');
     }
+    if(life.log.at(-1)?.year===life.year&&life.log.at(-1)?.c==='work')life.log.at(-1).fromYear=life.year-1;
   }
   function year(life,log) {
     const state=ensure(life);

@@ -4,7 +4,7 @@
   const civil=l=>G.CNCareer.civil(l);
   const reference=l=>Math.round(G.CNEconomy.profile(l).wage/12);
   const selfEmployed=l=>!!l.job&&!l.retired&&(l.job.sector==='self'||l.flags.flexible||
-    /^(生产队社员|生产队记工员|生产队小组长|种植户|养殖户|农民|务农)$/.test(l.job.title));
+    /^(生产队社员|生产队记工员|生产队小组长|种植户|蔬菜育苗户|养殖户|农民|务农)$/.test(l.job.title));
   // 用试点启动年近似当地开始参保的年份，不另分县市。
   // https://www.ln.gov.cn/web/zwgkx/lnsrmzfgb/2009n/qk/2009n_dsqq/gwywj/31200E7862C14515A366616AAF2E0D96/index.shtml
   // https://www.ndrc.gov.cn/fggz/jyysr/jysrsbxf/201106/t20110628_1126639.html

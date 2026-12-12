@@ -177,11 +177,11 @@
   }
   function interests(l,majorId){
     const categories=[
-      ['engineering',/自然观察|图鉴|观察册|路标|记录生长|编程|说明图|科学|水路绘图/],
-      ['technical',/小制作|维修|链条|手艺|零件|装置|实操|夜灯/],
-      ['design',/画画|连环画|音乐|小曲|设计|排灯|画稿|插画/],
-      ['education',/读书|阅读|写作|故事|口述|旧书交换|小书|演讲|记下|课外书|试讲/],
-      ['business',/接单|打包|组织|包装|销售|市场|进货|账本|台账|招呼/]
+      ['engineering',/自然观察|图鉴|观察册|路标|记录生长|编程|说明图|科学|水路绘图|代数|无线电/],
+      ['technical',/小制作|维修|链条|手艺|零件|装置|实操|夜灯|电子装配/],
+      ['design',/画画|连环画|音乐|小曲|设计|排灯|画稿|插画|人物速写|电脑排版|裁剪/],
+      ['education',/读书|阅读|写作|故事|口述|旧书交换|小书|演讲|记下|课外书|试讲|教人认字/],
+      ['business',/接单|打包|组织|包装|销售|市场|进货|账本|台账|招呼|外贸英语|店铺记账/]
     ];
     const experiences=l.choices.filter(c=>c.age<=17&&/^(interest|youthProject|schoolLife|workshopDoor|ruralSummer|ruralMarket|afterSchool_\w+|zhongkao|lifeScene\d+_\w+)$/.test(c.id))
       .map(c=>({label:c.label,weight:c.id==='youthProject'?3:2}));
@@ -302,6 +302,7 @@
     if(winter?.restart&&winter.phase==='repeat'&&l.age===winter.retryAge){
       winter.phase=winter.score>=minimum(l)?'major':'score';
       log(l,'school','开春，冬季高考出了成绩。按游戏里的满分 750 分折算，你考了 '+winter.score+' 分，'+winter.performance+'。'+(winter.phase==='score'?'这次没过录取线。':''),'neutral');
+      if(l.year===1978&&l.log.at(-1)?.c==='school')l.log.at(-1).fromYear=1977;
       return;
     }
     if(l.age!==18||l.edu.stage!=='hs'||l.edu.admission||l.done.further)return;

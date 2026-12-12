@@ -379,6 +379,7 @@
     if(t) {
       log(l,'choice',t,'choice');
       l.choices[l.choices.length-1].logIndex=l.log.length-1;
+      G.CNHistory?.connect(l,d.id,l.log.at(-1));
       const effect=choiceEffect(beforeChoice,l);
       if(effect) l.log[l.log.length-1].effect=effect;
     }

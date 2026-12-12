@@ -240,18 +240,42 @@
   }
   function chronicle(life,onlyImpact=false){
     const records=life.log.filter((row,index)=>row.c==='history'&&G.CNPlayback.visible(life,index)).reverse();
+    const later=new Map(),indices=new Map();
+    life.log.forEach((row,index)=>{
+      indices.set(row,index);
+      if(!Number.isInteger(row.fromYear)||row.year<=row.fromYear||!G.CNPlayback.visible(life,index))return;
+      if(!later.has(row.fromYear))later.set(row.fromYear,[]);
+      later.get(row.fromYear).push(row);
+    });
+    const effects=row=>row?.effect?'<small class="cn-choice-effect">'+esc(E.integerStats(row.effect))+'</small>':'';
     const entries=[];
     for(const record of records){
       const fact=G.CNChronicle.timeline.get(record.year);
       if(!fact)continue;
       const decisions=life.choices.filter(event=>event.age===record.age&&
-        /^(history_|winterExam|winterRetry|eraPlacement|unitPlacement|policy_|birthPolicy|earlyWork|campusFamily|retirement|farmSeason|eraWork)/.test(event.id));
+        (event.logIndex==null||G.CNPlayback.visible(life,event.logIndex))&&
+        (/^(history_|winterExam|winterResult|eraPlacement|unitPlacement|policy_|birthPolicy|earlyWork|campusFamily|retirement|farmSeason|eraWork)/.test(event.id)||
+        record.year===1978&&life.done.winterExam&&['major','admission'].includes(event.id)||
+        event.id==='further'&&record.year>=1966&&record.year<1977));
+      const after=later.get(record.year)||[];
       const detail=record.t.startsWith(fact.title+'。')?record.t.slice(fact.title.length+1):'';
-      if(onlyImpact&&!record.effect&&!decisions.length)continue;
-      const personal=decisions.map(event=>'<p><b>'+esc(event.label)+'</b><br>'+esc(life.log[event.logIndex]?.t||'')+'</p>').join('');
-      entries.push(`<details data-entry="${record.year}"><summary><span>${record.year} · ${record.age} 岁</span>
-        <strong>${esc(fact.title)}</strong>${record.effect?`<small class="cn-choice-effect">${esc(record.effect)}</small>`:''}</summary>
-        <p>${esc(detail||fact.detail)}</p>${personal}</details>`);
+      if(onlyImpact&&!record.effect&&!decisions.length&&!after.length&&!record.fromYear)continue;
+      const personal=decisions.map(event=>{
+        const entry=life.log[event.logIndex];
+        return '<p data-index="'+(indices.get(entry)??indices.get(record))+'"><b>'+esc(event.label)+'</b><br>'+esc(entry?.t||'')+effects(entry)+'</p>';
+      }).join('');
+      const future=after.map((entry,i)=>{
+        const headline=G.CNChronicle.timeline.get(entry.year)?.title+'。';
+        const text=entry.c==='history'&&entry.t.startsWith(headline)&&entry.t.length>headline.length?entry.t.slice(headline.length):entry.t;
+        const heading=i&&after[i-1].year===entry.year?'':'<b>'+esc(String(entry.year))+' 年 · '+entry.age+' 岁</b><br>';
+        const action=entry.c==='choice'&&life.choices.find(choice=>choice.logIndex===indices.get(entry));
+        const selected=action?'<strong>'+esc(action.label)+'</strong><br>':'';
+        return '<p class="cn-later" data-index="'+indices.get(entry)+'">'+heading+selected+esc(text)+effects(entry)+'</p>';
+      }).join('');
+      const badge=after.length?'<span class="cn-after">后来 · '+esc(String(after[0].year))+' 年</span>':decisions.length?'<span class="cn-after">当年的选择</span>':'';
+      entries.push(`<details data-entry="${record.year}" data-index="${indices.get(record)}"><summary><span>${record.year} · ${record.age} 岁</span>${badge}
+        <strong>${esc(fact.title)}</strong>${effects(record)}</summary>
+        <p>${esc(detail||fact.detail)}</p>${personal}${future}</details>`);
     }
     return entries.join('')||'<p class="small muted">这一段还没有记下影响收支、成长或选择的事。</p>';
   }

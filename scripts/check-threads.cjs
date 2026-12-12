@@ -10,9 +10,23 @@ const engine=CNEngine;
 const create=(seed,eraYear,options={})=>engine.createLife({seed,eraYear,date:'2026-12-12T12:00:00+08:00',...options});
 const clone=life=>engine.hydrate(engine.serialize(life));
 
-const city=create(4,1975,{opening:'lamp'});
+// Actively choose whether to stay in touch. An automatic player may turn
+// down the visit, in which case the later scenes must not be scheduled.
+function playLamp(visit){
+  const life=create(4,1975,{opening:'lamp'});
+  for(let step=0;life.alive&&step<600;step++){
+    const decision=engine.pendingDecisions(life)[0];
+    if(!decision){assert.ok(engine.step(life));continue;}
+    const option=decision.id==='homeKeyReturn'?visit:engine.autoChoice(life,decision);
+    engine.resolve(life,decision,option);
+  }
+  assert.ok(!life.alive&&life.done.homeKeyReturn);
+  return life;
+}
+const left=playLamp(1);
+assert.ok(!left.done.homeKeyAgain&&!left.done.lampWednesday);
+const city=playLamp(0);
 assert.equal(city.rural,false);
-engine.runAuto(city);
 assert.ok(city.done.homeKey&&city.done.lampSchool&&city.done.homeKeyReturn);
 assert.ok(city.done.homeKeyAgain&&city.done.lampWednesday);
 assert.match(CNViews.recollections(city),/别等我/);
