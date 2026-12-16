@@ -475,7 +475,7 @@
       $('#assetResult').hidden=false;$('#assetResult').textContent=result.message;
       return;
     }
-    clearAssetIntent();assetIntent={button:b,html:b.innerHTML,action:b.dataset.asset,args:JSON.parse(b.dataset.args||'{}')};if(b.dataset.asset==='buyCar')assetIntent.args.paint=$('#carPaint')?.value;const label=b.textContent;b.textContent='确认 '+label;b.dataset.confirming='true';
+    clearAssetIntent();assetIntent={button:b,html:b.innerHTML,action:b.dataset.asset,args:JSON.parse(b.dataset.args||'{}')};if(b.dataset.asset==='buyCar')assetIntent.args.paint=$('#carPaint')?.value;const label=b.textContent;b.textContent=(assetIntent.args.acceptRisk?'确认继续 · ':'确认 ')+label;b.dataset.confirming='true';
     const hint=document.createElement('p');hint.id='assetInlineHint';hint.className='cn-inline-confirm';hint.setAttribute('role','status');hint.textContent=(b.dataset.confirm||'确认这项安排。')+' 再次点击当前按钮确认。';b.setAttribute('aria-describedby',hint.id);b.parentElement.insertBefore(hint,b.nextSibling);
   };
   function openDocuments(){

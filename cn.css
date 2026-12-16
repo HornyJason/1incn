@@ -572,3 +572,15 @@ button,summary,label,select,[role=button],.cn-dialog .mopts {touch-action:manipu
 .cn-course {display:flex;flex-direction:column;gap:5px;min-width:0}
 #assetBody .cn-course button {margin:0;padding:11px 13px;text-align:left;min-height:44px}
 .cn-course small {display:block;line-height:1.55;color:var(--muted);padding:0 4px 6px}
+
+.cn-home-offer .cn-section-title {flex-wrap:wrap;gap:4px 12px}
+.cn-home-offer .cn-section-title b {font:600 18px var(--serif)}
+.cn-home-offer .cn-section-title span {font-size:16px;font-variant-numeric:tabular-nums}
+.cn-home-offer section {margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
+.cn-home-offer section p {margin:6px 0;line-height:1.55}
+.cn-home-offer .cn-buy-note {font-size:14px;color:var(--accent)}
+.cn-home-offer .cn-asset-actions {margin-top:8px}
+.cn-home-offer .cn-asset-actions button {min-height:44px;flex:1 0 auto;max-width:100%;padding:8px;white-space:normal}
+.cn-home-offer .cn-asset-actions button:enabled {background:var(--accent-soft);color:var(--ink)}
+.cn-home-offer .cn-asset-actions button[data-confirming] {flex-basis:100%}
+.cn-home-offer .cn-inline-confirm {font-size:14px;line-height:1.6}

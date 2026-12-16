@@ -42,16 +42,8 @@
     }
     return extra;
   }
-  function properties(l,btn){
-    const items=offers(l).map(area=>{
-      const a=areas[area],q=G.CNAssets.quote(l,a.size,'loan',area);
-      const buttons=['loan','cash'].map(mode=>{
-        const offer=G.CNAssets.quote(l,a.size,mode,area),n=offer.down+offer.fees;
-        return btn((mode==='cash'?'全款':'首付')+'含手续费 '+m(n),'buyHome',{mode,area,size:a.size,use:'self'},
-          a.name+'，现在支付 '+m(n)+(mode==='cash'?'。':'，月供约 '+m(q.annualPayment/12)+'。')+a.desc,n>l.savings||l.properties.length>=5||mode==='loan'&&(q.years<5||!G.CNAssets.canFinance(l,q,'self')));
-      }).join('');
-      return '<article class="cn-asset-card"><b>'+a.name+' · '+m(q.price)+'</b><p>'+a.desc+'</p><div class="cn-asset-actions">'+buttons+'</div></article>';
-    });
+  function properties(l,renderOffer){
+    const items=offers(l).map(area=>renderOffer(l,areas[area].size,area));
     return items.length?'<details class="cn-move" data-open-key="blocks"><summary>按地段看房 · '+items.length+' 套自住房</summary>'+items.join('')+'</details>':'';
   }
   function choices(l,opt){

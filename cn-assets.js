@@ -22,11 +22,13 @@
     l.assetSerial=l.assetSerial||l.properties.length;l.assetHistory=l.assetHistory||[];l.car=l.car||null;
     sync(l);return l;
   }
+  const exact=n=>Math.round(n).toLocaleString('zh-CN')+' 元';
+  const annuity=(rate,years)=>rate/(1-Math.pow(1+rate,-years));
   function quote(l,size='small',mode='loan',area=''){
     const price=Math.round(G.CNLocal.cityProfile(l).homePrice*(G.CNLiving?.areas[area]?.factor||homes[size]?.factor||1));
     const terms=G.CNPrices.loanTerms(l),rate=terms.rate;
     const years=Math.min(25,80-l.age),down=mode==='cash'?price:Math.round(price*terms.down),balance=price-down;
-    const annualPayment=balance&&years>0?Math.round(balance*rate/(1-Math.pow(1+rate,-years))):0;
+    const annualPayment=balance&&years>0?Math.round(balance*annuity(rate,years)):0;
     return {price,down,fees:Math.round(price*.02),balance,rate,years,annualPayment,rooms:homes[size]?.rooms||2};
   }
   function monthlyMortgageRoom(l,use='self',rooms=Infinity){
@@ -43,6 +45,30 @@
     return Math.max(0,Math.floor((pay-needs-otherLoans)/12));
   }
   const canFinance=(l,q,use)=>q.years>=5&&Math.ceil(q.annualPayment/12)<=monthlyMortgageRoom(l,use,q.rooms);
+  // 买房页和成交复用同一份报价。自动剧情仍按 canFinance 筛选。
+  function purchasePlan(l,{size,area,mode,use,fitBudget=false}){
+    const q=quote(l,size,mode,area),loan=mode==='loan';
+    const room=loan?monthlyMortgageRoom(l,use,q.rooms):0;
+    let reason='';
+    if(!l.alive||l.age<18)reason='成年后可以购买';
+    else if(l.properties.length>=5)reason='已持有 5 套，先卖出一套';
+    else if(loan&&q.years<5)reason='贷款年限不足 5 年，只能全款买房';
+    else if(fitBudget){
+      const factor=annuity(q.rate,q.years);
+      const principal=Math.floor(room*12/factor);
+      if(!loan||principal<1||principal>=q.balance)reason='这份首付方案已失效，请重新选房';
+      else{
+        q.balance=principal;q.down=q.price-principal;
+        q.annualPayment=Math.round(principal*factor);
+      }
+    }
+    const cost=q.down+q.fees,monthly=Math.ceil(q.annualPayment/12);
+    const missing=Math.ceil(cost-l.savings);
+    if(!reason&&missing>0)reason='可用存款还差 '+exact(missing);
+    const gap=Math.max(0,monthly-room);
+    const warning=gap?'月供比每月可用预算多 '+exact(gap)+'，要用存款补。还不上时，系统会卖房还贷。':'';
+    return {q,cost,monthly,room,gap,reason,warning};
+  }
   function canOfferHousing(l){
     if(G.CNEras?.access(l).housing===false)return false;
     if(l.age<(G.CNLiving?(l.spouse||l.kids.length?25:29+l.seed%10):42)||l.age>=65||l.retired||l.income<=0||l.house||G.CNFamily.spouseHome(l)||l.properties.length>=5)return false;
@@ -65,17 +91,20 @@
     const fail=message=>({ok:false,message});
     if(action==='buyHome'){
       if(G.CNEras?.access(l).housing===false)return fail('当地还没有面向个人的商品房可选。');
-      if(l.properties.length>=5)return fail('名下已有 5 套房产，先卖出一套再买。');
       if(!Object.hasOwn(homes,args.size)||!['cash','loan'].includes(args.mode)||!['self','rent'].includes(args.use))return fail('请选择有效的购房方案。');
       if(args.area&&(!G.CNLiving?.offers(l).includes(args.area)||G.CNLiving.areas[args.area].size!==args.size||args.use!=='self'))return fail('这个地段没有这样的房源。');
-      const q=quote(l,args.size,args.mode,args.area);if(args.mode==='loan'&&q.years<5)return fail('该年龄仅支持全款购房。');
-      if(l.savings<q.down+q.fees)return fail('存款不足以支付房款和手续费。');
-      if(args.mode==='loan'&&!canFinance(l,q,args.use))return fail('这套房月供约 '+money(Math.ceil(q.annualPayment/12))+
-        '，按目前收入和已有开支，每月最多能承担 '+money(monthlyMortgageRoom(l,args.use,q.rooms))+'。');
+      const {q,reason,gap,warning}=purchasePlan(l,args);
+      if(reason)return fail(reason+'。');
+      if(gap&&args.acceptRisk!==true)return fail(warning+'请在购房页确认后再买。');
       if(args.use==='self')l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');
-      const p={size:args.size,area:args.area||'',remote:args.area?args.area==='outer':!l.rural&&!l.town&&args.size==='small'&&G.CNQueer.draw(l.seed,l.year+55217)<.26,id:'home-'+(++l.assetSerial),name:args.area?G.CNLiving.areas[args.area].name:homes[args.size].name,value:q.price,purchasePrice:q.price,purchaseYear:l.year,...G.CNEconomy.address(l),use:args.use,loan:q.balance?{balance:q.balance,rate:q.rate,yearsLeft:q.years,annualPayment:q.annualPayment}:null};
+      const p={size:args.size,area:args.area||'',remote:args.area?args.area==='outer':!l.rural&&!l.town&&args.size==='small'&&G.CNQueer.draw(l.seed,l.year+55217)<.26,id:'home-'+(++l.assetSerial),name:args.area?G.CNLiving.areas[args.area].name:homes[args.size].name,value:q.price,purchasePrice:q.price,purchaseYear:l.year,...G.CNEconomy.address(l),use:args.use,loan:q.balance?{balance:q.balance,rate:q.rate,yearsLeft:q.years,annualPayment:q.annualPayment,...(args.installments===true?{installments:true}:{})}:null};
       l.properties.push(p);l.done.housing=true;if(args.use==='self'){l.flags.livesWithParents=false;delete l.flags.livingWithChild;}
       record(l,'buyHome',`你在${G.CNEconomy.locationName(l)}买下一套${p.name}，用作${args.use==='self'?'自住':'出租'}。支付${money(q.down)}房款和${money(q.fees)}手续费${q.balance?'，剩余房款分期偿还':''}。`,-q.down-q.fees,log);
+    }else if(action==='payMortgage'){
+      const p=l.properties.find(p=>p.id===args.id),amount=p?.loan?.balance;
+      if(!amount)return fail('这套房没有待还的贷款。');
+      if(l.savings<amount)return fail('还清这笔房贷还差 '+exact(amount-l.savings)+'。');
+      repay(l,[p.loan],0,0,log,'你提前还清了'+p.name+'的房贷，共付 '+exact(amount)+'。');
     }else if(action==='sellHome'){
       const p=l.properties.find(p=>p.id===args.id);if(!p)return fail('这套房产已经不在名下。');
       if(p.due||p.restricted||p.unlock>l.year)return fail('尚未交房或不符合转售条件。');
@@ -199,13 +228,21 @@
       },2),opt('这周末不跑','保留休息时间',()=> '你说这几天已经排满了。车停到周一，周末按原计划过。')])];
   }
   function clearAffordableDebt(l,log){
-    normalize(l);const amount=l.debt-(l.divisionDue||0)-(l.car?.credit?.balance||0)-(l.wallet?.otherDebt||0);if(!l.alive||l.age<18||amount<=0||l.savings<amount)return false;
-    const student=l.studentDebt||0,shortfall=l.housingShortfall||0,housing=amount-student-shortfall;l.savings-=amount;l.studentDebt=0;
-    delete l.housingShortfall;
-    for(const loan of [...l.properties.map(p=>p.loan),l.legacyMortgage].filter(Boolean)){loan.balance=0;loan.annualPayment=0;loan.yearsLeft=0;}
+    normalize(l);
+    // 在看房页明确选择按揭的房子按期供款，旧存档和剧情贷款沿用原还款方式。
+    const loans=[...l.properties.map(p=>p.loan),l.legacyMortgage].filter(q=>q?.balance&&!q.installments);
+    return repay(l,loans,l.studentDebt||0,l.housingShortfall||0,log);
+  }
+  function repay(l,loans,student,shortfall,log,message){
+    const housing=loans.reduce((n,q)=>n+q.balance,0),amount=student+shortfall+housing;
+    if(!l.alive||l.age<18||amount<=0||l.savings<amount)return false;
+    l.savings-=amount;
+    if(student)l.studentDebt=0;
+    if(shortfall)delete l.housingShortfall;
+    for(const loan of loans){loan.balance=0;loan.annualPayment=0;loan.yearsLeft=0;}
     if(l.finances?.year===l.year){const f=l.finances;f.principal=(f.principal||0)+housing;f.mortgagePay=(f.mortgagePay||0)+housing;f.studentPay=(f.studentPay||0)+student;f.shortfallPay=(f.shortfallPay||0)+shortfall;f.earlyRepayment=(f.earlyRepayment||0)+amount;f.expense+=amount;f.balance-=amount;}
-    const text=`积蓄足以覆盖剩余借款，你一次还清了 ${money(amount)}${student&&(housing||shortfall)?' 的教育与住房借款':student?' 的教育借款':' 的住房借款'}。`;
+    const text=message||`你一次还清了 ${money(amount)}${student&&(housing||shortfall)?' 的教育与住房借款':student?' 的教育借款':' 的住房借款'}。`;
     l.assetHistory.push({age:l.age,year:l.year,kind:'repayDebt',text,delta:-amount});log(l,'money',text,'good');sync(l);return true;
   }
-  G.CNAssets={normalize,sync,quote,options,transact,year,settleHousing,canFinance,canOfferHousing,monthlyMortgageRoom,monthlyRent,totals,cars,hasSpareRoom,homeRooms,mobilityDecision,clearAffordableDebt};
+  G.CNAssets={normalize,sync,quote,purchasePlan,options,transact,year,settleHousing,canFinance,canOfferHousing,monthlyMortgageRoom,monthlyRent,totals,cars,hasSpareRoom,homeRooms,mobilityDecision,clearAffordableDebt};
 })(typeof window!=='undefined'?window:globalThis);

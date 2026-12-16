@@ -53,6 +53,14 @@ async function check(){
   }
   assert.ok(box.open&&button.disabled);assert.equal($('#feedbackQuote').textContent,'首付自住');
   box.close();
+  button.dataset.homeContext='普通两居 · 可用存款 120,000 元 · 可用存款还差 1 元';
+  trigger('#assetDialog');
+  for(const type of ['pointerdown','pointerup']){
+    const event=new document.defaultView.Event(type,{bubbles:true});
+    Object.assign(event,{pointerId:3,clientX:50,clientY:40});
+    button.dispatchEvent(event);
+  }
+  assert.match($('#feedbackQuote').textContent,/首付自住.*普通两居.*还差 1 元/);box.close();
   trigger('#correspondenceDialog');$('#correspondenceTitle').click();
   assert.equal($('#feedbackQuote').textContent,'书信与文书');
   console.log('标记覆盖账目、家庭资料、划选、时间线、文书、事件和失败重试。');

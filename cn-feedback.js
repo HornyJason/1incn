@@ -56,6 +56,7 @@
     }
     function lineText(el){
       if(!el)return '';
+      if(el.dataset?.homeContext)return el.textContent+' · '+el.dataset.homeContext;
       if(el.matches('.cn-budget>div,.cn-asset-summary>div,.psnet,.psgrid p,#money>div,#stats .stat,#assetSummary'))
         return Array.from(el.childNodes,n=>n.textContent.trim()).filter(Boolean).join(' ');
       if(el.matches('dd')&&el.previousElementSibling?.matches('dt'))
@@ -173,7 +174,7 @@
       send.disabled=close.disabled=true;note.readOnly=true;
       message.textContent='正在发送…';
       try {
-        await saveFeedback({...draft,issue,version:'0.26.0'});
+        await saveFeedback({...draft,issue,version:'0.26.1'});
         draft=null;
         dialog.close();
         setMarking(false,'已发送');
