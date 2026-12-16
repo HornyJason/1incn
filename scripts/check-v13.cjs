@@ -25,7 +25,7 @@ assert.equal(self.kinship.childcare.mode,'self');assert.equal(CNEconomy.earned(s
 const c=age(revive(self),35),first=c.savings;CNLocal.year(c,{log});
 assert.equal(c.finances.pay,54000);assert.equal(c.savings-first,c.finances.balance);
 const spouse=withBaby();decide(spouse,findCare(spouse),/林影.*做兼职/);age(spouse,35);CNLocal.year(spouse,{log});
-assert.equal(spouse.finances.spousePay,Math.round(spouse.spouse.income*.84*.65*.5));
+assert.equal(spouse.finances.spousePay,Math.round(spouse.spouse.income*.84*.5));
 assert.equal(spouse.finances.gross,120000);
 const nanny=withBaby();
 decide(nanny,findCare(nanny),/全职育儿嫂/);age(nanny,35);CNLocal.year(nanny,{log});

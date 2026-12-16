@@ -78,7 +78,7 @@ pick(bride,brideDecision,'同意原方案');
 assert.ok(bride.spouse.maritalCar && CNFamily.spouseHome(bride));
 assert.equal(bride.properties.length,0);
 assert.equal(bride.car,null);
-assert.equal(bride.finances.balance,bride.finances.bridePriceIn-bride.finances.dowryOut-bride.finances.weddingCost);
+assert.equal(bride.finances.balance,bride.wallet.otherStart+bride.finances.bridePriceIn-bride.finances.dowryOut-bride.finances.weddingCost);
 const married = E.hydrate(E.serialize(bride));
 married.age++; married.year++;
 CNLocal.year(married,{log(){}});

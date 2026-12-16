@@ -89,7 +89,7 @@
     if(life.thread)lines.push('你是'+life.thread.source+'的'+life.thread.role+'。等到 '+(life.born.y+life.thread.sharedAge)+' 年，你们会有一段共同的经历。');
     if(life.flags.lamp)lines.push('你家住四楼。斜对门是 402，周姨经常在窗边踩缝纫机。');
     const event=CNChronicle.timeline.get(life.born.y);
-    if(event&&life.born.y<CNHistory.lastYear)lines.push('那一年，'+event.title+'。收支按今天的购买力折算。');
+    if(event&&life.born.y<CNHistory.lastYear)lines.push('那一年，'+event.title+'。收支按当年价格估算。');
     const story=$('#bStory');
     story.hidden=!lines.length;story.textContent=lines.join(' ');
     $('#nameHelp').textContent=life.thread?'沿用人生簿里这个人的姓名。':'可以保留随机姓名，也可以写下一个喜欢的名字。';
@@ -208,7 +208,8 @@
     $('#lAge').textContent=l.age;$('#lYear').textContent=l.year+'年';$('#sbAge').textContent=l.age;$('#sbYear').textContent=l.year+'年';$('#sbChar').innerHTML=CN_PIXEL.pixelChar(l);
     selectWidgets.get('selFocus').update(l.focus);
     $('#stats').innerHTML=stats.map(([k,n,c])=>`<div class="stat"><span class="lbl">${n}</span><b>${Math.round(l.stats[k])}</b><div class="bar"><i style="width:${l.stats[k]}%;background:${c}"></i></div></div>`).join('');
-    $('#money').innerHTML=CNLocal.isDependent(l)?'<div>日常开支由家庭承担</div>':`<div>${l.retired?'年养老金':'年收入'}<b>${esc(E.money(CNEconomy.earned(l)))}</b></div><div>${l.retired?'每月养老金':'折合每月'}<b>${esc(E.money(CNEconomy.earned(l)/12))}</b></div><div>${l.savings>=0?'存款':'现金缺口'}<b>${esc(E.money(Math.abs(l.savings)))}</b></div>${l.debt?`<div>借款<b>${esc(E.money(l.debt))}</b></div>`:''}`;
+    const pooled=l.wallet?.mode==='joint',combined=CNEconomy.takeHome(l)+(pooled?CNWealth.spouseNet(l):0);
+    $('#money').innerHTML=CNLocal.isDependent(l)?'<div>日常开支由家庭承担</div>':`<div>${pooled?'家庭年到手':l.retired?'年养老金':'年收入'}<b>${esc(E.money(pooled?combined:CNEconomy.earned(l)))}</b></div><div>${pooled?'家庭月到手':l.retired?'每月养老金':'折合每月'}<b>${esc(E.money((pooled?combined:CNEconomy.earned(l))/12))}</b></div><div>${l.savings>=0?(l.wallet?.mode==='joint'?'家庭存款':'存款'):'现金缺口'}<b>${esc(E.money(Math.abs(l.savings)))}</b></div>${l.debt?`<div>借款<b>${esc(E.money(l.debt))}</b></div>`:''}`;
     $('#btnChronicle').hidden=!l.log.some(row=>row.c==='history');
     const showActions=l.alive&&l.age>=6&&!CNCareerArcs.confined(l);
     $('#today').hidden=!showActions;
@@ -332,8 +333,9 @@
   const isAdopted=l=>l.thread?.adopted||['adopted','historical'].includes(l.careStory?.kind);
   function incomeContext(l) {
     const data=CNHousehold.provinces[l.birthPref];
-    if(l.fam.incomeModel==='historical')return '<p class="small muted">早年的家庭收入按当地工种和年景估算，金额按今天的购买力折算。</p>';
+    if(l.fam.incomeModel==='historical')return '<p class="small muted">早年的家庭收入按当地工种和年景估算，金额按当年价格估算。</p>';
     if(l.fam.incomeModel!=='province2025' || !data) return '';
+    if(l.born.y<2025)return ' · 按出生年份、家乡和父母的生计估算';
     if(l.birthTown)return ' · 镇区收入按本省城乡家庭收入估算';
     const rural=l.origin.settlement!=='城区', mean=rural?data.rural:data.urban;
     return `<details class="cn-income-context"><summary>这个数怎么算的？</summary><p>2025 年${esc(l.birthPref)}${rural?'农村':'城镇'}居民人均年可支配收入为 ${mean.toLocaleString('zh-CN')} 元。游戏按城镇三份、农村两份半人均收入折算，再考虑家里的生计和收入差异。这家人的收入折合全家每月约 ${Math.round(l.fam.parentHH/12).toLocaleString('zh-CN')} 元。</p><a href="${esc(data.url)}" target="_blank" rel="noopener">查看本省数据来源</a></details>`;
@@ -407,6 +409,7 @@
   $('#privateMatters').onclick=e=>{const b=e.target.closest('[data-private]');if(!b)return;S.paused=true;if(E.requestPrivate(S.life,b.dataset.private)){save();const d=E.pendingDecisions(S.life)[0];if(d)showChoice(d);renderControls();}};
   let assetIntent=null,assetSection=null;
   function clearAssetIntent(){if(assetIntent?.button){assetIntent.button.innerHTML=assetIntent.html;assetIntent.button.removeAttribute('data-confirming');assetIntent.button.removeAttribute('aria-describedby');}$('#assetInlineHint')?.remove();assetIntent=null;}
+  let moneyPage='overview';
   function renderAssets(section=assetSection,reset=false){
     clearAssetIntent();
     const dialog=$('#assetDialog'),body=$('#assetBody'),tabs=$('#assetTabs'),life=S.life;
@@ -417,7 +420,7 @@
     const selected=sections.find(s=>s.id===section)||sections[0];
     assetSection=selected.id;
     const balance=CNLocal.isDependent(life)?'<span>日常开支由家庭承担</span>':
-      `<span>存款</span><b>${esc(E.money(life.savings))}</b>`;
+      `<span>${life.wallet?.mode==='joint'?'家庭存款':life.wallet?'可用存款':'存款'}</span><b>${esc(E.money(life.savings))}</b>`;
     $('#assetSummary').innerHTML=balance;
     $('#assetResult').hidden=true;
     const booked=[E.commitment(life),...(life.calendar?.used||[])].filter(Boolean);
@@ -429,7 +432,7 @@
     }
     tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.section===selected.id)));
     body.setAttribute('aria-label',selected.label);
-    body.innerHTML=selected.render();
+    body.innerHTML=selected.render(selected.id==='money'?moneyPage:undefined);
     for(const button of body.querySelectorAll('[data-asset]')){
       const args=JSON.parse(button.dataset.args||'{}');
       const degree=button.dataset.asset==='study'&&args.id==='degree';
@@ -443,14 +446,14 @@
   $('#assetTabs').onclick=e=>{
     const tab=e.target.closest('[data-section]');
     if(!tab||tab.dataset.section===assetSection)return;
-    renderAssets(tab.dataset.section,true);
+    moneyPage='overview';renderAssets(tab.dataset.section,true);
     $('#assetTabs').querySelector('[aria-pressed="true"]')?.focus();
   };
   $('#btnGoal').onclick=()=>{assetSection='pursuit';$('#btnAssets').click();};
   $('#btnContacts').onclick=()=>{assetSection='people';$('#btnAssets').click();};
   $('#btnAssets').onclick=()=>{
     if(!S.life?.alive||S.life.age<6)return;
-    closeMenus();$('#lifeMenu').open=false;
+    closeMenus();$('#lifeMenu').open=false;moneyPage="overview";
     renderAssets(assetSection,true);$('#assetDialog').showModal();$('#assetClose').focus();
   };
   $('#assetClose').onclick=()=>$('#assetDialog').close();$('#assetDialog').onclose=clearAssetIntent;
@@ -461,7 +464,10 @@
     if(result.ok){save();renderLife();renderAssets();}
     toast(result.message);
   };
-  $('#assetBody').onclick=e=>{const b=e.target.closest('[data-asset]');if(!b||b.disabled)return;
+  $('#assetBody').onclick=e=>{
+    const page=e.target.closest('[data-funds]');
+    if(page){moneyPage=page.dataset.funds;renderAssets('money',true);$('#assetBody [aria-current="page"]')?.focus({preventScroll:true});return;}
+    const b=e.target.closest('[data-asset]');if(!b||b.disabled)return;
     if(assetIntent?.button===b){const {action,args}=assetIntent;clearAssetIntent();b.disabled=true;const result=E.transact(S.life,action,args);if(result.ok){save();renderLife();}renderAssets();
       $('#assetResult').hidden=false;$('#assetResult').textContent=result.message;
       return;
@@ -526,7 +532,7 @@
   $('#btnImport').onclick=()=>$('#importFile').click();
   $('#importFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>2*1024*1024)throw Error('记录文件超过 2 MB，请选择本游戏导出的 JSON。');const raw=JSON.parse(await file.text());const imported=E.hydrate(raw);if(imported.alive||imported.playback){save();backupCurrent();if(!store.set('current',E.serialize(imported)))return;openLife(imported);}else{const rows=store.get('past',[]);const past=(Array.isArray(rows)?rows:[]).filter(l=>l.seed!==imported.seed||l.born.y!==imported.born.y);past.unshift(E.serialize(imported));if(!store.set('past',past.slice(0,30)))return;openLife(imported);}toast('人生记录已导入。');}catch(error){toast(error instanceof SyntaxError?'文件不是有效的 JSON 人生记录。':error.message||'记录无法读取，原存档已保留。');}finally{e.target.value='';}};
 
-  function renderData(){$('#dataBody').innerHTML=`<p class="eyebrow">先把模型说清楚</p><h1>数据与游戏设定</h1><p>这是基于开源项目 <a href="https://github.com/satorunet/1injp" target="_blank" rel="noopener">1injp</a> 改编的中国人生游戏。人物、校园事件、工作、家庭和地方故事为虚构。部分高校和校址取现实原型。</p><h2>来自公开统计的部分</h2><ul>${[...D.sources,...CNChronicle.sources,CNEconomy.rentSource,...(window.CNVillages?.sources||[]),...(window.CNCityStories?.sources||[]),...(window.CNHousehold?.sources||[]),...(window.CNVillageFamily?[CNVillageFamily.source]:[])].map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><p>${esc(s.use)}</p></li>`).join('')}</ul><h2>村庄、家庭和婚俗</h2><p>农村开局使用 2023 年统计资料中的村庄地名，人物、家庭和故事均为虚构。地图标出所属省份，出生卡写到村庄。县城、镇区、地级市城区和村庄分别计算住房与生活开支。镇名沿用区划样本，镇区抽中概率和家庭收入是游戏估算。指定省份或故事起点后，出生住处仍随机抽取。</p><p>彩礼和陪嫁参考有年份、地域和样本范围的调查。家乡、双方家庭意愿和经济条件共同影响本局方案。历史女婴遗弃情节参考 <a href="https://www.academia.edu/545472/Infant_abandonment_and_adoption_in_China" target="_blank" rel="noopener">Johnson、Huang 与 Wang 的家庭访谈研究</a>，当代收养线也包括寄养与正式登记。剧情抽取概率是游戏设定。</p><h2>中国生活的模型</h2><p>出生省份依年鉴中的人口与出生率近似抽样，省内城乡参考常住人口构成，代表城市随机选取。家庭组成、姓名、同一地区内家庭收入的离散程度、专业与职业的对应关系、录取结果、婚育、照护和退休安排均为游戏参数。食物与地方场景是叙事素材，不代表每位当地居民的生活。</p><p>住房、租金按超大城市、区域中心、普通城市和县镇分档，是游戏价格。年还款使用固定参数计算；教育借款、伴侣共同投入、薪酬扣除和养老收入都经过简化，不对应真实金融产品、税制、社保待遇或招录政策。寿命仍用简化年龄风险模型，尚未按中国生命表校准。</p><h2>0.3 版补充了什么</h2><ul><li>专业选择、考研、职业节奏、公考尝试、灵活就业、春节团聚、父母照护与地方记忆。</li><li>家庭年度账本、按城市分档的住房、教育借款、住房本金与利息，以及伴侣共同投入。</li><li>年内逐条展示、花钱安排与收藏、同日出生的 5 段对照人生、点滴收集、离线人生册、JSON 导入和未完记录备份。</li></ul><h2>0.6 的生活与关系</h2><p>高考后分开查询成绩、填院校与专业志愿、查看录取结果；招聘给出多个岗位并需面试，考公全职备考后次年公布结果。老朋友有固定姓名、偶尔联系及离世通知。单身成年人每年有 2% 邀请机会，主动社交的旧相识有 5% 条件概率出柜告白；交往由玩家决定。父母均离世后分配遗产，老宅有人住时保留。</p><p>薪资以地区平均工资统计作锚点，最低工资采用省内第一档与深圳单列。补偿按高薪封顶结构计算，地区均薪仍有代理值；详细来源与限制见源码 <a href="https://github.com/HornyJason/1incn/blob/main/ECONOMY.md" target="_blank" rel="noopener">ECONOMY.md</a>。</p><h2>资产与低频支线</h2><p>房产可以买卖、转作自住或出租；每年更新价格、租金、维护费、借款与车辆折旧。价格波动不代表真实市场。酷儿相关支线按整局 3% 概率开启，部分是主角的同性心动，部分是直人收到同性告白；不是现实人口比例。向朋友、家人或工作场合公开分别选择，不会自动替玩家出柜。职场晋升受阻是本局虚构单位的歧视情节，不是现实政策或对身份的评价。</p><h2>记录与版本</h2><p>出生范围为内地 31 个省、自治区和直辖市，可选 1949 年至今的出生年份。历史大事按年份记入，个人经历、事件持续时间和数值均为游戏设定。历史地名和院校沿用部分当代称呼，收入和支出按今天的购买力折算。换到亲友的视角时保留相识的时间和部分共同经历，后来的路由你重新走。游戏包含部分真实高校名称，招生条件为模拟设定。“同日人生”是游戏内新生成的小样本，不是现实统计。人生簿只整理本浏览器的记录。</p><p>可读取 0.1 / 0.2 版存档，保留姓名、年龄、便签与已做的选择；升级后的下一年采用新规则。新旧版本后续随机结果不保证相同。导入只在本地解析，不上传；开始新人生前，最多保留 3 份未完备份。完整人生最多保存 30 份。</p><h2>开源与署名</h2><p>原作者为 satoru.net，代码采用 <a href="LICENSE" target="_blank" rel="noopener">MIT 许可证</a>。中国模式沿用 MIT 并保留版权声明。村庄样本的上游镜像采用 GPL-3.0，许可全文随 cn-villages.js 一并提供。</p><p><button class="ghost" data-go="home">返回首页</button></p>`;}
+  function renderData(){$('#dataBody').innerHTML=`<p class="eyebrow">先把模型说清楚</p><h1>数据与游戏设定</h1><p>这是基于开源项目 <a href="https://github.com/satorunet/1injp" target="_blank" rel="noopener">1injp</a> 改编的中国人生游戏。人物、校园事件、工作、家庭和地方故事为虚构。部分高校和校址取现实原型。</p><h2>房价、车价和家庭账本</h2><p>账上记的是当年花的钱。各地房价、贷款利率和车价采用游戏估值。没有单独数据的城市按同一类地区估算，2026 年以后的涨跌是模拟结果。购房前可以看首付、手续费、月供和能否负担。房产增值要到卖房时才会变成存款。</p><p>结婚后，两个人的存款和到手收入默认放在一起。想分开记账，打开生活安排里的资金，展开家庭资金管理。换一种管钱方式不会改变全家的净资产。</p><h2>来自公开统计的部分</h2><ul>${[...D.sources,...CNChronicle.sources,CNEconomy.rentSource,...(window.CNVillages?.sources||[]),...(window.CNCityStories?.sources||[]),...(window.CNHousehold?.sources||[]),...(window.CNVillageFamily?[CNVillageFamily.source]:[])].map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><p>${esc(s.use)}</p></li>`).join('')}</ul><h2>村庄、家庭和婚俗</h2><p>农村开局使用 2023 年统计资料中的村庄地名，人物、家庭和故事均为虚构。地图标出所属省份，出生卡写到村庄。县城、镇区、地级市城区和村庄分别计算住房与生活开支。镇名沿用区划样本，镇区抽中概率和家庭收入是游戏估算。指定省份或故事起点后，出生住处仍随机抽取。</p><p>彩礼和陪嫁参考有年份、地域和样本范围的调查。家乡、双方家庭意愿和经济条件共同影响本局方案。历史女婴遗弃情节参考 <a href="https://www.academia.edu/545472/Infant_abandonment_and_adoption_in_China" target="_blank" rel="noopener">Johnson、Huang 与 Wang 的家庭访谈研究</a>，当代收养线也包括寄养与正式登记。剧情抽取概率是游戏设定。</p><h2>中国生活的模型</h2><p>出生省份依年鉴中的人口与出生率近似抽样，省内城乡参考常住人口构成，代表城市随机选取。家庭组成、姓名、同一地区内家庭收入的离散程度、专业与职业的对应关系、录取结果、婚育、照护和退休安排均为游戏参数。食物与地方场景是叙事素材，不代表每位当地居民的生活。</p><p>住房、租金按超大城市、区域中心、普通城市和县镇分档，是游戏价格。年还款使用固定参数计算；教育借款、伴侣共同投入、薪酬扣除和养老收入都经过简化，不对应真实金融产品、税制、社保待遇或招录政策。寿命仍用简化年龄风险模型，尚未按中国生命表校准。</p><h2>0.3 版补充了什么</h2><ul><li>专业选择、考研、职业节奏、公考尝试、灵活就业、春节团聚、父母照护与地方记忆。</li><li>家庭年度账本、按城市分档的住房、教育借款、住房本金与利息，以及伴侣共同投入。</li><li>年内逐条展示、花钱安排与收藏、同日出生的 5 段对照人生、点滴收集、离线人生册、JSON 导入和未完记录备份。</li></ul><h2>0.6 的生活与关系</h2><p>高考后分开查询成绩、填院校与专业志愿、查看录取结果；招聘给出多个岗位并需面试，考公全职备考后次年公布结果。老朋友有固定姓名、偶尔联系及离世通知。单身成年人每年有 2% 邀请机会，主动社交的旧相识有 5% 条件概率出柜告白；交往由玩家决定。父母均离世后分配遗产，老宅有人住时保留。</p><p>薪资以地区平均工资统计作锚点，最低工资采用省内第一档与深圳单列。补偿按高薪封顶结构计算，地区均薪仍有代理值；详细来源与限制见源码 <a href="https://github.com/HornyJason/1incn/blob/main/ECONOMY.md" target="_blank" rel="noopener">ECONOMY.md</a>。</p><h2>资产与低频支线</h2><p>房产可以买卖、转作自住或出租；每年更新价格、租金、维护费、借款与车辆折旧。价格波动不代表真实市场。酷儿相关支线按整局 3% 概率开启，部分是主角的同性心动，部分是直人收到同性告白；不是现实人口比例。向朋友、家人或工作场合公开分别选择，不会自动替玩家出柜。职场晋升受阻是本局虚构单位的歧视情节，不是现实政策或对身份的评价。</p><h2>记录与版本</h2><p>出生范围为内地 31 个省、自治区和直辖市，可选 1949 年至今的出生年份。历史大事按年份记入，个人经历、事件持续时间和数值均为游戏设定。历史地名和院校沿用部分当代称呼，收入和支出按当年价格估算。换到亲友的视角时保留相识的时间和部分共同经历，后来的路由你重新走。游戏包含部分真实高校名称，招生条件为模拟设定。“同日人生”是游戏内新生成的小样本，不是现实统计。人生簿只整理本浏览器的记录。</p><p>可读取 0.1 / 0.2 版存档，保留姓名、年龄、便签与已做的选择；升级后的下一年采用新规则。新旧版本后续随机结果不保证相同。导入只在本地解析，不上传；开始新人生前，最多保留 3 份未完备份。完整人生最多保存 30 份。</p><h2>开源与署名</h2><p>原作者为 satoru.net，代码采用 <a href="LICENSE" target="_blank" rel="noopener">MIT 许可证</a>。中国模式沿用 MIT 并保留版权声明。村庄样本的上游镜像采用 GPL-3.0，许可全文随 cn-villages.js 一并提供。</p><p><button class="ghost" data-go="home">返回首页</button></p>`;}
 
   function drawScene(now){if(S.life&&S.view==='life')CNAnimation.draw(S.life,now);}
   let last=performance.now(),drawAt=0;

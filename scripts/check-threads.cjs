@@ -67,7 +67,7 @@ const child=CNThreads.cast(family).find(person=>person.kind==='child');
 assert.ok(child);
 const daughter=CNThreads.start(family,child.id);
 assert.equal(daughter.fam.father.sei+daughter.fam.father.name,engine.nameOf(family));
-assert.equal(daughter.fam.mother.sei+daughter.fam.mother.name,family.spouse.name);
+assert.equal(daughter.fam.mother.sei+daughter.fam.mother.name,family.kids[Number(child.id.split('-')[1])].otherParent.name);
 assert.equal(daughter.fam.siblings.length,0);
 const sample=create(940,2000);
 const original=CNThreads.random(sample,'health')();

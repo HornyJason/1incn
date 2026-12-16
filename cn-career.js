@@ -343,7 +343,7 @@
     s.offers=quoteRows(jobMarket,rows,r,references,false);
     s.offersAge=l.age;s.applied=[];s.market=market;return s.offers;
   }
-  function prepareExam(l){if(G.CNCareerArcs?.conviction(l))return '本局的招录记录暂不接受这次报名。';const hadJob=!!l.job,e=normalize(l);l.savings-=3000;l.job=null;l.income=0;l.edu.stage='work';l.edu.label='全职备考';l.flags.flexible=false;e.search=null;e.gov={startAge:l.age,resultAge:l.age+1};return `${hadJob?'你办好离职手续，':''}你花了 3,000 元准备资料与课程，开始全职备考。这一年没有工作收入，考试结果明年公布。`;}
+  function prepareExam(l){if(G.CNCareerArcs?.conviction(l))return '本局的招录记录暂不接受这次报名。';const hadJob=!!l.job,e=normalize(l);l.savings-=G.CNPrices.cost(l,3000);l.job=null;l.income=0;l.edu.stage='work';l.edu.label='全职备考';l.flags.flexible=false;e.search=null;e.gov={startAge:l.age,resultAge:l.age+1};return `${hadJob?'你办好离职手续，':''}你花了 ${money(G.CNPrices.cost(l,3000))} 准备资料与课程，开始全职备考。这一年没有工作收入，考试结果明年公布。`;}
   function decisions(l,{dec,opt,log}){
     const e=normalize(l),p=e.pending;
     const settle=amount=>{l.savings+=amount;if(l.finances?.year===l.year){l.finances.severance=(l.finances.severance||0)+amount;l.finances.balance+=amount;}if(e.history.at(-1))e.history.at(-1).received=amount;e.pending=null;};
@@ -361,7 +361,7 @@
         const opts=[
           opt('先在本地继续找工作','继续查看本地岗位',()=>{delete e.parentCheck;if(!e.search)startSearch(l);return '你说想先看看本地招聘，家里人答应等你确定以后再聊。';},3),
           opt('先休整一下，想清楚再说','保留现有求职安排',()=>{delete e.parentCheck;l.stats.happy+=3;return '你说明最近需要一点时间。电话那头说，有了想法随时打来。';})];
-        if(canSitCivil(l))opts.push(opt('留一年全职准备考公','备考花费 3,000 元',()=>{delete e.parentCheck;return prepareExam(l);}));
+        if(canSitCivil(l))opts.push(opt('留一年全职准备考公','备考花费 '+money(G.CNPrices.cost(l,3000)),()=>{delete e.parentCheck;return prepareExam(l);}));
         const d=dec(l,'jobParent_'+call.age+'_'+call.id,l.year<1994?'家里问起工作的事':'工作变动以后，家里打来了电话',
           !canSitCivil(l)?'听说原来的工作不做了。下一份有着落吗？需不需要我们也帮你打听一下？':
           call.reason==='layoff'?'我听说你们公司在裁人，你那边还好吧？手头要是撑得住，要不要看看今年招考的岗位？':'你不是说辞职了吗？这回想接着找，还是留几个月试试考公？',opts);
@@ -391,7 +391,7 @@
     if(prompt!=null&&!l.done['graduationParent_'+prompt]&&G.CNSociety.parentsAlive(l)&&canSitCivil(l)){
       const d=dec(l,'graduationParent_'+prompt,'爸妈问起毕业后的打算','你那边快毕业了吧？我看招考岗位出了。你打算留在那儿找，还是想空一年准备考试？',[
         opt('先投当地企业的岗位','查看学校所在地的岗位',()=> '你说想先看看这里的招聘，家里把选择交给你。',3),
-        opt('留一年全职准备考公','备考花费 3,000 元',()=>prepareExam(l))]);
+        opt('留一年全职准备考公','备考花费 '+money(G.CNPrices.cost(l,3000)),()=>prepareExam(l))]);
       d.presentation={kind:'line',from:l.fam.mother.alive?'妈妈':'爸爸',msgs:[d.text]};
       return [d];
     }
@@ -416,8 +416,8 @@
           (reasons.length?'月薪里包括'+reasons.join('、')+'带来的加薪。':'');
       },3);
     });
-    if(l.age<=35&&canSitCivil(l))options.push(opt('全职准备考公','花费 3,000 元；停止工作，明年公布结果',l=>prepareExam(l)));
-    if(l.year>=1990&&!l.done['jobMove_'+l.age])options.push(opt('换去大城市，重新找工作','搬迁安置费 3,000 元；到当地后继续应聘',l=>{l.done['jobMove_'+l.age]=true;const choices=[['北京市','北京'],['上海市','上海'],['广东省','深圳']].filter(p=>p[1]!==l.city),p=l.r.pick(choices);l.savings-=3000;relocate(l,...p);return `你拖着行李来到${p[1]}，先找到住处。工作还没有着落，需要在这里重新应聘。`;}));
+    if(l.age<=35&&canSitCivil(l))options.push(opt('全职准备考公','花费 '+money(G.CNPrices.cost(l,3000))+'；停止工作，明年公布结果',l=>prepareExam(l)));
+    if(l.year>=1990&&!l.done['jobMove_'+l.age])options.push(opt('换去大城市，重新找工作','搬迁安置费 '+money(G.CNPrices.cost(l,3000))+'；到当地后继续应聘',l=>{l.done['jobMove_'+l.age]=true;const choices=[['北京市','北京'],['上海市','上海'],['广东省','深圳']].filter(p=>p[1]!==l.city),p=l.r.pick(choices);l.savings-=G.CNPrices.cost(l,3000);relocate(l,...p);return `你拖着行李来到${p[1]}，先找到住处。工作还没有着落，需要在这里重新应聘。`;}));
     options.push(opt('先休整，明年再找',l.job?'保留目前的工作':'暂时不去报到',l=>{
       s.availableAge=l.age+1;
       return '你把招工的事先放下，明年再去看看还有哪些岗位。';

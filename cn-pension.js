@@ -1,4 +1,4 @@
-/* 养老金按固定购买力累计；结构参考基本养老保险与职业年金，简化口径见 ECONOMY.md。 */
+/* 养老金按当年工资累计，历史年份按游戏工资与日用指数调整，详见 ECONOMY.md。 */
 (function(G){
   const cap=(n,a,b)=>Math.max(a,Math.min(b,n));
   const civil=l=>G.CNCareer.civil(l);
@@ -80,8 +80,25 @@
     const annuity=employee?Math.round(p.annuity/divisor):0;
     return {monthly:basic+personal+annuity,basic,personal,annuity,years:p.years,resident,divisor};
   }
+  function adjustment(year){
+    if(year>2025)return 1;
+    const now=G.CNPrices.index(year),last=G.CNPrices.index(year-1);
+    return Math.max(1,.55*now.wage/last.wage+.45*now.daily/last.daily);
+  }
+  function adjust(l){
+    const p=l.pension;
+    if(!l.retired||!p?.calculated||p.adjusted===l.year||l.year>2025||!p.monthly)return;
+    const ratio=adjustment(l.year);
+    const parts=p.breakdown;
+    if(parts){
+      for(const k of ['basic','personal','annuity'])parts[k]=Math.round((parts[k]||0)*ratio);
+      p.monthly=parts.basic+parts.personal+parts.annuity;
+    }else p.monthly=Math.round(p.monthly*ratio);
+    p.adjusted=l.year;
+    l.income=p.monthly*12;
+  }
   function retire(l){
-    const p=normalize(l),q=quote(l);p.monthly=q.monthly;p.breakdown={...q};delete p.breakdown.monthly;p.calculated=true;
+    const p=normalize(l),q=quote(l);p.adjusted=l.year;p.monthly=q.monthly;p.breakdown={...q};delete p.breakdown.monthly;p.calculated=true;
     l.flags.retiredAge??=l.age;l.retired=true;l.job=null;l.income=q.monthly*12;l.flags.pensionCalculated=true;
     if(l.employment){l.employment.search=null;delete l.employment.gov;}
     return q;
@@ -150,5 +167,5 @@
     l.flags.pensionPlan=id;
     return {ok:true,message:'之后每年按「'+plans[id]+'」结算。'};
   }
-  G.CNPension={normalize,record,cost,quote,retire,retirementDecision,arrangements,request};
+  G.CNPension={adjust,adjustment,normalize,record,cost,quote,retire,retirementDecision,arrangements,request};
 })(typeof window!=='undefined'?window:globalThis);

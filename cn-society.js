@@ -223,11 +223,11 @@
       }
       estate(l,log||(()=>{}));
     };
-    const travel=away?1800:0,small=4500+travel,large=11000+travel;
-    const help=Math.min(1600,Math.max(0,Math.round(l.savings)));
+    const cost=n=>G.CNPrices.cost(l,n),travel=away?cost(1800):0,small=cost(4500)+travel,large=cost(11000)+travel;
+    const help=Math.min(cost(1600),Math.max(0,Math.round(l.savings)));
     const options=l.age<18?[
-      opt('请家人带自己去送别','由家里长辈安排仪式',()=>{finish('kept',4500);return '家人在门口等你。你挑了一张照片带进去，站在认识的人旁边送了最后一程。';}),
-      opt('留在家里，和信任的大人待一会儿','由家里长辈安排仪式',()=>{finish('quiet',4500);return '大人陪你把想带的话写在纸上，答应替你带过去。';},2)
+      opt('请家人带自己去送别','由家里长辈安排仪式',()=>{finish('kept',cost(4500));return '家人在门口等你。你挑了一张照片带进去，站在认识的人旁边送了最后一程。';}),
+      opt('留在家里，和信任的大人待一会儿','由家里长辈安排仪式',()=>{finish('quiet',cost(4500));return '大人陪你把想带的话写在纸上，答应替你带过去。';},2)
     ]:[
       ...(l.savings>=small?[opt('和家里人办一场小型告别','支出 '+G.CNEngine.money(small)+'，心情 +3',()=>{
         finish('kept',small);l.stats.happy+=3;
@@ -291,6 +291,7 @@
       draw(l,0x53455000+l.age)<.5?'最后一回并排走到路口，你习惯性地往送人回家的方向拐了个弯。':
       '你们把借来的书还给对方。回到家才发现，书里还夹着一张两个人去看电影的票根。';
     rememberEx(l,partner);
+    if(married)G.CNWealth.leave(l,false,log);
     l[relation]=null;
     if(married){delete l.done.marriage;delete l.done.commitment;}
     l.flags.familyCrisisAge=l.age;
@@ -343,6 +344,7 @@
       const contact=linkedContact(l,p);
       if(contact){contact.alive=false;contact.deathAge=age;}
       onRelativeDeath(l,relation,p.name,age,log);
+      if(relation==="spouse")G.CNWealth.leave(l,true,log);
       l[relation]=null;
     }
     for(const [i,k] of l.kids.entries()){
@@ -357,12 +359,12 @@
     const apart=longDistance&&l.age-(longDistance.visitAge??-100)>1;
     const breakupRisk=((apart?.059:.046)-l.stats.social*.00023)*strain;
     if(l.partner&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=1&&r.chance(breakupRisk))separate(l,'partner',log);
-    else if(l.partner&&!l.partner.distance&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=2&&r.chance(.12)){l.romance=l.romance||{};l.romance.proposal=true;}
+    else if(l.partner&&!l.partner.distance&&l.flags.familyCrisisAge!==l.age&&l.age-(l.partner.sinceAge??l.age)>=2&&r.chance(l.house?.use==='self'?.17:.12)){l.romance=l.romance||{};l.romance.proposal=true;}
     if(l.age>=18&&l.flags.familyCrisisAge!==l.age&&!l.partner&&!l.spouse&&!l.romance?.candidate){
       const lastMeeting=l.choices.findLast(c=>c.id.startsWith('relationship_'));
       const recent=lastMeeting&&l.age-lastMeeting.age<3;
       const earlyAdult=l.age>=22&&l.age<=40;
-      const chance=.006+l.stats.social*.00055+(earlyAdult&&!recent ? .02 : 0);
+      const chance=.006+(l.house?.use==="self"?.006:0)+(G.CNPrices.auto(l)&&(l.town||l.rural)?.006:0)+l.stats.social*.00055+(earlyAdult&&!recent ? .02 : 0);
       if(r.chance(chance)&&meet(l,l.stats.social>=65?'朋友介绍':'日常相识'))log(l,'story',`${l.romance.candidate.name}说，想找个时间和你单独见面。`);
     }
     estate(l,log);

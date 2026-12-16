@@ -214,7 +214,7 @@
       ['压轴题谁来讲','老师把参考答案收了起来。“这题你用的办法比我短。下周上来给大伙儿讲讲？”','找老师一起备课，试讲一遍','你讲到一半，同学问了句“为什么”。你推了半块黑板才说清。第二天老师把那一段也印进了讲义。']
     ];
     const [title,text,ask,reply]=scenes[level];
-    const cost=junior?900:2400;
+    const cost=G.CNPrices.cost(l,junior?900:2400);
     const options=[
       opt(ask,'免费，知识 +8',()=>{l.stats.know+=8;return reply;},2),
       opt(junior?'约同桌放学后互相讲题':'找几个同学轮流出题','知识 +5，社交 +4',()=>{
@@ -244,7 +244,7 @@
     // 匿名院校住宿档位参考公开收费样本，同一人生在同一校址的报价固定。
     const rates=city==='兰州'?[1200]:city==='赣州'?[800,1000]:[800,1000,1200];
     const cityKey=Array.from(city).reduce((key,c)=>Math.imul(key,31)+c.codePointAt(0),0);
-    return G.LifeEngine.R(l.seed^cityKey^0x444f524d).pick(rates);
+    return G.CNPrices.cost(l,G.LifeEngine.R(l.seed^cityKey^0x444f524d).pick(rates));
   }
   const largeCampusCities=new Set('北京 天津 沈阳 大连 长春 哈尔滨 上海 南京 苏州 徐州 杭州 宁波 合肥 福州 厦门 南昌 济南 青岛 郑州 武汉 长沙 广州 深圳 南宁 重庆 成都 贵阳 昆明 西安 兰州 石家庄 太原 乌鲁木齐 呼和浩特'.split(' '));
   function campusOptions(l,tier){

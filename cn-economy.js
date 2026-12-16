@@ -1,4 +1,5 @@
-/* 价格均按固定购买力运行，不将现实年份后的通胀外推到整个人生。口径与来源见 ECONOMY.md。 */
+/* 年代价格参数见 ECONOMY.md。 */
+if(typeof module!=='undefined'&&module.exports&&!globalThis.CNPrices){require('./cn-wealth.js');require('./cn-property.js');}
 (function(G){
   const floorRows=[2540,2510,2380,2350,2380,2230,2230,2270,2740,2660,2660,2320,2265,2240,2400,2350,2400,2200,2680,2200,2250,2330,2330,2130,2270,2360,2376,2200,2080,2235,2270];
   const east=new Set(['北京市','天津市','河北省','上海市','江苏省','浙江省','福建省','山东省','广东省','海南省']);
@@ -70,7 +71,7 @@
     return dest;
   }
   const atLocation=(l,to)=>({...to,age:l.age,year:l.year,eraState:l.eraState});
-  const moveCost=(l,to)=>Math.round((localCountyMove(l,to)?600:1800)+profile(atLocation(l,to)).rent*2+(to.returnHome&&l.pref!==to.pref?600:0)-((l.car||l.spouse?.maritalCar)?(localCountyMove(l,to)?250:650):0));
+  const moveCost=(l,to)=>Math.round(G.CNPrices.cost(l,(localCountyMove(l,to)?600:1800)+(to.returnHome&&l.pref!==to.pref?600:0)-(G.CNPrices.auto(l)?(localCountyMove(l,to)?250:650):0))+profile(atLocation(l,to)).rent*2);
   function moveSupport(l,to,cost){
     if(!to.returnHome||!(l.fam.father.alive||l.fam.mother.alive))return 0;
     return Math.min(Math.max(0,cost-Math.max(0,l.savings)),Math.floor((l.fam.estate?.cash||0)*.1));
@@ -93,7 +94,7 @@
     const rates=G.CNEras?.rates(l);
     if(rates){
       prices.rent=Math.round(prices.rent*rates.rent);
-      prices.homePrice=Math.round(prices.homePrice*rates.housing);
+      prices.homePrice=Math.round(G.CNPrices.housePrice(l,prices.homePrice)*rates.district);
       prices.food=Math.round(prices.food*rates.daily);
     }
     const localWage=Math.round(wage*(rates?.wage??1));
@@ -135,7 +136,7 @@
   function earned(l){
     if(!l.job||l.retired)return Math.round(l.income);
     const studyFactor=G.CNStudy.active(l)?.7:1;
-    return Math.round(l.income*studyFactor*(G.CNHistory?.payFactor?.(l)??1)*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1)*(G.CNCareerArcs?.workPayFactor(l)??1));
+    return Math.round(l.income*(l.flags.weekdayCare>=l.age?.9:1)*studyFactor*(G.CNHistory?.payFactor?.(l)??1)*(G.CNParentCare?.wageFactor(l)??1)*(G.CNRaising?.wage(l,'self')??1)*(G.CNCareerArcs?.workPayFactor(l)??1));
   }
   const takeHome=l=>Math.round(earned(l)*(l.job&&!l.retired?.9:1));
   G.CNEconomy={profile,address,atLocation,birthAddress,validTown,parentAddress,completedDegree,payQuote,startingPay,takeHome,earned,validCountySeat,sameLocation,locationName,homeCounty,localCountyMove,returnHome,moveCost,moveSupport,rentSource};

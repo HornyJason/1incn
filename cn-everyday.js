@@ -12,7 +12,7 @@
   const employed=l=>!!l.job&&!l.retired;
   const children=l=>l.kids.some(k=>k.alive!==false);
   const grandparents=l=>l.rural&&l.villageFamily?.away.length===2&&l.villageFamily?.route!=='moved';
-  const ownsCar=l=>!!(l.car||l.spouse?.maritalCar);
+  const ownsCar=l=>G.CNPrices.auto(l);
   const rows={
     little:[
       ['lid','不锈钢盆盖掉在地上，响了一声。正在晾衣服的人停了一下。等盆盖又滚了半圈，屋里的人才接着说话。'],

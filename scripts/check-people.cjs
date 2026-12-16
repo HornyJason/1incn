@@ -236,8 +236,9 @@ for(const [year,item] of [[1972,'花被面'],[1981,'自行车'],[1985,'缝纫机
   engine.resolve(life,decision,0);
   assert.ok(life.spouse);
   assert.equal(life.spouse.income,Math.round(60000*CNEras.rates(life).wage));
-  assert.equal(life.savings-80000,-life.finances.weddingCost);
-  assert.equal(life.finances.balance,-life.finances.expense);
+  assert.equal(life.wallet.mode,"joint");
+  assert.equal(life.savings-80000,life.wallet.otherStart-life.finances.weddingCost);
+  assert.equal(life.finances.balance,life.wallet.otherStart-life.finances.expense);
   const loaded=restore(life);
   assert.equal(loaded.spouse.income,life.spouse.income);
   const logs=[];

@@ -89,7 +89,7 @@
     const food=G.CNLocal.cityProfile(l).food;
     const daily=modern?Math.round(food*(l.edu.campus?.lodging==='commute'?8:13)/100)*100:Math.round(food*12*(l.flags.livesWithParents?.65:1));
     const entered=l.edu.funding?l.born.y+l.edu.funding.startAge:l.year;
-    const tuition=entered<1989?0:entered<1997?2200:l.edu.stage==='grad'?10000:8000,rent=G.CNEducation.annualDormFee(l);
+    const tuition=entered<1989?0:G.CNPrices.cost(l,entered<1997?2200:l.edu.stage==='grad'?10000:8000),rent=G.CNEducation.annualDormFee(l);
     const support=modern?Math.min(daily,Math.round(available*.18/100)*100):Math.min(tuition+daily+rent,Math.round(available*.2));
     const tuitionSupport=modern?Math.min(tuition+rent,Math.max(0,Math.round(available*.23)-support)):0;
     const gap=Math.max(0,tuition+daily+rent-support-tuitionSupport);
@@ -134,13 +134,13 @@
     // 只结算紧接着的在校学年，旧进度、毕业离校都不补发。
     if(!studying||l.age!==choice.age+1||choice.option===2)return result;
     if(choice.option===0){
-      result.campusPay=3200;l.stats.social+=2;
+      result.campusPay=G.CNPrices.cost(l,3200);l.stats.social+=2;
       log(l,'money','这学年在图书馆值班的 3,200 元到账了。交接时，你带新来的同学把最容易放错的那排书认了一遍。','good');
     }else if(choice.option===1){
       const gap=Math.max(0,cost-support-Math.max(0,l.savings));
       const review=G.CNQueer.draw(l.seed,0x4b812+choice.age);
       if(gap>0&&review<.35+.35*gap/Math.max(1,cost)){
-        result.campusGrant=Math.min(3000,Math.round(gap));
+        result.campusGrant=Math.min(G.CNPrices.cost(l,3000),Math.round(gap));
         log(l,'money','这学年的困难补助获批，'+result.campusGrant.toLocaleString('zh-CN')+' 元已到账，计入求学开支。','good');
       }else{
         if(id==='campusPlan')l.done.campusRetryAvailable=true;

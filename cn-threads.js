@@ -155,6 +155,7 @@
         for(const child of life.kids)child.otherParent=null;
         life.spouse=null;
       }
+      if(life.spouse)G.CNWealth.join(life,()=>{});
       life.flags.familyMilestoneAge=life.age;
       const years=Math.min(5,life.age-18);
       if(years>0){
@@ -238,24 +239,24 @@
       }
       return make('晚上谁先回家','今天轮到你和家里人商量，能不能把接下来几个月的班次换一换。',[
         opt('换到白班，晚上我回来带','少拿两个月的补贴，空出晚上',()=>{
-          life.savings-=1200;life.stats.happy+=4;
-          return '你把排班表贴在门后，在自己名字旁边画了个小月亮。这个月开始，少拿两笔共 1,200 元的补贴。';
+          life.savings-=G.CNPrices.cost(life,1200);life.stats.happy+=4;
+          return '你把排班表贴在门后，在自己名字旁边画了个小月亮。这个月开始，少拿两笔共 '+G.CNEngine.money(G.CNPrices.cost(life,1200))+'的补贴。';
         }),
-        opt('接下晚班，请家里搭把手','多挣 2,400 元，健康 −3',()=>{
-          life.savings+=2400;life.stats.health-=3;
+        opt('接下晚班，请家里搭把手','多挣 '+G.CNEngine.money(G.CNPrices.cost(life,2400))+'，健康 −3',()=>{
+          life.savings+=G.CNPrices.cost(life,2400);life.stats.health-=3;
           return '晚上回家，你先在门口把钥匙分开，免得开门时哗啦一响吵醒了'+name+'。';
         })]);
     }
     if(link.kind==='aunt'){
-      return make('门外的孩子又跺了一脚','你刚给'+name+'腾出半张桌子，厂里就来催你回去上晚班。一个月多六百，家里的孩子也得有人接。',[
-        opt('跟对门商量，错开晚班接孩子','这一年多挣 7,200 元，健康 −3',()=>{
-          life.savings+=7200;life.stats.health-=3;
+      return make('门外的孩子又跺了一脚','你刚给'+name+'腾出半张桌子，厂里就来催你回去上晚班。一个月多 '+G.CNEngine.money(G.CNPrices.cost(life,600))+'，家里的孩子也得有人接。',[
+        opt('跟对门商量，错开晚班接孩子','这一年多挣 '+G.CNEngine.money(G.CNPrices.cost(life,7200))+'，健康 −3',()=>{
+          life.savings+=G.CNPrices.cost(life,7200);life.stats.health-=3;
           return '你翻过练习册里那张便条，写下自己的班次。隔天，背面多了一句：“孩子我接。你饭盒落我家了。”';
         }),
         opt('留在家里接改衣服的活','拿到第一笔工钱，学会改衣',()=>{
-          life.savings+=208;
+          const pay=G.CNPrices.cost(life,208);life.savings+=pay;
           if(!life.hobbies.includes('裁剪'))life.hobbies.push('裁剪');
-          return '五十二条裤子，改一条四块。你在便条背面写：“收了二百零八。答应俩孩子的冰棍，明天买。”';
+          return '五十二条裤子都改完了。你在便条背面写：“收了 '+G.CNEngine.money(pay)+'。答应俩孩子的冰棍，明天买。”';
         })]);
     }
     if(link.kind==='partner'){
@@ -322,13 +323,13 @@
         G.CNEngine.useTime(life,'照看小满');life.stats.happy+=4;
         return '你把饭桌旁的灯拧亮。小满把书包放在地上，先问这桌子能不能用橡皮擦。';
       }),
-      opt('帮她问问晚托班，按原计划出门',stage?'排练报酬 1,200 元':'去夜校听课，知识 +6',()=>{
-        if(stage)life.savings+=1200;
+      opt('帮她问问晚托班，按原计划出门',stage?'排练报酬 '+G.CNEngine.money(G.CNPrices.cost(life,1200))+'':'去夜校听课，知识 +6',()=>{
+        if(stage)life.savings+=G.CNPrices.cost(life,1200);
         else life.stats.know+=6;
-        return stage?'十场排练结束，你领了 1,200 元。谢幕时，小满在观众席上朝你挥手。':'你把课听完。回家时，小满和晚托班的同学刚走到楼下。';
+        return stage?'十场排练结束，你领了 '+G.CNEngine.money(G.CNPrices.cost(life,1200))+'。谢幕时，小满在观众席上朝你挥手。':'你把课听完。回家时，小满和晚托班的同学刚走到楼下。';
       })];
-    if(stage)options.push(opt('问团长能不能带个小演员','改带儿童组，十场共 600 元，占 1 个空档',()=>{
-      G.CNEngine.useTime(life,'带儿童组');life.savings+=600;life.stats.social+=4;
+    if(stage)options.push(opt('问团长能不能带个小演员','改带儿童组，十场共 '+G.CNEngine.money(G.CNPrices.cost(life,600))+'，占 1 个空档',()=>{
+      G.CNEngine.useTime(life,'带儿童组');life.savings+=G.CNPrices.cost(life,600);life.stats.social+=4;
       return '团长答应了。小满挑了个能带零食上台的角色。';
     }));
     const available=G.CNEngine.freeTime(life)?options:[options[1]];

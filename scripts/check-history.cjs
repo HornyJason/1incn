@@ -100,7 +100,7 @@ for(const [option,mode] of ['apart','near'].entries()){
   assert.equal(decision.id,'campusFamily');
   const before=life.savings;
   engine.resolve(life,decision,option);
-  assert.equal(life.savings,before-(option?900:0));
+  assert.equal(life.savings,before-(option?CNPrices.cost(life,900):0));
   assert.equal(life.flags.campusFamily.mode,mode);
   const next=engine.runAuto(clone(life),31);
   assert.ok(next.finances.campusRent>0&&next.finances.campusFood>0);

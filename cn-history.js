@@ -308,11 +308,11 @@
       return offer('country','出发前一晚','街道通知你去郊县插队。行李已经打好，带队的来问，队里刚好缺个记工的人，还有个跟农机师傅学活的名额。',[
         opt('把算盘带上，去记工分','搬到乡下，做记工员，知识 +6',()=>{
           const pay=move('生产队记工员',.93);stats.know+=6;remember(life,'珠算');
-          return '你把头一天的工分从头加了三遍，差的那半分，原来漏在了自己名下。年收入折合'+pay+'。';
+          return '你把头一天的工分从头加了三遍，差的那半分，原来漏在了自己名下。年收入约'+pay+'。';
         }),
         opt('带上旧工作服，跟师傅跑田头','搬到乡下，学农机，健康 −2，社交 +5',()=>{
           const pay=move('农机修理员',1.08);stats.health-=2;stats.social+=5;remember(life,'机械维修');
-          return '第一回下田，新裤脚沾满了泥。师傅喊你到车斗上坐，顺路把附近几个村跑了个遍。年收入折合'+pay+'。';
+          return '第一回下田，新裤脚沾满了泥。师傅喊你到车斗上坐，顺路把附近几个村跑了个遍。年收入约'+pay+'。';
         })]);
     }
     const sent=chosen(life,'country');
@@ -324,7 +324,7 @@
         opt('把账和东西交清，回'+city.city,'回城换工作，原来的手艺用得上',()=>{
           G.CNCareer.relocate(life,city.pref,city.city,false,city.countySeat,city.town);
           const pay=work(life,local,1.13);
-          return '箱子里的车票还夹在旧书里。来的时候写的是一座城，回去时倒过来了。你进了新单位，做'+local+'，年收入折合'+pay+'。';
+          return '箱子里的车票还夹在旧书里。来的时候写的是一座城，回去时倒过来了。你进了新单位，做'+local+'，年收入约'+pay+'。';
         },3),
         opt('把回城名额退回去，留下来','继续在村里生活，社交 +6',()=>{
           stats.social+=6;
@@ -344,15 +344,15 @@
         })]);
     }
     if(year>=1992&&year<=1996&&(life.rural||life.town)&&age>=18&&age<=34&&life.job&&!life.spouse&&!life.kids.length&&
-       !publicJob(life)&&!life.done.history_south&&life.savings>=850&&year===1992+(life.seed%5)&&roll('south')<.68){
+       !publicJob(life)&&!life.done.history_south&&life.savings>=G.CNPrices.cost(life,3600)&&year===1992+(life.seed%5)&&roll('south')<.68){
       const destination=life.city==='深圳'?'东莞':'深圳';
       return offer('south','还差一张去南方的车票','过完年，老乡又要去'+destination+'。他说厂里还缺一个人，住上下铺，工资比家里高，头两个月不一定能按时领到。',[
-        opt('跟他走，进电子厂','花 850 元安顿，换城市、换工作，住厂里',()=>{
-          cash(life,-850);
+        opt('跟他走，进电子厂','花 '+G.CNEngine.money(G.CNPrices.cost(life,3600))+' 安顿，换城市、换工作，住厂里',()=>{
+          cash(life,-G.CNPrices.cost(life,3600));
           G.CNCareer.relocate(life,'广东省',destination,false);
           const pay=work(life,'电子厂装配工',1.25);
           life.job.unitHousing=true;remember(life,'电子装配');
-          return '你在饭盒底下刻了自己的名字。宿舍八个人，六只饭盒长得一模一样。新工作年收入折合'+pay+'。';
+          return '你在饭盒底下刻了自己的名字。宿舍八个人，六只饭盒长得一模一样。新工作年收入约'+pay+'。';
         }),
         opt('先留在家，去镇上帮人收发货','保留原工作，学会验货，社交 +5',()=>{
           stats.social+=5;remember(life,'货运和排班');
@@ -388,7 +388,7 @@
         opt('转到后勤，先保住这份工作','收入下降，留下原单位工龄',()=>{
           const old=life.income;
           G.CNCareer.changeRole(life,'后勤保管员',old*.82);
-          return '原先喊你师傅的那拨人，来领手套要先找你签字。新岗位年收入折合'+G.CNEngine.money(life.income)+'。';
+          return '原先喊你师傅的那拨人，来领手套要先找你签字。新岗位年收入约'+G.CNEngine.money(life.income)+'。';
         }),
         opt('去再就业培训班，重新找工作','结束原工作，学会记账，明年可找新岗位',()=>{
           G.CNCareer.leave(life,1,'restructuring');delete life.employment.parentCheck;
@@ -402,8 +402,8 @@
           stats.know+=7;remember(life,'仓储管理');
           return '仓库里有几百种相似的零件。上完课，你给它们编了号，头一次没靠老师傅就把账盘平了。';
         }),
-        opt('跟着销售跑几个月，自己贴点路费','路费 1,200 元，健康 −3，争取明年恢复收入',()=>{
-          stats.health-=3;cash(life,-1200);
+        opt('跟着销售跑几个月，自己贴点路费','路费 '+G.CNEngine.money(G.CNPrices.cost(life,1200))+'，健康 −3，争取明年恢复收入',()=>{
+          stats.health-=3;cash(life,-G.CNPrices.cost(life,1200));
           return '你把样品塞进旅行袋，跑到第三座城，终于有人愿意留一件摆在店里试试。';
         })]);
     }

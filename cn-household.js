@@ -83,7 +83,8 @@
   }
   function rentalPrice(place,rooms){
     const sqm=[0,45,68,90,115,140][rooms]??140+(rooms-5)*22;
-    return Math.round(G.CNEconomy.profile(place).rent*sqm/450)*10;
+    const rent=G.CNEconomy.profile(place).rent*sqm/45;
+    return rent<100?Math.max(1,Math.round(rent)):Math.round(rent/10)*10;
   }
   const rentMoney=amount=>Math.round(amount).toLocaleString('zh-CN')+' 元';
   const childrenAtHome=l=>l.kids.filter(k=>k.alive!==false&&(l.age-k.birthAge<18||k.atParents));
@@ -109,6 +110,8 @@
     const base={rooms,capacity,guests,residentParents};
     if(capacity&&(!guests||rooms<=capacity))return {...base,kind:owned?'owned':'family',monthly:0};
     const factor=rooms===1?(G.CNHomeStories?.rentFactor(l)??1):1;
+    if(l.flags.frugalRent&&rooms===1&&factor===1&&!capacity&&!l.spouse&&!l.rural&&!l.retired&&l.year>=1990)
+      return {...base,kind:'frugal',monthly:Math.max(1,Math.round(rentalPrice(l,1)*.36))};
     return {...base,kind:capacity?'upsize':factor<1?'shared':'rent',monthly:Math.round(rentalPrice(l,rooms)*factor)};
   }
   function rentChange(l,options){
@@ -154,7 +157,7 @@
     const place=economy.atLocation(life,home);
     const local=economy.profile(place);
     const rooms=1+Number(childrenAtHome(life).length>0);
-    const originalHome=life.properties.some(property=>economy.sameLocation(property,home)&&property.use!=='rent')||
+    const originalHome=life.properties.some(property=>economy.sameLocation(property,home)&&!property.due&&property.use!=='rent')||
       life.spouse?.maritalHome&&economy.sameLocation(life.spouse.maritalHome,home);
     const familyHome=life.flags.livesWithParents&&economy.sameLocation(life,home);
     const rent=originalHome||familyHome?0:rentalPrice(place,rooms)*12;
@@ -186,9 +189,9 @@
         life.stats.happy-=3;
         return '送你走的时候，'+who+'问下次什么时候能回家。你翻到校历最后一页，把寒假第一天折了个角。';
       }),
-      opt('一起搬到学校附近',rent(move)+'，搬家另付 '+G.CNEngine.money(900),()=>{
+      opt('一起搬到学校附近',rent(move)+'，搬家另付 '+G.CNEngine.money(G.CNPrices.cost(life,900)),()=>{
         life.flags.campusFamily={mode:'near',home,since:life.age};
-        life.savings-=900;life.stats.happy+=4;
+        life.savings-=G.CNPrices.cost(life,900);life.stats.happy+=4;
         return '屋子找在学校后门。'+(child?child.name+'先挑了个靠窗的位置，说要在那儿放自己的小凳子。':'搬了四趟，最后一趟两个人抬着饭桌走过一条街。');
       })])];
   }

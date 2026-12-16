@@ -9,29 +9,7 @@
     const year=life.year??2026;
     return {housing:year>=1998,car:year>=1990,courses:year>=1990,adultStudy:year>=1980};
   }
-  const priceIndex=[
-    [1949,.29,.33,.09,.26,.70],
-    [1956,.36,.33,.12,.26,.74],
-    [1961,.30,.46,.11,.26,.65],
-    [1965,.38,.37,.13,.26,.74],
-    [1977,.43,.40,.16,.26,.77],
-    [1984,.54,.46,.21,.29,.88],
-    [1989,.60,.61,.29,.35,.88],
-    [1993,.67,.66,.36,.39,.90],
-    [1998,.73,.71,.48,.44,.91],
-    [2003,.79,.78,.61,.55,.92],
-    [2009,.87,.85,.76,.70,.95],
-    [2015,.94,.93,.90,.89,.98],
-    [2020,1,1,1,1,1]
-  ];
-  function economy(year,rural){
-    if(year>=2020||!Number.isFinite(year))return {wage:1,daily:1,rent:1,housing:1};
-    const index=priceIndex.findLastIndex(([since])=>year>=since);
-    const low=priceIndex[Math.max(0,index)],high=priceIndex[Math.max(0,index)+1];
-    const pct=Math.max(0,(year-low[0])/(high[0]-low[0]));
-    const ratio=column=>low[column]+pct*(high[column]-low[column]);
-    return {wage:ratio(1)*(rural?ratio(5):1),daily:ratio(2),rent:ratio(3),housing:ratio(4)};
-  }
+  const economy=(year,rural)=>G.CNPrices.index(year,rural);
   const trades={
     farm:{
       name:'育苗',job:'苗圃育苗员',title:'这畦苗要留给谁',
@@ -171,7 +149,7 @@
     if(/机械|机修|工人|电|维修|操作工|钳工|工厂|质检|技术|包装/.test(title))return 'machine';
     return 'teaching';
   }
-  // 金额都按今天的购买力。早年用两份工钱估算，之后逐步过渡到本省城乡收入分布。
+  // 早年用两份工钱估算，之后逐步过渡到本省城乡收入分布。
   const parentWages={
     '农民':.42,'种植户':.48,'农机维修员':.67,'机修工人':.85,'小学教师':.78,'货车司机':.84,
     '厂里会计':.83,'供销社售货员':.68,'纺织工人':.76,'卫生院护士':.78
@@ -181,7 +159,7 @@
     const spread=Math.max(.55,Math.min(1.45,1+wealth*(life.rural?.32:.18)));
     const household=wages*combined*spread*(life.town?.93:1);
     const survey=baseline*rates(life).wage;
-    const weight=(Math.max(0,life.year-1978)/42)**1.5;
+    const weight=(Math.min(42,Math.max(0,life.year-1978))/42)**1.5;
     return Math.round(household*(survey/household)**weight);
   }
   function familyBenchmark(life){
@@ -217,7 +195,7 @@
         life.fam.estate.homeValue=0;
       }
     }
-    if(life.born.y<2020){
+    if(life.born.y<2025){
       life.fam.incomeModel='historical';
       const jobPay=parent=>parentWages[parent.job.title]??(life.rural?.58:.8);
       life.fam.parentHH=familyPay(life,jobPay(life.fam.father)+jobPay(life.fam.mother),life.wealth,life.fam.parentHH);
@@ -247,25 +225,24 @@
     return typeof state.trade==='string'&&Object.hasOwn(trades,state.trade)&&G.CNHousehold.validAddress(state.from)&&age(state.learned)&&state.learned>=10&&state.learned<=13;
   }
   function rates(life) {
-    if(!Array.isArray(life.eraState?.areas))return null;
-    const area=life.eraState.areas.find(row=>same(life,row.home)&&life.age>=row.since+3);
+    if(!Number.isInteger(life.year))return null;
+    const area=life.eraState?.areas?.find(row=>same(life,row.home)&&life.age>=row.since+3);
     const near=area?districts[area.kind]:null;
     const base=economy(life.year,life.rural);
     return {
       wage:base.wage*(near?.wage??1),floor:base.wage,
       rent:base.rent*(near?.rent??1)*(life.job?.unitHousing&&life.year<1998?.5:1),daily:base.daily,
-      housing:base.housing*(near?.housing??1)
+      housing:base.housing*(near?.housing??1),district:near?.housing??1
     };
   }
   function homeChange(life,property){
     if(!life.eraState||life.year===property.purchaseYear)return 1;
     const area=life.eraState.areas.find(row=>same(property,row.home)&&life.age===row.since+3);
     const local=area?districts[area.kind].housing:1;
-    if(life.year>2020)return local;
-    return local*economy(life.year).housing/economy(life.year-1).housing;
+    return local*G.CNPrices.home(property,life.year)/G.CNPrices.home(property,life.year-1);
   }
   function householdChange(life){
-    if(life.year>2020||!G.CNSociety.parentsAlive(life))return;
+    if(life.year>2025||!G.CNSociety.parentsAlive(life))return;
     const under60=['father','mother'].some(key=>life.fam[key].alive&&life.fam[key].age0+life.age<60);
     if(!under60)return;
     const rural=G.CNEconomy.parentAddress(life).rural;
@@ -295,15 +272,15 @@
     if(!life.eraState)return normal;
     const movement=life.eraState.areas.find(area=>same(area.home,life)&&life.age===area.since+3);
     const demand=movement?1+(districts[movement.kind].wage-1)*.4:1;
-    if(life.year>2020)return normal*demand;
+    if(life.year>2025)return normal*demand;
     const current=economy(life.year,life.rural);
     const growth=current.wage/economy(life.year-1,life.rural).wage;
     if(life.year<1978){
       const step=(life.age-life.job.sinceAge)%4===0?1.05:1;
-      return step*demand*(life.rural?growth:1);
+      return step*demand*growth;
     }
     const performance=life.year<1992?.5:.78;
-    return (1+(normal-1)*performance)*demand*(1+(growth-1)*(life.year<1992?.85:.6));
+    return (1+(normal-1)*performance)*demand*(1+(growth-1)*.96);
   }
   function summary(life) {
     const state=life.eraState;
@@ -392,7 +369,7 @@
     const clerk=life.jobHist.at(-2).title==='生产队记工员'||life.eraState.trade==='counter';
     const mechanic=life.eraState.trade==='machine'||life.hobbies.includes('机械维修');
     const grower=life.eraState.trade==='farm';
-    const price=grower?500:800;
+    const price=G.CNPrices.cost(life,grower?500:800);
     const options=[
       opt('替几家人排好用拖拉机的日子',(clerk||mechanic?'知识 +5，':'')+'社交 +5，健康 −2，明年起能应聘农机站调度员',()=>{
         life.stats.social+=5;life.stats.health-=2;
@@ -411,7 +388,7 @@
       life.savings-=price;
       const f=life.finances;
       if(f?.year===life.year){f.other=(f.other||0)+price;f.expense+=price;f.balance-=price;}
-      return (grower?'当年教你育苗的师傅匀了些种子给你，省下了三百块。':'你去集上买了种子和一卷薄膜。')+
+      return (grower?'当年教你育苗的师傅匀了些种子给你，省下了些钱。':'你去集上买了种子和一卷薄膜。')+
         '地头插了两块木牌，写好下种的日子。一批赶早市，一批留给附近几户人家。';
     },grower?3:1));
     return [dec(life,'farmSeason','拖拉机先去谁家','隔壁几家都要借农机站的拖拉机，偏偏赶在同一天。大伙儿蹲在地头排日子，有人说今年想留一块地试试卖菜苗。',options)];

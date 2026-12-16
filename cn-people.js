@@ -223,7 +223,7 @@
     if(amount<0)books.expense-=amount;
   }
   const eligible=life=>life.alive&&life.age>=6&&!G.CNMissingChild?.separated(life)&&!G.CNCareerArcs?.confined(life);
-  const expense=(life,n)=>Math.round(n*(G.CNEras?.rates(life)?.daily??1)/10)*10;
+  const expense=(life,n)=>G.CNPrices.cost(life,n);
   const fare=(life,entry)=>entry.near?0:expense(life,entry.pref===life.pref?450:900);
   const loan=(life,age=life.age)=>Math.round(expense({...life,year:life.born.y+age},2000)/100)*100;
   const studyGain=life=>Math.min(2,100-Math.round(life.stats.know));
@@ -442,7 +442,7 @@
       label:'一起出摊，分着做早饭',cost:600,
       start:'你们买了个二手炉子。第一天，天还没亮就有人来问能不能多放个蛋。',
       reply:'“有个大爷赶早班车，天天把零钱数好了，刚好够一个饼。今天还给我带了俩梨。”',
-      end:'熟客一过来，你就知道该摊几个鸡蛋。分完账，你拿到 3,200 元。',
+      end:'熟客一过来，你就知道该摊几个鸡蛋。分完账，你拿到 {pay}。',
       solo:'摆摊碰上了两回大雨，改成了有人订才烙。',hobby:'摊煎饼',income:3200
     },
     course:{
@@ -452,7 +452,7 @@
       label:'报同一个班，周末出去拍照',cost:900,
       start:'你们只借到一台相机。老师让你们轮流拍，回去一看，一半拍的都是对方。',
       reply:'“老师说我拍的人太小了。我就往前挪了一步，人家看见我举相机，转身跑了。”',
-      end:'你们替附近一家照相馆拍了几场婚礼。老板把 1,800 元工钱交到你手里。',
+      end:'你们替附近一家照相馆拍了几场婚礼。老板把 {pay}工钱交到你手里。',
       solo:'拍完了最后一组作业，请你从十张里面选一张挂在墙上。',hobby:'人像摄影',income:1800
     },
     choir:{
@@ -520,7 +520,7 @@
     const entry=roster(life).find(row=>row.kind==='partner');
     if(!entry)return null;
     const activity=wishFor(life,entry);
-    const wish=wishes[activity];
+    const wish={...wishes[activity],cost:expense(life,wishes[activity].cost)};
     const choose=(route,text,change)=>{
       if(route==='both'){
         if((wish.cost>0&&life.savings<wish.cost)||!G.CNEngine.useTime(life,wish.label))return '你们又算了一遍，商量好这次各自安排。';
@@ -552,10 +552,10 @@
     const wish=wishes[plan.activity];
     let text,change=0;
     if(plan.route==='both'){
-      if(wish.income)cash(life,wish.income);
+      if(wish.income)cash(life,expense(life,wish.income));
       if(!life.hobbies.includes(wish.hobby))life.hobbies.push(wish.hobby);
       const activity={run:'练接力',garden:'浇花',film:'放电影',choir:'排戏',stall:'出摊',board:'出板报',course:'学摄影'};
-      text='你和'+entry.name+'一起'+activity[plan.activity]+'，已经两年了。'+wish.end;
+      text='你和'+entry.name+'一起'+activity[plan.activity]+'，已经两年了。'+wish.end.replace('{pay}',money(expense(life,wish.income)));
       change=1;
     }else{
       const followed=tieFor(life,entry.id)?.last>plan.age;

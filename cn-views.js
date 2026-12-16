@@ -9,23 +9,27 @@
     if(G.CNLocal.isDependent(l))return `<h3>家人撑起的日常</h3><p>你还在成长，日常开支由家庭承担。</p><dl class="famlist"><dt>父母当前年可支配收入</dt><dd>${m(G.CNHousehold.currentIncome(l))}</dd><dt>出生环境</dt><dd>${esc(l.origin.settlement)}</dd><dt>家庭底色</dt><dd>${esc(l.origin.family)}</dd></dl>`;
     const row=(title,value,format=m)=>`<div><span>${title}</span><b>${format(value)}</b></div>${title==='你的到账'&&f.severance?`<div><span>离职赔偿到账</span><b>${m(f.severance)}</b></div>`:''}`;
     const item=(title,key)=>f[key]?row(title,f[key]):'';
-    const received=item('育儿补贴','childSupport')+item('年代补贴和额外收入','historyIn')+item('家人资助返乡','moveSupport')+item('校内勤工助学','campusPay')+item('课余打工收入','studentWork')+item('假期实习报酬','internshipPay')+item('退回的日常支出','otherRefund')+item('校内困难补助','campusGrant')+item('旧书摊回款','marketIn')+item('零工收入','sideJobs')+item('职业项目与合作收入','careerProjectPay')+item('成年子女分担家用','cohabPay')+item('收到彩礼','bridePriceIn')+item('收到陪嫁','dowryIn')+item('邻里和家事收入','homeStoryIn');
-    const extras=item('分担家用与实物折抵','householdCost')+item('求学期间家属房租','campusRent')+item('家属伙食','campusFood')+item('两地往返','campusTravel')+item('物价变化和应急开支','historyOut')+item('家庭医疗','medical')+item('高龄照护','elderCare')+item('带孩子的开销','childcare')+item('子女大学生活费','childAllowance')+item('国际价格波动带来的开销','worldCost')+item('假期与异地交通','vacationCost')+item('邻里和家事开支','homeStoryOut')+item('旧书摊进货与摊费','marketOut')+item('支付彩礼','bridePriceOut')+item('支付陪嫁','dowryOut')+item('婚礼开支','weddingCost')+item('职业项目及相关支出','careerProjectCost')+item('外派住宿和往返','careerPostingCost')+item('个人缴纳养老保险','pensionCost');
-    return `<h3>${f.year} 年，家里的小账本</h3><p class="small muted">${esc(G.CNEconomy.locationName(l))} · ${esc(p.tier)} · 推进年份后更新</p><div class="cn-budget income">${row('你的到账',f.pay)}${received}${f.inheritance?row('继承遗产',f.inheritance):''}${f.spousePay?row('伴侣共同生活投入',f.spousePay):''}${f.support?row(f.tuitionSupport==null?'家庭求学支持':'父母给的生活费（每月约 '+E.money(f.support/12)+'）',f.support):''}${item('父母分担学费和住宿','tuitionSupport')}${f.loanFunding?row('教育借款到账',f.loanFunding):''}${f.rentalIncome?row('出租房租金到账',f.rentalIncome):''}${f.assetIn?row('出售资产净到账',f.assetIn):''}${f.investmentIn?row('资金账户取回',f.investmentIn):''}</div><div class="cn-budget">${row((l.spouse&&!f.campusFood?'两人':'个人')+'吃饭、交通和日常',f.daily)}${f.rent?row(f.tuition?'学年住宿费':'住房租金'+(f.rentRooms?'（'+f.rentRooms+' 居）':''),f.rent,G.CNHousehold.rentMoney):''}${f.children?row('孩子的生活与学习',f.children):''}${f.care?row('父母照护',f.care):''}${f.tuition?row('学费',f.tuition):''}${f.mortgagePay?row('本年月供合计',f.mortgagePay):''}${item('偿还卖房后的差额','shortfallPay')}${f.studentPay?row('偿还教育借款',f.studentPay):''}${f.propertyCost?row('房产维护',f.propertyCost):''}${f.carCost?row('车辆使用与维护',f.carCost):''}${f.assetOut?row('购置资产及手续费',f.assetOut):''}${f.investmentOut?row('转入资金账户',f.investmentOut):''}${extras}${f.other?row('其他支出及选择',f.other):''}</div><p class="small muted">日常开支约每人每月 ${m(f.daily/(l.spouse&&!f.campusFood?2:1)/12)}，住宿、孩子和还款另列。${f.savedRent?' 自住代替租房，本地同类租金约 '+m(f.savedRent)+' / 年。':''}</p><div class="cn-budget total">${row(f.balance>=0?'本年存下':'本年超支',Math.abs(f.balance))}${row('当前未还借款',l.debt)}${l.housingShortfall?row('其中：卖房后待还差额',l.housingShortfall):''}${row('资产净值（含房车）',E.assetTotals(l).netWorth)}</div>${f.valueChange?`<p class="small muted">本年房产估值变动：${f.valueChange>0?'+':''}${m(f.valueChange)}（未出售，不计入现金）</p>`:''}`;
+    const shift=(f.internalTransfer||0)-(f.reserveChange||0);
+    const totalChange=f.balance-shift;
+    const transfer=shift?row(shift>0?'从其他账户转入':'转入其他账户',Math.abs(shift))+row('可用存款变化',f.balance):'';
+    const received=item('家里帮忙付首付','homeHelp')+item('伴侣带入存款','joinedCash')+item('伴侣继承','partnerLegacy')+item('育儿补贴','childSupport')+item('年代补贴和额外收入','historyIn')+item('家人资助返乡','moveSupport')+item('校内勤工助学','campusPay')+item('课余打工收入','studentWork')+item('假期实习报酬','internshipPay')+item('退回的日常支出','otherRefund')+item('校内困难补助','campusGrant')+item('旧书摊回款','marketIn')+item('零工收入','sideJobs')+item('职业项目与合作收入','careerProjectPay')+item('成年子女分担家用','cohabPay')+item('收到彩礼','bridePriceIn')+item('收到陪嫁','dowryIn')+item('邻里和家事收入','homeStoryIn');
+    const extras=item('伴侣个人支出','partnerSpending')+item('伴侣偿还旧债','partnerDebt')+item('分担家用与实物折抵','householdCost')+item('求学期间家属房租','campusRent')+item('家属伙食','campusFood')+item('两地往返','campusTravel')+item('物价变化和应急开支','historyOut')+item('家庭医疗','medical')+item('高龄照护','elderCare')+item('带孩子的开销','childcare')+item('子女大学生活费','childAllowance')+item('国际价格波动带来的开销','worldCost')+item('假期与异地交通','vacationCost')+item('邻里和家事开支','homeStoryOut')+item('旧书摊进货与摊费','marketOut')+item('支付彩礼','bridePriceOut')+item('支付陪嫁','dowryOut')+item('婚礼开支','weddingCost')+item('职业项目及相关支出','careerProjectCost')+item('外派住宿和往返','careerPostingCost')+item('个人缴纳养老保险','pensionCost');
+    return `<h3>${f.year} 年，家里的小账本</h3><p class="small muted">${esc(G.CNEconomy.locationName(l))} · ${esc(p.tier)} · 推进年份后更新</p><div class="cn-budget income">${row('你的到账',f.pay)}${received}${f.inheritance?row('继承遗产',f.inheritance):''}${f.spousePay?row('伴侣到账',f.spousePay):''}${f.support?row(f.tuitionSupport==null?'家庭求学支持':'父母给的生活费（每月约 '+E.money(f.support/12)+'）',f.support):''}${item('父母分担学费和住宿','tuitionSupport')}${f.loanFunding?row('教育借款到账',f.loanFunding):''}${f.rentalIncome?row('出租房租金到账',f.rentalIncome):''}${f.assetIn?row('出售资产净到账',f.assetIn):''}${f.investmentIn?row('资金账户取回',f.investmentIn):''}</div><div class="cn-budget">${row((l.spouse&&!f.campusFood?'两人':'个人')+'吃饭、交通和日常',f.daily)}${f.rent?row(f.tuition?'学年住宿费':'住房租金'+(f.rentRooms?'（'+f.rentRooms+' 居）':''),f.rent,G.CNHousehold.rentMoney):''}${f.children?row('孩子的生活与学习',f.children):''}${f.care?row('父母照护',f.care):''}${f.tuition?row('学费',f.tuition):''}${f.mortgagePay?row('本年月供合计',f.mortgagePay):''}${item('偿还卖房后的差额','shortfallPay')}${f.studentPay?row('偿还教育借款',f.studentPay):''}${f.propertyCost?row('房产维护',f.propertyCost):''}${f.carCost?row('车辆使用与维护',f.carCost):''}${f.assetOut?row('购置资产及手续费',f.assetOut):''}${f.investmentOut?row('转入资金账户',f.investmentOut):''}${extras}${f.other?row('其他支出及选择',f.other):''}</div><p class="small muted">日常开支约每人每月 ${m(f.daily/(l.spouse&&!f.campusFood?2:1)/12)}，住宿、孩子和还款另列。${f.savedRent?' 自住代替租房，本地同类租金约 '+m(f.savedRent)+' / 年。':''}</p><div class="cn-budget total">${row(totalChange>=0?'本年存下':'本年超支',Math.abs(totalChange))}${transfer}${row('当前未还借款',l.debt)}${l.housingShortfall?row('其中：卖房后待还差额',l.housingShortfall):''}${row('资产净值（含房车）',E.assetTotals(l).netWorth)}</div>${f.valueChange?`<p class="small muted">本年房产估值变动：${f.valueChange>0?'+':''}${m(f.valueChange)}（未出售，不计入现金）</p>`:''}`;
   }
 
   const assetButton=(label,action,args,hint,disabled)=>`<button class="ghost small" data-asset="${action}" data-args="${esc(JSON.stringify(args))}" data-confirm="${esc(hint)}" ${disabled?'disabled':''}>${esc(label)}</button>`;
   function dailySpending(l){
     const button=assetButton;
+    const price=n=>G.CNPrices.cost(l,n);
     const used=l.flags.studyYear===l.age,ongoing=l.flags.furtherStudy,separated=G.CNMissingChild?.separated(l);
-    const reading=button(l.age<18?(separated?'参加学校的阅读课':'阅读课 · 家里付费'):'读书与兴趣课程 · 300 元','study',{id:'reading'},
-      l.age<18?(separated?'请老师帮忙报名，知识 +1。':'家里付费，知识 +1。'):'花费 300 元上课，知识 +1。',
-      !l.alive||used||l.age>=18&&l.savings<300);
+    const reading=button(l.age<18?(separated?'参加学校的阅读课':'阅读课 · 家里付费'):'读书与兴趣课程 · '+m(price(300)),'study',{id:'reading'},
+      l.age<18?(separated?'请老师帮忙报名，知识 +1。':'家里付费，知识 +1。'):'花费 '+m(price(300))+' 上课，知识 +1。',
+      !l.alive||used||l.age>=18&&l.savings<price(300));
     const degreeTitle=G.CNStudy.target(l);
-    const unavailable=!l.alive||used||!!ongoing||G.CNEconomy.completedDegree(l)==='博士'||!l.job||l.retired||l.savings<20000;
+    const unavailable=!l.alive||used||!!ongoing||G.CNEconomy.completedDegree(l)==='博士'||!l.job||l.retired||l.savings<price(20000);
     const degree=l.age>=18&&(degreeTitle||ongoing)?button(ongoing?ongoing.phase==='prep'?'半工半读备考中 · 明年查分':`半工半读在读 · ${ongoing.finishAge} 岁结业`:
-      '在职升'+degreeTitle+' · 20,000 元','study',{id:'degree'},
-      '支付 20,000 元备考和学习；期间工作收入按七成领取。明年查分，通过后再读三年，毕业后可应聘新学历对应的岗位。',unavailable):'';
+      '在职升'+degreeTitle+' · '+m(price(20000)),'study',{id:'degree'},
+      '支付 '+m(price(20000))+' 备考和学习，期间工作收入按七成领取。明年查分，通过后再读三年，毕业后可应聘新学历对应的岗位。',unavailable):'';
     const courses='<h4>读书与深造</h4><div class="mopts">'+reading+degree+'</div>';
     if(l.age<18){
       const planned=l.actions.find(a=>a.age===l.age);
@@ -39,10 +43,10 @@
     const training=tracks.map(course=>{
       const done=G.CNStudy.completedSkill(l,course.id);
       return button(course.name+(done?' · 已学完':'')+(course===preferred&&!done?' · 推荐':''),
-        'study',{id:'skill',field:course.id},'花费 '+E.money(G.CNStudy.skillCost)+'。这门课要'+course.project+'。作品可用于应聘对口岗位。知识 +2。',
-        !l.alive||used||l.retired||done||l.savings<G.CNStudy.skillCost);
+        'study',{id:'skill',field:course.id},'花费 '+E.money(price(G.CNStudy.skillCost))+'。这门课要'+course.project+'。作品可用于应聘对口岗位。知识 +2。',
+        !l.alive||used||l.retired||done||l.savings<price(G.CNStudy.skillCost));
     }).join('');
-    const workshop=l.retired||l.year<1990?'':`<details class="cn-move"><summary>职业课程 · 每门 ${m(G.CNStudy.skillCost)}</summary>
+    const workshop=l.retired||l.year<1990?'':`<details class="cn-move"><summary>职业课程 · 每门 ${m(price(G.CNStudy.skillCost))}</summary>
       <p class="small muted">每年可安排一次课程。学完可凭作品找对口工作，对口报价加 10%，每月最多加 1,000 元。</p>
       <div class="mopts">${training}</div></details>`;
     return courses+workshop+services(l);
@@ -119,7 +123,7 @@
       ['gym',l.year<1995?'买双布鞋，去晨练':'健身房月卡',l.year<1995?60:180,16,'健康 +1，心情 +1'],
       ['checkup','年度体检',600,18,'健康 +1']
     ];
-    const options=rows.filter(([id,,cost,age])=>l.age>=age&&cost>0).map(([id,title,cost,,hint])=>
+    const options=rows.map(([id,title,cost,...rest])=>[id,title,G.CNPrices.cost(l,cost),...rest]).filter(([id,,cost,age])=>l.age>=age&&cost>0).map(([id,title,cost,,hint])=>
       assetButton(`${title} · ${E.money(cost)}`,'wellbeing',{id},`花费 ${E.money(cost)}，${hint}。`,!l.alive||l.savings<cost||l.flags['service_'+id]===l.age||id==='match'&&!!(l.partner||l.spouse||l.romance?.candidate))).join('');
     return options?`<h4>${family?'家人和感情':'健康'}</h4><div class="mopts">${options}</div>`:'';
   }
@@ -132,15 +136,14 @@
     if(l.age<18)return personal;
     return [...personal,
       {id:'work',label:'工作迁居',render:()=>workSpending(l)},
-      {id:'home',label:'房车',render:()=>assetInventory(l)},
-      {id:'money',label:'资金',render:()=>investmentSpending(l)+(G.CNMarket?.view(l)||'')},
+      {id:'money',label:'资金',render:page=>funds(l,page)},
       {id:'family',label:'家人',render:()=>familySpending(l)}
     ];
   }
   function assets(l){return assetSections(l).map(section=>section.render()).join('');}
   function investmentSpending(l){
     const F=G.CNFinance,button=assetButton;
-    return `<h4>存款与理财</h4><div class="cn-asset-status"><b>资金账户 ${m(F.value(l))}</b><span>取回后可用于日常开支</span></div><div class="cn-investment-options">${(F.available?.(l)||F.products).map(p=>`<article class="cn-asset-card"><b>${esc(p.name)}</b><p class="small muted">${esc(p.detail)}</p><div class="cn-asset-actions">${[.25,.5].map(fraction=>{const amount=Math.floor(Math.max(0,l.savings)*fraction/100)*100;return button(`转入 ${Math.round(fraction*100)}% · ${E.money(amount)}`,'invest',{product:p.id,fraction},`将 ${E.money(amount)} 转入${p.name}。${p.detail}。`,!l.alive||amount<1000||l.investments.length>=30);}).join('')}</div></article>`).join('')}${l.investments.map(p=>`<article class="cn-asset-card"><b>${esc(F.products.find(x=>x.id===p.product).name)}</b><p>当前 ${m(p.value)} · 本金 ${m(p.principal)}</p>${button('取回这笔资金','redeem',{id:p.id},`取回当前的 ${E.money(p.value)}，金额回到存款。`,!l.alive)}</article>`).join('')}</div>`;
+    return `<h4>存款与理财</h4><div class="cn-asset-status"><b>资金账户 ${m(F.value(l))}</b><span>取回后可用于日常开支</span></div><div class="cn-investment-options">${(F.available?.(l)||F.products).map(p=>`<article class="cn-asset-card"><b>${esc(p.name)}</b><p class="small muted">${esc(p.detail)}</p><div class="cn-asset-actions">${[.25,.5].map(fraction=>{const amount=F.deposit(l,fraction);return button(`转入 ${Math.round(fraction*100)}% · ${E.money(amount)}`,'invest',{product:p.id,fraction},`将 ${E.money(amount)} 转入${p.name}。${p.detail}。`,!l.alive||amount<F.minimum(l)||l.investments.length>=30);}).join('')}</div></article>`).join('')}${l.investments.map(p=>`<article class="cn-asset-card"><b>${esc(F.products.find(x=>x.id===p.product).name)}</b><p>当前 ${m(p.value)} · 本金 ${m(p.principal)}</p>${button('取回这笔资金','redeem',{id:p.id},`取回当前的 ${E.money(p.value)}，金额回到存款。`,!l.alive)}</article>`).join('')}</div>`;
   }
   function housingStatus(l){
     const h=G.CNHousehold.housing(l);
@@ -158,15 +161,88 @@
   }
   function familySpending(l){
     const family=G.CNFamily,button=assetButton,care=G.CNParentCare?.summary(l),childcare=G.CNRaising?.careLabel(l);
-    const adoption=l.age>=30&&l.age<=55?`<h4>迎接新的家人</h4><div class="mopts">${button(l.kinship.adoption?'领养申请审核中':'开始办理领养','adopt',{},'预留 2,000 元用于材料与出行，等待明年的审核消息。',!l.alive||l.savings<2000||!!l.kinship.adoption||l.flags.adoptionYear===l.age||l.kids.filter(k=>k.alive!==false).length>=3)}</div>`:'';
+    const adoption=l.age>=30&&l.age<=55?`<h4>迎接新的家人</h4><div class="mopts">${button(l.kinship.adoption?'领养申请审核中':'开始办理领养','adopt',{},'预留 '+m(G.CNPrices.cost(l,2000))+' 用于材料与出行，等待明年的审核消息。',!l.alive||l.savings<G.CNPrices.cost(l,2000)||!!l.kinship.adoption||l.flags.adoptionYear===l.age||l.kids.filter(k=>k.alive!==false).length>=3)}</div>`:'';
     return (childcare?`<h4>育儿安排</h4><div class="cn-asset-status"><b>${esc(childcare)}</b></div>`:'')+(care?`<h4>父母照护</h4><div class="cn-asset-status"><b>${esc(care)}</b></div>`:'')+parentHosting(l)+services(l,true)+adoption+`<details class="cn-move"><summary>包一份红包</summary><p class="small muted">按预算表达心意，每年可给同一个人送一次日常红包。</p>${family.recipients(l).map(p=>`<article class="cn-asset-card"><b>${esc(p.label)}</b><div class="cn-asset-actions">${family.amounts(l).map(amount=>button(E.money(amount),'gift',{id:p.id,amount},`给${p.label}包 ${E.money(amount)} 红包。`,!l.alive||l.savings<amount||l.kinship.gifts.some(g=>g.age===l.age&&g.to===p.id&&g.occasion==='日常心意'))).join('')}</div></article>`).join('')||'<p>暂时没有可以送红包的人。</p>'}</details>`;
   }
   function assetInventory(l){
     const totals=E.assetTotals(l),offers=E.assetOptions(l),adult=l.alive&&l.age>=18;
     const button=(label,action,args,confirm,disabled=false)=>`<button class="ghost small" data-asset="${action}" data-args="${esc(JSON.stringify(args))}" data-confirm="${esc(confirm)}" ${!adult||disabled?'disabled':''}>${esc(label)}</button>`;
     const uses={self:'自住',rent:'出租',vacant:'空置'};
-    return `<div class="cn-asset-summary"><div><small>房产 / 车辆市值</small><b>${m(totals.propertyValue+totals.carValue)}</b></div><div><small>未还借款</small><b>${m(totals.debt)}</b></div><div><small>资金账户</small><b>${m(totals.investmentValue)}</b></div><div><small>资产净值</small><b>${m(totals.netWorth)}</b></div></div>${!adult?'<p class="small muted">成年后可主动购置资产。现在可以先看看家庭生活。</p>':''}${housingStatus(l)}<h4>名下的房子 <span class="muted">${l.properties.length} / 5</span></h4>${l.properties.length?l.properties.map(p=>{const net=Math.round(p.value*.98-(p.loan?.balance||0));return `<article class="cn-asset-card"><div class="cn-section-title"><b>${esc(G.CNEconomy.locationName(p))} · ${esc(p.name)}</b><span class="cn-asset-tag">${uses[p.use]}</span></div><p>估值 ${m(p.value)} <span class="small muted">购入 ${m(p.purchasePrice)} · ${p.purchaseYear} 年</span></p><p class="small muted">${p.loan?.balance?'借款余额 '+m(p.loan.balance)+' · 剩余 '+p.loan.yearsLeft+' 年 · 年还款约 '+m(p.loan.annualPayment):'无住房借款'}${' · 预计月租 '+m(G.CNAssets.monthlyRent(p,l))+(p.use==='rent'?'（实收随空置情况变化）':'')}</p><div class="cn-asset-actions">${['self','rent','vacant'].map(use=>button(use==='self'?'搬入自住':use==='rent'?'挂出出租':'暂时空置','useHome',{id:p.id,use},use==='self'?`搬入${p.city}的${p.name}，原自住房将空置；这套房停止收租。`:use==='rent'?'预计月租 '+E.money(G.CNAssets.monthlyRent(p,l))+'，出租后从下一年结算。'+(p.use==='self'?'搬出后需另找住处。':''):'停止收租，仍需支付维护和借款。',use===p.use)).join('')}${button('出售房产','sellHome',{id:p.id},`按当前估值 ${E.money(p.value)} 出售，扣除 2% 手续费与借款后${net>=0?'净到账':'需补付'} ${E.money(Math.abs(net))}。`,net+l.savings<0)}</div></article>`;}).join(''):'<p class="cn-asset-empty">目前没有房产。</p>'}${offers.houses.length?`<h4>在${esc(l.city)}看房</h4><p class="small muted">手续费为总价 2% · 自住贷款每月最多可承担 ${m(G.CNAssets.monthlyMortgageRoom(l))}</p>`:'<p class="small muted">这一年还没有商品房可选。有人住宿舍，有人和家里人挤一挤。</p>'}<div class="cn-house-offers">${offers.houses.map(o=>`<article class="cn-asset-card"><b>${o.name}</b><p>${m(o.cash.price)}</p><p class="small muted">首付 ${m(o.loan.down)} + 手续费 ${m(o.loan.fees)}<br>分期 ${Math.max(0,o.loan.years)} 年 · 月供约 ${m(Math.ceil(o.loan.annualPayment/12))}</p><div class="cn-asset-actions">${['self','rent'].map(use=>['cash','loan'].map(mode=>{const q=o[mode],cost=q.down+q.fees;return button((mode==='cash'?'全款':'首付')+(use==='self'?'自住':'出租'),'buyHome',{size:o.size,mode,use},`购买${o.name}用于${uses[use]}。现在支付 ${E.money(cost)}${q.balance?'，借款 '+E.money(q.balance)+'，月供约 '+E.money(Math.ceil(q.annualPayment/12)):''}。房产每年收取维护费，估值会涨跌。`,cost>l.savings||l.properties.length>=5||mode==='loan'&&!G.CNAssets.canFinance(l,q,use));}).join('')).join('')}</div></article>`).join('')}</div><h4>车与出行</h4>${l.car?`<article class="cn-asset-card"><b>${esc(l.car.name)}</b><p>当前残值 ${m(l.car.value)}</p><p class="small muted">每年折旧 15%，最低保留原价 5%；年用车费用约 ${m(3000+l.car.purchasePrice*.025)}</p>${button('卖掉这辆车','sellCar',{},'按当前残值 '+E.money(l.car.value)+' 出售这辆车。')}</article>`:`<div class="cn-car-offers">${offers.cars.length?'':'<p class="small muted">出门靠两条腿，有辆自行车就方便多了。</p>'}${offers.cars.map(c=>`<article class="cn-asset-card"><b>${c.name}</b><p>${m(c.price)}</p><p class="small muted">年用车费约 ${m(3000+c.price*.025)}</p>${button('全款购买','buyCar',{id:c.id},'支付 '+E.money(c.price)+' 购入'+c.name+'，之后每年结算折旧和用车费。',l.savings<c.price)}</article>`).join('')}</div>`}<p class="small muted cn-model-note" ${offers.houses.length?'':'hidden'}>自住房仍有维护和还款支出。车可以降低搬家开销，也可能带来配送机会，油费和折旧会计入账本。</p>`;
+    return `<div class="cn-asset-summary"><div><small>房产 / 车辆市值</small><b>${m(totals.propertyValue+totals.carValue)}</b></div><div><small>未还借款</small><b>${m(totals.debt)}</b></div><div><small>资金账户</small><b>${m(totals.investmentValue)}</b></div><div><small>资产净值</small><b>${m(totals.netWorth)}</b></div></div>${!adult?'<p class="small muted">成年后可主动购置资产。现在可以先看看家庭生活。</p>':''}${housingStatus(l)}<h4>名下的房子 <span class="muted">${l.properties.length} / 5</span></h4>${l.properties.length?l.properties.map(p=>{const net=Math.round(p.value*.98-(p.loan?.balance||0));return `<article class="cn-asset-card"><div class="cn-section-title"><b>${esc(G.CNEconomy.locationName(p))} · ${esc(p.name)}</b><span class="cn-asset-tag">${p.due?'预计 '+p.due+' 年交房':p.restricted?'自建房':p.remote?'远郊 · '+uses[p.use]:uses[p.use]}</span></div><p>估值 ${m(p.value)} <span class="small muted">购入 ${m(p.purchasePrice)} · ${p.purchaseYear} 年</span></p><p class="small muted">${p.loan?.balance?'借款余额 '+m(p.loan.balance)+' · 剩余 '+p.loan.yearsLeft+' 年 · 年还款约 '+m(p.loan.annualPayment):'无住房借款'}${' · 预计月租 '+m(G.CNAssets.monthlyRent(p,l))+(p.use==='rent'?'（实收随空置情况变化）':'')}</p><div class="cn-asset-actions">${['self','rent','vacant'].map(use=>button(use==='self'?'搬入自住':use==='rent'?'挂出出租':'暂时空置','useHome',{id:p.id,use},use==='self'?`搬入${p.city}的${p.name}，原自住房将空置；这套房停止收租。`:use==='rent'?'预计月租 '+E.money(G.CNAssets.monthlyRent(p,l))+'，出租后从下一年结算。'+(p.use==='self'?'搬出后需另找住处。':''):'停止收租，仍需支付维护和借款。',!!p.due||p.restricted&&use==='rent'||use===p.use)).join('')}${button('出售房产','sellHome',{id:p.id},`按当前估值 ${E.money(p.value)} 出售，扣除 2% 手续费与借款后${net>=0?'净到账':'需补付'} ${E.money(Math.abs(net))}。`,!!p.due||p.restricted||p.unlock>l.year||net+l.savings<0)}</div></article>`;}).join(''):'<p class="cn-asset-empty">目前没有房产。</p>'}${offers.houses.length?`<h4>在${esc(l.city)}看房 · ${l.year} 年</h4><p class="small muted">手续费为总价 2% · 自住贷款每月最多可承担 ${m(G.CNAssets.monthlyMortgageRoom(l))}</p>`:'<p class="small muted">这一年还没有商品房可选。有人住宿舍，有人和家里人挤一挤。</p>'}<div class="cn-house-offers">${offers.houses.map(o=>`<article class="cn-asset-card"><b>${o.name}</b><p>${m(o.cash.price)}</p><p class="small muted">首付 ${m(o.loan.down)} + 手续费 ${m(o.loan.fees)}<br>年利率 ${Number((100*o.loan.rate).toFixed(2))}% · ${Math.max(0,o.loan.years)} 年 · 月供约 ${m(Math.ceil(o.loan.annualPayment/12))}</p><div class="cn-asset-actions">${['self','rent'].map(use=>['cash','loan'].map(mode=>{const q=o[mode],cost=q.down+q.fees;return button((mode==='cash'?'全款':'首付')+(use==='self'?'自住':'出租'),'buyHome',{size:o.size,mode,use},`购买${o.name}用于${uses[use]}。现在支付 ${E.money(cost)}${q.balance?'，借款 '+E.money(q.balance)+'，月供约 '+E.money(Math.ceil(q.annualPayment/12)):''}。房产每年收取维护费，估值会涨跌。`,cost>l.savings||l.properties.length>=5||mode==='loan'&&!G.CNAssets.canFinance(l,q,use));}).join('')).join('')}</div></article>`).join('')}</div>`;
   }
+  function carsPage(l){
+    const c=l.car,P=G.CNPrices;
+    const costs=c=>{
+      const k=P.running(l,c);
+      return `<p class="small muted">每年约 ${m(k.total)} · 保养 ${m(k.maintenance)}${k.energy?' · 能源 '+m(k.energy)+' · 保险 '+m(k.insurance):''}${k.parking?' · 停车 '+m(k.parking):''}</p>`;
+    };
+    if(c){
+      const q=c.credit,net=c.value-(q?.balance||0);
+      return `<h4>${esc(c.name)} · ${c.purchaseYear||l.year} 年买入</h4><article class="cn-asset-card">
+        <b>残值 ${m(c.value)}</b> · 每年折旧约 ${Math.round((c.loss||.15)*100)}%${costs(c)}
+        ${q?.balance?`<p>车贷还剩 ${m(q.balance)} · ${q.yearsLeft} 年 · 月供 ${m(q.annualPayment/12)}</p>`:''}
+        ${assetButton('卖车'+(net>=0?'到账 ':'补款 ')+m(Math.abs(net)),'sellCar',{},'出售后结清剩余车贷。',net<0&&net+l.savings<0)}</article>`+G.CNWealth.options(l,assetButton,'car');
+    }
+    return `<h4>${l.year} 年 · 在${esc(l.city)}看车</h4><div class="cn-car-offers">`+P.cars(l).map(model=>{
+      const q=P.installment(model.price),out=q.annualPayment+P.running(l,model).total;
+      const allowed=G.CNAssets.monthlyMortgageRoom(l,'rent')*12>=out;
+      return `<article class="cn-asset-card"><b>${model.name} · ${m(model.price)}</b>${costs(model)}
+        <div class="cn-asset-actions">${assetButton('全款购买','buyCar',{id:model.id},'支付 '+m(model.price)+' 购入'+model.name+'。',l.savings<model.price)}
+        ${l.year>=1998&&!P.light(model)?assetButton('首付 '+m(q.down)+' · 月供 '+m(q.annualPayment/12),'buyCar',{id:model.id,mode:'loan'},'分三年还完，含利息共还 '+m(3*q.annualPayment)+'。',l.savings<q.down||!allowed):''}</div>
+        ${l.year>=1998&&!P.light(model)&&!allowed?'<small>扣除家用后，余钱不够还贷和养车。</small>':''}</article>`;
+    }).join('')+'</div>';
+  }
+  function cashCurve(l){
+    const rows=l.snaps.filter(r=>r&&r.age>=18&&Number.isFinite(r.netWorth));
+    if(rows.length<2)return '';
+    const low=Math.min(0,...rows.map(r=>r.netWorth)),high=Math.max(0,...rows.map(r=>r.netWorth));
+    const y=n=>Math.round(82-(n-low)*74/(high-low||1));
+    const points=rows.map((r,i)=>`${Math.round(300*i/(rows.length-1))},${y(r.netWorth)}`).join(' ');
+    return `<details class="cn-curve"><summary>历年净资产 · ${l.born.y+rows[0].age} 至 ${l.year} 年</summary>
+      <svg viewBox="0 0 300 90" role="img" aria-label="家庭净资产变化"><path d="M0 ${y(0)}H300" stroke="var(--line)"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${points}"/></svg>
+      <div class="cn-curve-rows">${rows.reverse().map(r=>`<div>${l.born.y+r.age} 年 <b>${m(r.netWorth)}</b></div>`).join('')}</div></details>`;
+  }
+  function funds(l,page='overview'){
+    const w=l.wallet,W=G.CNWealth,total=E.assetTotals(l),P=G.CNPrices;
+    const tabs={overview:'总览',bills:'家庭收支',homes:'房产',cars:'车辆',invest:'投资负债'};
+    const nav='<nav aria-label="资金分类" class="cn-funds">'+Object.entries(tabs).map(([id,label])=>`<button type="button" data-funds="${id}" ${id===page?'aria-current="page"':''}>${label}</button>`).join('')+'</nav>';
+    const f=l.finances||{},self=G.CNEconomy.takeHome(l),spouse=W.spouseNet(l);
+    const row=(label,n)=>`<div><span>${esc(label)}</span><b>${m(n)}</b></div>`;
+    const loans=l.properties.reduce((n,p)=>n+(p.loan?.balance?p.loan.annualPayment:0),0)+(l.car?.credit?.balance?l.car.credit.annualPayment:0)+(l.legacyMortgage?.annualPayment||0);
+    const cash=l.savings+W.reserve(l);
+    const housing=G.CNHousehold.housing(l);
+    const recurring=['children','childcare','care','tuition','medical','elderCare','childAllowance','householdCost','campusRent','campusFood','campusTravel','pensionCost','studentPay'].reduce((s,k)=>s+(f[k]||0),0);
+    const daily=G.CNLocal.isDependent(l)?0:housing.kind==='frugal'?G.CNEconomy.profile(l).food*12*.61:
+      f.budgetRoom==='frugal'?G.CNEconomy.profile(l).food*12:f.daily||G.CNEconomy.profile(l).food*12;
+    const spend=recurring+loans+(l.car?P.running(l,l.car).total:0)+housing.monthly*12+
+      daily+l.properties.reduce((v,h)=>v+h.value*.003,0)+(f.partnerSpending||0)+(f.partnerDebt||0);
+    const gap=spend-spouse;
+    const settings=w?`<details class="cn-accounts" data-open-key="household"><summary>家庭资金管理 · ${W.modes[w.mode]}</summary>
+      <p>${esc(l.spouse.name)} · ${esc(w.education)} · ${w.offUntil>l.age?'暂时没上班':l.age+(l.spouse.ageDiff||0)>=62?'已退休':esc(w.work)} · ${esc(w.habit)}</p>
+      <div class="cn-budget">${row('合账时你带入',w.ownStart)}${row('伴侣带入',w.otherStart)}${row('伴侣旧债余额',w.otherDebt)}
+      ${row(w.mode==='joint'?'共同存款':'你能动用的存款',l.savings)}${w.mode==='split'||w.mode==='fund'?row('伴侣存款',w.other):''}${w.mode==='fund'||w.mode==='managed'?row('家用余额',w.fund):''}</div>
+      <div class="mopts">${Object.entries(W.modes).map(([id,label],i)=>{
+        const hint=['两份收入、存款一起用。','各收各的工资，按到手收入分摊家用。','每人每月交 '+m(w.monthly)+'，不够按收入补。','自己每月留 '+m(w.monthly)+'，剩下的交给伴侣付家用。'][i];
+        return assetButton(label,'wallet',{id},hint,w.mode===id);
+      }).join('')}</div>
+      ${['fund','managed'].includes(w.mode)?`<p>${w.mode==='fund'?'每人每月交':'每月零用钱'} ${m(w.monthly)}</p><div class="cn-asset-actions">${[.1,.25,.4].map(k=>{
+        const monthly=Math.max(1,Math.round((self+spouse)*k/24));
+        return assetButton('改为 '+m(monthly),'wallet',{id:w.mode,monthly},'下次结算按新约定分配。',monthly===w.monthly);
+      }).join('')}</div>`:''}
+      <p class="small muted">按年结算。分账后大额消费只用手头可用存款。房车、投资仍列在家庭净资产里。</p>
+      ${w.transfers.slice(-4).reverse().map(t=>`<small>${l.born.y+t.age} 年 · ${esc(t.label)} · 可用 ${m(t.available)}</small>`).join('<br>')}</details>`:'';
+    if(page==='bills')return nav+settings+budget(l);
+    if(page==='overview'&&G.CNLocal.isDependent(l))return nav+budget(l);
+    if(page==='homes')return nav+G.CNWealth.options(l,assetButton,'home')+assetInventory(l);
+    if(page==='cars')return nav+carsPage(l);
+    if(page==='invest')return nav+`<h4>未还借款 · ${m(l.debt)}</h4><div class="cn-budget">${row('房贷及住房欠款',l.debt-(l.car?.credit?.balance||0)-(w?.otherDebt||0)-l.studentDebt)}${row('车贷',l.car?.credit?.balance||0)}${row('教育借款',l.studentDebt)}${row('伴侣借款',w?.otherDebt||0)}</div>`+investmentSpending(l)+(G.CNMarket?.view(l)||'');
+    return nav+`<section class="cn-totals"><small>${l.year} 年 · ${esc(l.city)} · ${w?'家庭':'个人'}净资产</small><strong>${m(total.netWorth)}</strong>
+      <div class="cn-budget">${row('全部存款',cash)}${row('房产',total.propertyValue)}${row('车辆',total.carValue)}${row('投资',total.investmentValue)}${row('借款',total.debt)}</div></section>`+settings+
+      `<h4>按眼下的收入和开销估算</h4><div class="cn-budget">${row('本人每月到手',self/12)}${w?row('伴侣每月到手',spouse/12)+row('每月合计', (self+spouse)/12):''}${row('月均开销',spend/12)}${loans?row('其中每月还贷',loans/12):''}${row(self+spouse>=spend?'每月能存':'每月缺口',Math.abs(self+spouse-spend)/12)}</div>
+      ${l.retired?'':`<p class="cn-runway">${l.job?'如果你停薪':'没有工资的日子'}，${gap<=0?'伴侣收入能覆盖日常开销。':'全家存款约能撑 <b>'+Math.floor(Math.max(0,cash)*12/gap)+' 个月</b>。'}</p>`}
+      <p class="small muted">按全年经常性开销估算，包含还贷。未计卖房、卖车和投资变现。</p>`+cashCurve(l);
+  }
+
   const peerCache=new Map();
   function peers(l){
     const key=[l.seed,l.born.y,l.age,l.alive,D.version].join(':');

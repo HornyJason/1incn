@@ -47,13 +47,13 @@
     if(!olderCare(l))return '全职育儿嫂';
     return l.rural?'邻居白天帮带':l.town?'镇上托儿所':'街道托儿所';
   }
-  const historicalCost=(l,n)=>Math.round(n*(G.CNEras?.rates(l)?.daily??1)/10)*10;
+  const historicalCost=(l,n)=>G.CNPrices.cost(l,n);
   const setupCost=l=>historicalCost(l,G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))?350:650);
   function quote(l){
     const p=G.CNEconomy.profile(l);
-    if(olderCare(l))return Math.round(p.food*(l.rural?.65:.83)/10)*10;
-    return ({上海:9500,北京:9500,深圳:9000,广州:8400,杭州:8200,苏州:7700,成都:7800,武汉:6900})[!l.rural&&!l.countySeat&&!l.town?l.city:'']||
-      (l.rural?4800:l.town?5000:l.countySeat?5200:p.tier==='区域中心城市'?6800:5800);
+    if(olderCare(l))return Math.max(1,Math.round(p.food*(l.rural?.65:.83)));
+    return Math.round(G.CNPrices.index(l.year).wage*(( {上海:9500,北京:9500,深圳:9000,广州:8400,杭州:8200,苏州:7700,成都:7800,武汉:6900})[!l.rural&&!l.countySeat&&!l.town?l.city:'']||
+      (l.rural?4800:l.town?5000:l.countySeat?5200:p.tier==='区域中心城市'?6800:5800)));
   }
   function careDecision(l,{dec,opt}){
     const k=activeKids(l)[0],previous=l.kinship.childcare;
@@ -158,6 +158,11 @@
       return;
     }
     if(age===12&&!k.middleSchool){
+      const nearby=l.house&&!l.house.remote&&l.year-(l.house.occupiedSince??l.house.purchaseYear)>=2&&draw(l,0x456731+k.birthAge)<.55;
+      if(nearby){
+        k.middleSchool=l.rural?'镇中心初中':l.city+'的片区初中';k.know=Math.min(100,(k.know||38)+3);
+        log(l,'family',k.name+'能在家附近读初中了。你们照着通知书上的地址走了一遍，步行十来分钟。省下的时间，孩子拿来补英语了。知识 +3。','good');return;
+      }
       k.middleSchool=(l.rural?'镇中心初中':l.city+'的片区初中');
       log(l,'family',k.name+'收到了'+k.middleSchool+'的报到通知。周一带户口资料过去，放学时间比小学晚半小时。','good');
     }
@@ -180,11 +185,11 @@
     return '我考上了'+chosen.school+'，在'+chosen.city+'。想读'+subject+'。';
   }
   const access={work:'用课余打工补缺口',basic:'能正常吃饭通学，额外开支要算着来',open:'能自付异地实习或材料费'};
-  const baseline=(l,k)=>Math.round(G.CNEconomy.profile({pref:k.pref||l.pref,city:k.city||l.city,rural:false,
-    year:l.year,age:l.age,eraState:l.eraState}).food*.81/100)*100;
+  const baseline=(l,k)=>Math.max(1,Math.round(G.CNEconomy.profile({pref:k.pref||l.pref,city:k.city||l.city,rural:false,
+    year:l.year,age:l.age,eraState:l.eraState}).food*.81));
   const supportTrack=(l,monthly,need)=>monthly<need?'work':monthly<need+historicalCost(l,1100)?'basic':'open';
   function allowanceOptions(l,k,opt,finish){
-    const income=G.CNEconomy.earned(l)+(l.spouse?.income||0)*.55;
+    const income=G.CNEconomy.takeHome(l)+G.CNWealth.spouseNet(l);
     const capacity=Math.max(0,l.savings)+income*.36;
     const meals=historicalCost(l,600);
     return [3800,2600,1800,1200,600,0].map(n=>historicalCost(l,n)).filter(amount=>!amount||amount*12<=Math.max(meals*12,capacity)&&capacity>=amount*4).map(amount=>{

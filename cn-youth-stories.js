@@ -157,12 +157,13 @@
       opt('手上有安排，这次先不接','留出空闲，心情 +3',()=>{l.stats.happy+=3;return '你提前回了话，免得对方留着位置等你。';})
     ];
     if(!early&&['univ','college'].includes(l.edu.stage)&&l.flags.major===field&&l.age<(l.flags.gradAge||22)&&!l.flags.internship?.strong){
-      options.splice(1,0,opt('问暑假能不能跟着做一个月','实习津贴 1,800 元，将来可凭实习应聘',()=>{
+      const stipend=Math.round(1800*G.CNPrices.index(l.year).wage);
+      options.splice(1,0,opt('问暑假能不能跟着做一个月','实习津贴 '+stipend+' 元，将来可凭实习应聘',()=>{
         const {city,pref}=l;
         l.flags.internship={age:l.age,title,field,city,pref};
-        l.savings+=1800;
-        const f=l.finances;if(f?.year===l.year){f.internshipPay=(f.internshipPay||0)+1800;f.balance+=1800;}
-        return '对方翻了下暑假的排班，说能给你留一个月。做完那天，你领到 1,800 元，把实习证明夹进了要带回学校的资料。';
+        l.savings+=stipend;
+        const f=l.finances;if(f?.year===l.year){f.internshipPay=(f.internshipPay||0)+stipend;f.balance+=stipend;}
+        return '对方翻了下暑假的排班，说能给你留一个月。做完那天，你领到 '+stipend+' 元，把实习证明夹进了要带回学校的资料。';
       }));
     }
     return [dec(l,'afterSchoolReturn','以前认识的人找你帮忙',text,options)];
