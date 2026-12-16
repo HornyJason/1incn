@@ -563,6 +563,7 @@
       opt('按预算购买一套普通住房',`总价 ${money(q.price)}，首付及手续费 ${money(q.down+q.fees)}，月供约 ${money(Math.ceil(q.annualPayment/12))}`,l=>{
         const result=G.CNAssets.transact(l,'buyHome',{size:'small',mode:'loan',use:'self'},()=>{});if(!result.ok)return result.message;s.happy+=5;return `你在${G.CNEconomy.locationName(l)}安下一个家。收房那天，屋子还空着，你先认真量了窗帘的尺寸。`;
       },2),
+      ...(G.CNLiving?.choices(l,opt)||[]),
       opt('继续租住',`每月租金约 ${G.CNHousehold.rentMoney(rent)}`,l=>{l.flags.passedHouse={year:l.year,price:q.price};l.flags.livesWithParents=false;s.happy+=3;return '你把续租合同签了，给自己留下一笔储备。';},2),
       opt('回到家乡，重新安排生活',l.countySeat?'回家乡住，仍可在本县通勤':'回到家乡后，重新寻找工作',l=>{
         const home=G.CNEconomy.birthAddress(l),local=G.CNEconomy.localCountyMove(l,home);

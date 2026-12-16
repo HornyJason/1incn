@@ -37,7 +37,7 @@
   function save(){if(S.life&&(S.life.alive||S.life.playback))store.set('current',E.serialize(S.life));}
   function saveAnnotations(){if(S.life?.alive||S.life?.playback)return save();if(!S.life)return;const past=store.get('past',[]);if(Array.isArray(past)){const i=past.findIndex(l=>l.seed===S.life.seed&&l.born.y===S.life.born.y);if(i>=0){past[i]=E.serialize(S.life);store.set('past',past);}}}
   function backupCurrent(){const current=store.get('current',null);if(!current?.alive&&!current?.playback)return;const previous=store.get('backups',[]);const backups=(Array.isArray(previous)?previous:[]).filter(l=>l.seed!==current.seed);backups.unshift(current);store.set('backups',backups.slice(0,3));}
-  function openLife(raw){assetSection=null;S.life=E.hydrate(JSON.parse(JSON.stringify(raw)));if(S.life.alive&&E.settleDebts(S.life))save();S.progress=S.life.playback?.progress||0;S.paused=true;S.feedExpanded=false;if(!S.life.started&&S.life.alive){renderBirth();go('birth');}else if(S.life.alive||S.life.playback){go('life');toast('已恢复记录，点击“继续”开始。');}else{renderEnd(S.life);go('end');}}
+  function openLife(raw){assetSection=null;S.life=E.hydrate(JSON.parse(JSON.stringify(raw)));if(!S.life.album&&S.life.alive&&!S.life.playback)window.CNBook?.capture(S.life);if(S.life.alive&&E.settleDebts(S.life))save();S.progress=S.life.playback?.progress||0;S.paused=true;S.feedExpanded=false;if(!S.life.started&&S.life.alive){renderBirth();go('birth');}else if(S.life.alive||S.life.playback){go('life');toast('已恢复记录，点击“继续”开始。');}else{renderEnd(S.life);go('end');}}
 
   function showResume(){const l=store.get('current',null);const valid=E.supportedVersions.includes(l?.version)&&(l.alive||l.playback);$('#btnResume').hidden=!valid;$('#resumeInfo').hidden=!valid;$('#resumeInfo').textContent=valid?`${l.name.sei}${l.name.mei} · ${l.age} 岁 · 出生于${l.birthPref}`:'';$('#btnBorn').classList.toggle('secondary',!!valid);}
   function go(id){if(!['home','birth','life','end','data','past'].includes(id))return;if(id!=='life'){S.paused=true;CNInteractions.close();save();}closeMenus();$('#globalMenu').open=false;$('#lifeMenu').open=false;S.view=id;document.body.dataset.view=id;$('#topPlayback').hidden=id!=='life';$$('.view').forEach(v=>v.classList.toggle('active',v.id===id));if(id==='past')renderPast();if(id==='data')renderData();if(id==='home')showResume();if(S.life&&id==='life')renderLife();window.scrollTo({top:0,behavior:'instant'});}
@@ -186,7 +186,7 @@
     if(l.playback){finishEncounter(l);CNPlayback.update(l,1);CNPlayback.finish(l);renderLife();if(!l.alive){complete(l);return;}}
     if(!l.alive)return;
     if(!processChoices()){save();renderLife();return;}
-    const start=l.log.length;if(!E.step(l))return;CNPlayback.start(l,start);S.progress=0;save();renderLife();
+    const start=l.log.length,prior=l.album?.last;if(!E.step(l))return;CNPlayback.start(l,start);if(prior)l.playback.prior=prior;S.progress=0;save();renderLife();
   }
   function showChoice(d){
     S.choice=d;
@@ -214,7 +214,7 @@
     const showActions=l.alive&&l.age>=6&&!CNCareerArcs.confined(l);
     $('#today').hidden=!showActions;
     if(showActions)$('#btnGoal').textContent=CNPursuits.summary(l)||'我想做点什么';
-    renderEncounter(l);renderFeed();CNAnimation.update(l);renderSide();renderPrivate();renderControls();
+    renderEncounter(l);renderFeed();(window.CNTheatre?.active?CNTheatre:CNAnimation).update(l);renderSide();renderPrivate();renderControls();
   }
   const iconFor={birth:'baby',family:'family',school:'school',work:'work',choice:'turn',money:'coin',health:'hospital',death:'candle',story:'leaf',note:'book',action:'leaf'};
   function icon(c){const il=window.ILLUST||{};return il[iconFor[c]]||il.book||il.family||'';}
@@ -425,7 +425,9 @@
     $('#assetResult').hidden=true;
     const booked=[E.commitment(life),...(life.calendar?.used||[])].filter(Boolean);
     $('#assetTime').hidden=sections.length===1;
-    $('#assetTime').textContent='今年还剩 '+E.freeTime(life)+' 个空档'+(booked.length?' · 已安排 '+booked.join('、'):' · 每年有 2 个');
+    const travel=(window.CNLiving?.time(life)||0)-Number(life.living?.helper===life.age);
+    const bonus=(travel?' · 通勤 '+(travel>0?'+1':'−1'):'')+(life.living?.helper===life.age?' · 钟点工 +1':'');
+    $('#assetTime').textContent='今年还剩 '+E.freeTime(life)+' 个空档'+bonus+(booked.length?' · 已安排 '+booked.join('、'):' · 每年基础 2 个');
     if(reset||!tabs.children.length){
       tabs.hidden=sections.length===1;
       tabs.innerHTML=sections.map(s=>`<button type="button" data-section="${s.id}" aria-controls="assetBody">${s.label}</button>`).join('');
@@ -464,6 +466,7 @@
     if(result.ok){save();renderLife();renderAssets();}
     toast(result.message);
   };
+  $('#assetBody').addEventListener('change',e=>{if(e.target.id==='carPaint')clearAssetIntent();});
   $('#assetBody').onclick=e=>{
     const page=e.target.closest('[data-funds]');
     if(page){moneyPage=page.dataset.funds;renderAssets('money',true);$('#assetBody [aria-current="page"]')?.focus({preventScroll:true});return;}
@@ -472,7 +475,7 @@
       $('#assetResult').hidden=false;$('#assetResult').textContent=result.message;
       return;
     }
-    clearAssetIntent();assetIntent={button:b,html:b.innerHTML,action:b.dataset.asset,args:JSON.parse(b.dataset.args||'{}')};const label=b.textContent;b.textContent='确认 '+label;b.dataset.confirming='true';
+    clearAssetIntent();assetIntent={button:b,html:b.innerHTML,action:b.dataset.asset,args:JSON.parse(b.dataset.args||'{}')};if(b.dataset.asset==='buyCar')assetIntent.args.paint=$('#carPaint')?.value;const label=b.textContent;b.textContent='确认 '+label;b.dataset.confirming='true';
     const hint=document.createElement('p');hint.id='assetInlineHint';hint.className='cn-inline-confirm';hint.setAttribute('role','status');hint.textContent=(b.dataset.confirm||'确认这项安排。')+' 再次点击当前按钮确认。';b.setAttribute('aria-describedby',hint.id);b.parentElement.insertBefore(hint,b.nextSibling);
   };
   function openDocuments(){
@@ -512,6 +515,7 @@
   }
   function renderEnd(l){const surname=E.nameOf(l),choiceCount=l.choices.length,stars=l.log.filter(e=>e.star).length;
     $('#endBody').innerHTML=`<p class="eyebrow">我的人生簿</p>${CN_PIXEL.pixelChar(l)}<h2>${esc(surname)}</h2><div class="end-age">${l.deathAge}<span style="font-size:20px"> 岁</span></div><p class="muted">${l.born.y}—${l.year} · 出生于${esc(E.birthplace(l))}</p><blockquote>${esc(CNViews.highlight(l))}</blockquote><p class="cn-biography">${esc(CNViews.biography(l))}</p>${CNViews.recollections(l)}${replayLinks(l)}<div class="cn-end-stats"><div><b>${choiceCount}</b><small>做过的决定</small></div><div><b>${l.trail.length}</b><small>人生停靠的地方</small></div><div><b>${stars}</b><small>收藏的瞬间</small></div></div><div class="starts"><button class="cta" id="endNew">再活一生</button><button class="ghost" id="endReview">回看记录</button>${l.log.some(row=>row.c==='history')?'<button class="ghost" id="endChronicle">我经历的年代</button>':''}<button class="ghost" id="endCard">保存人生卡片</button><button class="ghost" id="endAlbum">下载人生册</button><button class="ghost" id="endExport">导出存档 JSON</button></div><p class="small muted">人生册可离线阅读和打印。导出的 JSON 可以在另一台设备上打开。</p>`;
+    window.CNTheatre?.end(l);
     for(const button of $$('#endBody [data-person]')){
       button.onclick=()=>{
         try{startFresh(CNThreads.start(l,button.dataset.person,seed()));}
@@ -534,9 +538,9 @@
 
   function renderData(){$('#dataBody').innerHTML=`<p class="eyebrow">先把模型说清楚</p><h1>数据与游戏设定</h1><p>这是基于开源项目 <a href="https://github.com/satorunet/1injp" target="_blank" rel="noopener">1injp</a> 改编的中国人生游戏。人物、校园事件、工作、家庭和地方故事为虚构。部分高校和校址取现实原型。</p><h2>房价、车价和家庭账本</h2><p>账上记的是当年花的钱。各地房价、贷款利率和车价采用游戏估值。没有单独数据的城市按同一类地区估算，2026 年以后的涨跌是模拟结果。购房前可以看首付、手续费、月供和能否负担。房产增值要到卖房时才会变成存款。</p><p>结婚后，两个人的存款和到手收入默认放在一起。想分开记账，打开生活安排里的资金，展开家庭资金管理。换一种管钱方式不会改变全家的净资产。</p><h2>来自公开统计的部分</h2><ul>${[...D.sources,...CNChronicle.sources,CNEconomy.rentSource,...(window.CNVillages?.sources||[]),...(window.CNCityStories?.sources||[]),...(window.CNHousehold?.sources||[]),...(window.CNVillageFamily?[CNVillageFamily.source]:[])].map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><p>${esc(s.use)}</p></li>`).join('')}</ul><h2>村庄、家庭和婚俗</h2><p>农村开局使用 2023 年统计资料中的村庄地名，人物、家庭和故事均为虚构。地图标出所属省份，出生卡写到村庄。县城、镇区、地级市城区和村庄分别计算住房与生活开支。镇名沿用区划样本，镇区抽中概率和家庭收入是游戏估算。指定省份或故事起点后，出生住处仍随机抽取。</p><p>彩礼和陪嫁参考有年份、地域和样本范围的调查。家乡、双方家庭意愿和经济条件共同影响本局方案。历史女婴遗弃情节参考 <a href="https://www.academia.edu/545472/Infant_abandonment_and_adoption_in_China" target="_blank" rel="noopener">Johnson、Huang 与 Wang 的家庭访谈研究</a>，当代收养线也包括寄养与正式登记。剧情抽取概率是游戏设定。</p><h2>中国生活的模型</h2><p>出生省份依年鉴中的人口与出生率近似抽样，省内城乡参考常住人口构成，代表城市随机选取。家庭组成、姓名、同一地区内家庭收入的离散程度、专业与职业的对应关系、录取结果、婚育、照护和退休安排均为游戏参数。食物与地方场景是叙事素材，不代表每位当地居民的生活。</p><p>住房、租金按超大城市、区域中心、普通城市和县镇分档，是游戏价格。年还款使用固定参数计算；教育借款、伴侣共同投入、薪酬扣除和养老收入都经过简化，不对应真实金融产品、税制、社保待遇或招录政策。寿命仍用简化年龄风险模型，尚未按中国生命表校准。</p><h2>0.3 版补充了什么</h2><ul><li>专业选择、考研、职业节奏、公考尝试、灵活就业、春节团聚、父母照护与地方记忆。</li><li>家庭年度账本、按城市分档的住房、教育借款、住房本金与利息，以及伴侣共同投入。</li><li>年内逐条展示、花钱安排与收藏、同日出生的 5 段对照人生、点滴收集、离线人生册、JSON 导入和未完记录备份。</li></ul><h2>0.6 的生活与关系</h2><p>高考后分开查询成绩、填院校与专业志愿、查看录取结果；招聘给出多个岗位并需面试，考公全职备考后次年公布结果。老朋友有固定姓名、偶尔联系及离世通知。单身成年人每年有 2% 邀请机会，主动社交的旧相识有 5% 条件概率出柜告白；交往由玩家决定。父母均离世后分配遗产，老宅有人住时保留。</p><p>薪资以地区平均工资统计作锚点，最低工资采用省内第一档与深圳单列。补偿按高薪封顶结构计算，地区均薪仍有代理值；详细来源与限制见源码 <a href="https://github.com/HornyJason/1incn/blob/main/ECONOMY.md" target="_blank" rel="noopener">ECONOMY.md</a>。</p><h2>资产与低频支线</h2><p>房产可以买卖、转作自住或出租；每年更新价格、租金、维护费、借款与车辆折旧。价格波动不代表真实市场。酷儿相关支线按整局 3% 概率开启，部分是主角的同性心动，部分是直人收到同性告白；不是现实人口比例。向朋友、家人或工作场合公开分别选择，不会自动替玩家出柜。职场晋升受阻是本局虚构单位的歧视情节，不是现实政策或对身份的评价。</p><h2>记录与版本</h2><p>出生范围为内地 31 个省、自治区和直辖市，可选 1949 年至今的出生年份。历史大事按年份记入，个人经历、事件持续时间和数值均为游戏设定。历史地名和院校沿用部分当代称呼，收入和支出按当年价格估算。换到亲友的视角时保留相识的时间和部分共同经历，后来的路由你重新走。游戏包含部分真实高校名称，招生条件为模拟设定。“同日人生”是游戏内新生成的小样本，不是现实统计。人生簿只整理本浏览器的记录。</p><p>可读取 0.1 / 0.2 版存档，保留姓名、年龄、便签与已做的选择；升级后的下一年采用新规则。新旧版本后续随机结果不保证相同。导入只在本地解析，不上传；开始新人生前，最多保留 3 份未完备份。完整人生最多保存 30 份。</p><h2>开源与署名</h2><p>原作者为 satoru.net，代码采用 <a href="LICENSE" target="_blank" rel="noopener">MIT 许可证</a>。中国模式沿用 MIT 并保留版权声明。村庄样本的上游镜像采用 GPL-3.0，许可全文随 cn-villages.js 一并提供。</p><p><button class="ghost" data-go="home">返回首页</button></p>`;}
 
-  function drawScene(now){if(S.life&&S.view==='life')CNAnimation.draw(S.life,now);}
+  function drawScene(now){if(window.CNTheatre?.active)return CNTheatre.draw(S,now);if(S.life&&S.view==='life')CNAnimation.draw(S.life,now);}
   let last=performance.now(),drawAt=0;
-  function tick(now){const dt=Math.min(500,now-last);last=now;if(S.view==='life'&&S.life&&(S.life.alive||S.life.playback)&&!S.paused&&!window.CNFeedback?.selecting&&!document.hidden&&!document.querySelector('dialog[open]')){S.progress=Math.min(1,S.progress+dt/(10000/S.speed));const changed=CNPlayback.update(S.life,S.progress);renderControls();if(changed){renderFeed();CNAnimation.update(S.life);save();}if(S.progress>=1&&readyToAdvance(now))advance();}if(now-drawAt>100&&document.visibilityState==='visible'){drawAt=now;drawScene(now);}requestAnimationFrame(tick);}
+  function tick(now){const dt=Math.min(500,now-last);last=now;if(S.view==='life'&&S.life&&(S.life.alive||S.life.playback)&&!S.paused&&!window.CNFeedback?.selecting&&!document.hidden&&!document.querySelector('dialog[open]')){S.progress=Math.min(1,S.progress+dt/(10000/S.speed));const changed=CNPlayback.update(S.life,S.progress);renderControls();if(changed){renderFeed();(window.CNTheatre?.active?CNTheatre:CNAnimation).update(S.life);save();}if(S.progress>=1&&readyToAdvance(now))advance();}if(now-drawAt>100&&document.visibilityState==='visible'){drawAt=now;drawScene(now);}requestAnimationFrame(tick);}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
   window.addEventListener('pagehide',save);
   window.addEventListener('keydown',e=>{if(e.code==='Space'&&S.view==='life'&&!/INPUT|SELECT|TEXTAREA|BUTTON|A/.test(e.target.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();$('#btnPlay').click();}});
@@ -550,5 +554,6 @@
       city:event&&event.age!==l.age?null:l?.city??null,
       eventId:event?pastChoice?.id??null:d?.id??null,eventTitle:event?null:d?.title??null};
   },toast);
+  window.CNTheatre?.setup(save,toast);
   showResume();requestAnimationFrame(tick);
 })();

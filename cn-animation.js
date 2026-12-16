@@ -669,5 +669,5 @@
   }
   function birth(l){S.life=l;famPixel(l);}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('#birth').classList.contains('active')&&S.life)birth(S.life);});
-  window.CNAnimation={update,draw,birth,members:pxFamily};
+  window.CNAnimation={update,draw,birth,periodEvent,members:pxFamily};
 })();

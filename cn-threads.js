@@ -171,6 +171,7 @@
     life.origin.parentJobs={father:life.fam.father.job.title,mother:life.fam.mother.job.title};
     if(life.age===0)G.CNHistory?.birth(life,append);
     else G.CNHistory?.year(life,append);
+    delete life.album;G.CNBook?.capture(life);
     const linked=engine.hydrate(engine.serialize(life));
     if(role.kind==='parent')linked.started=true;
     return linked;

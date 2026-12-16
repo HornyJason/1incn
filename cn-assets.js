@@ -22,8 +22,8 @@
     l.assetSerial=l.assetSerial||l.properties.length;l.assetHistory=l.assetHistory||[];l.car=l.car||null;
     sync(l);return l;
   }
-  function quote(l,size='small',mode='loan'){
-    const price=Math.round(G.CNLocal.cityProfile(l).homePrice*(homes[size]?.factor||1));
+  function quote(l,size='small',mode='loan',area=''){
+    const price=Math.round(G.CNLocal.cityProfile(l).homePrice*(G.CNLiving?.areas[area]?.factor||homes[size]?.factor||1));
     const terms=G.CNPrices.loanTerms(l),rate=terms.rate;
     const years=Math.min(25,80-l.age),down=mode==='cash'?price:Math.round(price*terms.down),balance=price-down;
     const annualPayment=balance&&years>0?Math.round(balance*rate/(1-Math.pow(1+rate,-years))):0;
@@ -45,7 +45,7 @@
   const canFinance=(l,q,use)=>q.years>=5&&Math.ceil(q.annualPayment/12)<=monthlyMortgageRoom(l,use,q.rooms);
   function canOfferHousing(l){
     if(G.CNEras?.access(l).housing===false)return false;
-    if(l.age<42||l.age>=65||l.retired||l.income<=0||l.house||l.properties.length>=5)return false;
+    if(l.age<(G.CNLiving?(l.spouse||l.kids.length?25:29+l.seed%10):42)||l.age>=65||l.retired||l.income<=0||l.house||G.CNFamily.spouseHome(l)||l.properties.length>=5)return false;
     const q=quote(l);
     return l.savings>=q.down+q.fees&&canFinance(l,q,'self');
   }
@@ -67,12 +67,13 @@
       if(G.CNEras?.access(l).housing===false)return fail('当地还没有面向个人的商品房可选。');
       if(l.properties.length>=5)return fail('最多同时持有 5 套房产。');
       if(!Object.hasOwn(homes,args.size)||!['cash','loan'].includes(args.mode)||!['self','rent'].includes(args.use))return fail('请选择有效的购房方案。');
-      const q=quote(l,args.size,args.mode);if(args.mode==='loan'&&q.years<5)return fail('该年龄仅支持全款购房。');
+      if(args.area&&(!G.CNLiving?.offers(l).includes(args.area)||G.CNLiving.areas[args.area].size!==args.size||args.use!=='self'))return fail('这个地段没有这样的房源。');
+      const q=quote(l,args.size,args.mode,args.area);if(args.mode==='loan'&&q.years<5)return fail('该年龄仅支持全款购房。');
       if(l.savings<q.down+q.fees)return fail('存款不足以支付房款和手续费。');
       if(args.mode==='loan'&&!canFinance(l,q,args.use))return fail('这套房月供约 '+money(Math.ceil(q.annualPayment/12))+
         '，按目前收入和已有开支，每月最多能承担 '+money(monthlyMortgageRoom(l,args.use,q.rooms))+'。');
       if(args.use==='self')l.properties.filter(p=>p.use==='self').forEach(p=>p.use='vacant');
-      const p={size:args.size,remote:!l.rural&&!l.town&&args.size==='small'&&G.CNQueer.draw(l.seed,l.year+55217)<.26,id:'home-'+(++l.assetSerial),name:homes[args.size].name,value:q.price,purchasePrice:q.price,purchaseYear:l.year,...G.CNEconomy.address(l),use:args.use,loan:q.balance?{balance:q.balance,rate:q.rate,yearsLeft:q.years,annualPayment:q.annualPayment}:null};
+      const p={size:args.size,area:args.area||'',remote:args.area?args.area==='outer':!l.rural&&!l.town&&args.size==='small'&&G.CNQueer.draw(l.seed,l.year+55217)<.26,id:'home-'+(++l.assetSerial),name:args.area?G.CNLiving.areas[args.area].name:homes[args.size].name,value:q.price,purchasePrice:q.price,purchaseYear:l.year,...G.CNEconomy.address(l),use:args.use,loan:q.balance?{balance:q.balance,rate:q.rate,yearsLeft:q.years,annualPayment:q.annualPayment}:null};
       l.properties.push(p);l.done.housing=true;if(args.use==='self'){l.flags.livesWithParents=false;delete l.flags.livingWithChild;}
       record(l,'buyHome',`你在${G.CNEconomy.locationName(l)}买下一套${p.name}，用作${args.use==='self'?'自住':'出租'}。支付${money(q.down)}房款和${money(q.fees)}手续费${q.balance?'，剩余房款分期偿还':''}。`,-q.down-q.fees,log);
     }else if(action==='sellHome'){
@@ -104,7 +105,7 @@
       if(q&&(G.CNPrices.light(c)||l.year<1998||q.annualPayment+G.CNPrices.running(l,c).total>monthlyMortgageRoom(l,'rent')*12))return fail('眼下的收入负担不起这笔车贷。');
       const payment=q?.down??c.price;
       if(l.savings<payment)return fail('存款不足以支付车款。');
-      l.car={...c,value:c.price,purchasePrice:c.price,purchaseYear:l.year,...(q?{credit:q}:{})};
+      l.car={...c,paint:['red','blue','silver','black','green'].includes(args.paint)?args.paint:'ivory',value:c.price,purchasePrice:c.price,purchaseYear:l.year,...(q?{credit:q}:{})};
       record(l,'buyCar',`你买了一辆${c.name}，${q?'先付':'花了'}${money(payment)}。${q?'余款分三年还。':''}`,-payment,log);
     }else if(action==='sellCar'){
       if(!l.car)return fail('目前没有可出售的车辆。');const c=l.car,net=c.value-(c.credit?.balance||0);

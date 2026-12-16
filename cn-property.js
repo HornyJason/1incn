@@ -143,7 +143,7 @@
       else if(!l.job&&!l.retired&&l.employment?.search)l.stats.happy+=2;
       l.flags.highPayment=high;
       if(G.CNHousehold.housing(l).rooms>G.CNAssets.homeRooms(h))l.stats.happy-=2;
-      if(h.remote&&!P.auto(l)&&l.job)l.stats.health--;
+      if(h.remote&&!P.auto(l)&&l.job&&G.CNLiving?.district(l)?.id!=='rail')l.stats.health--;
     }else delete l.flags.highPayment;
     if(l.job&&P.auto(l)&&/销售|配送|采购|业务员|个体户/.test(l.job.title)&&roll(l,39103+l.age)<.36){
       const amount=Math.round(l.income*.035);

@@ -494,3 +494,42 @@ body[data-feedback-selecting] :is(.tw,.cn-followup p,.cn-followup button,#mTitle
 .cn-curve-rows{max-height:160px;overflow:auto;scrollbar-color:var(--line) transparent;scrollbar-width:thin}
 .cn-curve-rows div{display:flex;justify-content:space-between;font-size:13px;padding:.25rem .75rem}
 @media(max-width:620px){.cn-asset-tabs:has(:nth-child(6):last-child) button {flex-basis:30%;}}
+
+/* 人生画面与相册 */
+#life .lifehead {flex-wrap:wrap;gap:10px}
+#life .lifehead>div:first-child {max-width:100%}
+.cn-panorama {width:100%;min-width:0}
+#pxOpen,.scene-end canvas,#pxLarge {position:relative;width:100%;display:block;background:#a6c7ce;overflow:hidden;border:0;border-radius:12px;padding:0}
+#pxOpen {cursor:zoom-in}
+.cn-panorama canvas,#pxRoom canvas,.scene-end canvas {display:block;width:100%;height:auto;aspect-ratio:360/128;image-rendering:pixelated}
+#pxLabel,.cn-zoom {position:absolute;top:9px;left:10px;background:#231f22b8;color:#fff8e9;font:12px/1.5 var(--sans);border-radius:6px;padding:3px 8px;max-width:78%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cn-zoom {left:auto;right:10px;font-size:16px;padding:0 6px}
+.scene-tools,.scene-nav {display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.scene-tools {margin:8px 0 0;gap:5px}
+.scene-tools :is(.scene-nav,h3,span) {margin:0 auto 0 0}
+.scene-tools span {font-size:13px;max-width:100%;flex:1;min-width:130px;text-align:left}
+.scene-tools button,#pxPhotos button {font:13px/1.35 var(--sans);cursor:pointer;color:var(--muted);background:none;border:1px solid transparent;border-radius:8px;padding:6px 9px;min-height:34px}
+.scene-tools button:disabled {opacity:.52;cursor:default}
+.scene-tools button:is(:hover,[aria-pressed=true]),#pxPhotos button:is(:hover,[aria-current]) {color:var(--accent);background:var(--accent-soft)}
+#pxAlbum,#pxToggle,#filmAlbum,#pxSkip {border-color:var(--line);color:var(--ink)}
+#pxRoom {width:min(1020px,calc(100vw - 24px));padding:20px;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--line) transparent}
+body:has(#pxRoom[open]) {overflow:hidden}
+#pxRoom .scene-tools:first-child {margin:0 0 12px}
+#pxPhotos:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(43%,160px),1fr));gap:6px;margin-top:12px;max-height:32dvh;overflow:auto;scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+#pxPhotos button {border-color:var(--line);padding:6px;text-align:left}
+#pxPhotos canvas {border-radius:4px;margin:0 auto 6px}
+#pxPhotos button[aria-current] {border-color:var(--accent)}
+.scene-end {margin:20px auto}
+#feed li.pxnow {box-shadow:inset 3px 0 var(--accent);background:var(--accent-soft)}
+@media(max-width:540px){
+  #pxRoom {padding:12px}
+  .scene-tools button {font-size:12px;padding:5px;min-height:36px}
+  .scene-tools,.scene-nav {gap:1px}
+  #pxLabel {font-size:11px;left:6px;top:6px;padding:2px 6px}
+  .cn-zoom {top:6px;right:6px;font-size:14px}
+}
+.cn-paint {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 14px;color:var(--muted);font-size:14px}
+.cn-paint select {font:inherit;min-width:110px;min-height:40px;padding:6px 12px;border-radius:10px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.cn-panorama [hidden],#pxRoom [hidden] {display:none!important}
+#pxRoom ::-webkit-scrollbar-track,#pxRoom::-webkit-scrollbar-track {background:transparent;border:0}
+@media(prefers-reduced-motion:reduce){.cn-panorama *,#pxRoom *, .scene-end * {animation:none!important;transition:none!important}}

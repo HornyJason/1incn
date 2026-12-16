@@ -260,7 +260,7 @@
     if(!arc?.active(l)&&!arc?.runningBusiness(l)){
       const workStory=l.year<1990?G.CNEras?.advancement(l,kit):G.CNWorkStories?.advancement(l,kit);if(workStory)return workStory;
     }
-    if(!arc?.active(l)&&!l.done.housing&&G.CNAssets.canOfferHousing(l))return [G.CNLocal.housing(l,{dec,opt})];
+    if(!arc?.active(l)&&!l.done.housing&&l.flags.familyMilestoneAge!==a&&l.flags.familyCrisisAge!==a&&!G.CNSociety.bereaved(l)&&G.CNAssets.canOfferHousing(l))return [G.CNLocal.housing(l,{dec,opt})];
     if(a>=72){
       const relative=[l.spouse,l.partner,...l.kids,...l.fam.siblings].find(p=>p&&p.alive!==false);
       const grandchild=l.kids.find(k=>k.grandchild)?.grandchild;
@@ -326,7 +326,7 @@
     if(l.flags.quietAge===a)return [];
     const contact=G.CNLocal.schoolContact(l,kit);if(contact)return contact;
     if(!G.CNSociety.bereaved(l)&&l.flags.familyCrisisAge!==a){
-      const newStory=G.CNHistory?.moments?.(l,kit)||G.CNWealth.scenes?.(l,kit)||G.CNPeople?.decisions(l,kit)||G.CNPursuits?.decisions(l,kit)||G.CNEras?.decisions(l,kit);
+      const newStory=G.CNHistory?.moments?.(l,kit)||G.CNWealth.scenes?.(l,kit)||G.CNPeople?.decisions(l,kit)||G.CNPursuits?.decisions(l,kit)||G.CNEras?.decisions(l,kit)||G.CNLiving?.decisions(l,kit);
       if(newStory)return newStory;
     }
     if(l.flags.workshopOpening&&a===14){
@@ -497,7 +497,7 @@
 
     G.CNParentCare?.year(l,log);
     drawFor(l,'budget',()=>G.CNLocal.year(l,{log,careerRevenue}));
-    if(!confined&&!separated)G.CNWealth.year?.(l,log);
+    if(!confined&&!separated){G.CNWealth.year?.(l,log);G.CNLiving?.year(l,log);}
     if(!confined)G.CNHistory?.settle?.(l,log);
     if(l.flags.retireAt&&a>=l.flags.retireAt&&!l.retired&&!confined&&!G.CNCareerArcs?.active(l)){const wasWorking=!!l.job;G.CNPension.retire(l);log(l,'work',wasWorking?'你结束了全职工作。第一次不用定闹钟的周一，还是醒得很早。':l.income?'退休手续办完了，开始领养老金。':'你不再找全职工作，把存款和每个月的开销重新算了一遍。','good');}
     for(const key of ['father','mother']){
@@ -551,6 +551,7 @@
     snapshot(l);return true;
   }
   function snapshot(l){
+    G.CNBook?.capture(l);
     l.snaps[l.age]={age:l.age,health:Math.round(l.stats.health),happy:Math.round(l.stats.happy),
       know:Math.round(l.stats.know),social:Math.round(l.stats.social),savings:l.savings,
       netWorth:G.CNAssets.totals(l).netWorth,pref:l.pref};
@@ -690,9 +691,9 @@
     if(x.origin?.parentJobs!=null&&['father','mother'].some(key=>!text(x.origin.parentJobs[key])||x.origin.parentJobs[key].length>120))fail();
     if(x.flags.frugalRent!=null&&typeof x.flags.frugalRent!=='boolean')fail();
     if(x.flags.awayJob&&(!Number.isInteger(x.flags.awayJob.until)||!finite(x.flags.awayJob.net,-1e9,1e9)||!text(x.flags.awayJob.city)))fail();
-    if(!G.CNWealth.valid(x)||!G.CNHousehold.validStudentFamily(x))fail();
+    if(G.CNBook?.valid(x)===false||G.CNLiving?.valid(x)===false||!G.CNWealth.valid(x)||!G.CNHousehold.validStudentFamily(x))fail();
     if(G.CNHistory?.valid&&!G.CNHistory.valid(x))fail();
-    if(x.calendar&&(!Number.isInteger(x.calendar.age)||!finite(x.calendar.age,0,x.age)||!list(x.calendar.used,2,value=>text(value)&&value.length<=80)))fail();
+    if(x.calendar&&(!Number.isInteger(x.calendar.age)||!finite(x.calendar.age,0,x.age)||!Number.isInteger(x.calendar.extra??0)||!finite(x.calendar.extra??0,0,2)||!list(x.calendar.used,2+(x.calendar.extra??0),value=>text(value)&&value.length<=80)))fail();
     if(x.calendar&&x.calendar.age!==x.age)delete x.calendar;
     for(const module of [G.CNEras,G.CNPeople,G.CNPursuits,G.CNThreads]){
       if(module&&!module.valid(x))fail();
@@ -712,11 +713,13 @@
   }
   function freeTime(l){
     const used=l.calendar?.age===l.age?l.calendar.used.length:0;
-    return Math.max(0,2-used-Number(!!commitment(l)));
+    return Math.max(0,2+(G.CNLiving?.time(l)||0)-used-Number(!!commitment(l)));
   }
   function useTime(l,label){
     if(!l.alive||!freeTime(l))return false;
     if(l.calendar?.age!==l.age)l.calendar={age:l.age,used:[]};
+    const extra=G.CNLiving?.time(l)||0;
+    if(extra>0)l.calendar.extra=Math.max(l.calendar.extra||0,extra);
     l.calendar.used.push(label.slice(0,80));
     return true;
   }
@@ -732,7 +735,7 @@
     if(cost&&!freeTime(l))return {ok:false,message:'今年排满了，明年再安排吧。'};
     if(G.CNCareerArcs?.confined(l))return {ok:false,message:'服刑期间不能安排工作、迁居或资产交易。'};
     const before={...l.stats};
-    const result=action==='household'?G.CNWealth.act(l,args,log):action==='wallet'?G.CNWealth.change(l,args,log):action==='people'?G.CNPeople.act(l,args,log):
+    const result=action==='living'?G.CNLiving.act(l,args,log):action==='household'?G.CNWealth.act(l,args,log):action==='wallet'?G.CNWealth.change(l,args,log):action==='people'?G.CNPeople.act(l,args,log):
       action==='pursuit'?G.CNPursuits.act(l,args,log):
       action==='replyFollowup'?G.CNFollowups.reply(l,args,log):
       ['marketStart','marketBuy','marketSell','marketClose'].includes(action)?G.CNMarket.transact(l,action,args,log):

@@ -631,7 +631,7 @@
         (tie?'<p class="small">你 '+tie.last+' 岁时　'+esc(tie.text)+'</p>':'')+
         (request?'<p>'+esc(request.text)+'</p>':'')+
         (tie?.repay?'<p>借出 '+money(loan(life,tie.repay-2))+'，约好你 '+tie.repay+' 岁那年还。</p>':'')+
-        (buttons?'<div class="mopts">'+buttons+'</div>':'')+'</details>';
+        (G.CNLiving?.contact(life,entry)||'')+(buttons?'<div class="mopts">'+buttons+'</div>':'')+'</details>';
     });
     const chat=life.people?.chat===life.age?'今年已经找人谈过心了。':'每年能找一个人谈心。';
     return introduction+offers+'<h4>想找谁？</h4><p class="small muted">'+chat+'见面、帮忙占 1 个空档，今年还剩 '+free+' 个。</p>'+cards.join('');
@@ -660,5 +660,5 @@
         (tie.repay==null||tie.answered==='lend'&&number(tie.repay,life.age+2)))&&
       ids.size===ties.length;
   }
-  G.CNPeople={ensure,valid,roster,trait,memories,year,decisions,render,act,favor,referrals,relationshipFactor,contactNote};
+  G.CNPeople={remember,ensure,valid,roster,trait,memories,year,decisions,render,act,favor,referrals,relationshipFactor,contactNote};
 })(typeof window==='undefined'?globalThis:window);

@@ -97,7 +97,9 @@ if(typeof module!=='undefined'&&module.exports&&!globalThis.CNPrices){require('.
       prices.homePrice=Math.round(G.CNPrices.housePrice(l,prices.homePrice)*rates.district);
       prices.food=Math.round(prices.food*rates.daily);
     }
-    const localWage=Math.round(wage*(rates?.wage??1));
+    const future=G.CNLiving?.district(l);
+    if(future)prices.rent=10*Math.round(prices.rent*future.rent/10);
+    const localWage=Math.round(wage*(rates?.wage??1)*(future?.wage??1));
     return {minMonthly:Math.round(minMonthly*(rates?.floor??1)),wage:localWage,averageMonthly:Math.round(localWage*1.8/12),...prices};
   }
   function completedDegree(l){

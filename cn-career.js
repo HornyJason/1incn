@@ -31,7 +31,7 @@
     l.income=offer.sector==='self'?Math.max(0,offer.income):Math.max(floor(l),offer.income);
     l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[l.income],...(offer.unitHousing?{unitHousing:true}:{})};
     l.edu.stage='work';l.edu.label='工作';l.flags.flexible=offer.sector==='self';
-    const e=normalize(l);e.search=null;delete e.searchStopped;
+    const e=normalize(l);e.search=null;delete e.searchStopped;if(l.living)delete l.living.leave;
     l.jobHist.push({age:l.age,title:offer.title,income:l.income});
   }
   function relocate(l,pref,city,rural=false,countySeat=null,town=null){

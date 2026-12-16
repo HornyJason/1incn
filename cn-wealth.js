@@ -48,10 +48,11 @@
     const points=urban&&cities[l.city];
     const code=Array.from(l.city||'').reduce((v,c)=>(v*31+c.charCodeAt(0))>>>0,1);
     const cycle=year<=2026?1:Math.exp((year-2026)*((code%15-5)/1000+(urban?.003:-.004))+.074*(Math.sin((year-2026)/3+code)-Math.sin(code)));
-    if(points)return interpolate(year,dates.map((d,i)=>[d,points[i]]))*10000*cycle;
+    const future=G.CNLiving?.district(l,year)?.price||1;
+    if(points)return interpolate(year,dates.map((d,i)=>[d,points[i]]))*10000*cycle*future;
     const local=urban?1+((code%35)-17)/100:1;
     const wave=.035*(Math.sin(year*.6+code)-Math.sin(2025*.6+code));
-    return index(year).housing*local*(1+wave)*cycle;
+    return index(year).housing*local*(1+wave)*cycle*future;
   }
   function housePrice(l,base){
     const value=home(l,l.year||2026);
