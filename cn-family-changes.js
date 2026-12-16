@@ -33,7 +33,7 @@
       log(l,'family','家里搬到'+to.city+'。你给装课本的纸箱画了个圈，想在报到那天不用先拆完半个屋子。'+(old.rural?'老屋还在，放假还能回去。':''));
     }else {
       if(!G.CNEconomy.sameLocation(l,to))l.flags.livesWithParents=false;
-      log(l,'family',parent+'说搬到'+to.city+'了，'+(l.year<2012?'信里还画了张路线图':'接着又发了张公交站的照片')+'：“下次到了车站，我来接你。”');
+      log(l,'family',parent+'说搬到'+to.city+'了，'+(l.year<2012?'信封背面写了新地址':'接着又发了张公交站的照片')+'：“下次到了车站，我来接你。”');
     }
     return true;
   }

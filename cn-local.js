@@ -133,7 +133,7 @@
     {title:'叶子船被石头拦住了',text:'雨刚停，路边还积着水。你把一片叶子放进水里，它刚漂一小段就撞上石头。',options:[
       ['轻轻拨水，接着看它怎么漂','happy','你把水朝边上一拨。叶子绕过石头，漂到有两片树叶的那头。'],
       ['请旁边的小朋友搭一座桥','social','你扶住扁木片，对方拿了两块石头垫在下面。松手的时候，桥没掉下去。'],
-      ['把水洼和挡路的石头画下来','know','你在纸上标了两块石头。一边的水能绕过去，另一边的叶子一直卡着。']]},
+      ['看看水为什么流不走','know','你蹲下来挪了一块石头。一边的水能绕过去，另一边的叶子一直卡着。']]},
     {title:'床单后面要演一出戏',text:'两把板凳架起一块旧床单。小伙伴把布偶摆到帘前，问这回谁来演。',options:[
       ['自己给布偶编一段','happy','你的布偶找不到家。你把一只长袜套上手，让它带布偶走过那条假装有水的河。'],
       ['和小伙伴轮流演','social','你上台忘了下一句。台下的小伙伴小声补了一句，正好接住了戏。'],
@@ -244,7 +244,7 @@
     [
       {name:'足球',start:'去踢一场球',first:'你们拿两个书包当球门。你第一脚打在墙上，守门的同学把球踢回来，说这球不算，再来。',invite:'周六有个空场地，几个常来踢球的人说想约场比赛。两边都差人，名单还没凑齐。',project:'约朋友组一支球队',echo:'去年一起踢球的人又来了。你在人群里认出当时的九号，号码是你们用笔写在球衣上的。'},
       {name:'跳绳',start:'跟着学花样跳绳',first:'你第一次换手没绊到脚。同学还照老样子数着拍子，直到你又跳了一轮才发现成功了。',invite:'运动会有个双人节目的位置。常跟你练绳的同学想把你们都会的几组动作接起来。',project:'一起编一段双人跳绳',echo:'你们还记得去年最后一拍怎么踩。这次跳完绳，两个人转过来击了下掌。'},
-      {name:'定向运动',start:'拿着手绘图找路',first:'图上最后一站在你天天经过的那条巷子。你从另一头进去，绕到熟悉的门牌前，才看见藏着的标记。',invite:'这次轮到你们组出寻宝题。伙伴知道你上次把路线都走完了，问你愿不愿先画一张。',project:'设计一条寻宝路线',echo:'你跟着试走的人走了一趟。两个人在同一个路口转错了，你回去把箭头挪到了路名旁边。'}
+      {name:'定向运动',start:'参加巷子里的寻宝赛',first:'最后一站在你天天经过的那条巷子。你从另一头进去，绕到熟悉的门牌前，才看见藏着的标记。',invite:'这次轮到你们组出寻宝题。伙伴问你还记不记得上回藏东西的地方。',project:'替下一组人藏好线索',echo:'你跟着试走的人走了一趟。两个人在同一个路口转错了，你把纸条从树背后挪到了树杈上。'}
     ],
     [
       {name:'阅读',start:'参加图书交换',first:'你在书签上写了一句开头，把结局藏着没说。下课就有人来借，还问有没有第二册。',invite:'借过你书的同学周末要办交换会，问你能不能一起登记，也带几本愿意换出去的书。',project:'筹办一次旧书交换',echo:'有人把一张书签夹进你那本书里。背面写着他最喜欢的一句，还标了页码。'},
@@ -549,7 +549,7 @@
   }
   function festival(l,{dec,opt}){
     const a=l.age,s=l.stats,done=l.done;
-    if(a>=35&&a<=37&&G.CNSociety.parentsAlive(l)&&!G.CNEngine.sameHome(l)&&!done.festival)return [dec(l,'festival','春节快到了，今年怎么过？',l.pref===l.birthPref?'家里在订年夜饭的菜，问今年要不要多摆你一副碗筷。':'家里发来一张时刻表，说最后一班接驳车开得早，问你除夕能不能赶回来。',[
+    if(a>=35&&a<=37&&G.CNHousehold.parentsAway(l)&&!done.festival)return [dec(l,'festival','春节快到了，今年怎么过？',l.pref===l.birthPref?'家里在订年夜饭的菜，问今年要不要多摆你一副碗筷。':'家里发来一张时刻表，说最后一班接驳车开得早，问你除夕能不能赶回来。',[
       opt('回家吃一顿团圆饭','花费 '+G.CNEngine.money(G.CNPrices.cost(l,1200))+'，社交 +8',l=>{l.savings-=G.CNPrices.cost(l,1200);s.social+=8;s.happy+=4;return '你把行李放在门口，熟悉的饭菜已经摆上桌。饭后，家人又往你的包里塞了很多东西。';},3),
       opt('留在现在的城市，和朋友一起过','花费 '+G.CNEngine.money(G.CNPrices.cost(l,600))+'，心情 +6',l=>{l.savings-=G.CNPrices.cost(l,600);s.happy+=6;return l.year<2000?'你和朋友一起包了两大盘饺子。第二天早上，锅里还剩一盘。':'你和朋友一起包饺子，吃完给家里打了个电话。';}),
       opt('安排工作，把团聚放在错峰假期','社交 +2',l=>{s.social+=2;return '你选择错峰回家。人少一点，陪家人说话的时间反而多了一点。';})])];
@@ -564,7 +564,7 @@
         const result=G.CNAssets.transact(l,'buyHome',{size:'small',mode:'loan',use:'self'},()=>{});if(!result.ok)return result.message;s.happy+=5;return `你在${G.CNEconomy.locationName(l)}安下一个家。收房那天，屋子还空着，你先认真量了窗帘的尺寸。`;
       },2),
       ...(G.CNLiving?.choices(l,opt)||[]),
-      opt('继续租住',`每月租金约 ${G.CNHousehold.rentMoney(rent)}`,l=>{l.flags.passedHouse={year:l.year,price:q.price};l.flags.livesWithParents=false;s.happy+=3;return '你把续租合同签了，给自己留下一笔储备。';},2),
+      opt('继续租住',`每月租金约 ${G.CNHousehold.rentMoney(rent)}`,l=>{l.flags.passedHouse={year:l.year,price:q.price};l.flags.livesWithParents=false;l.flags.rentByChoice=true;s.happy+=3;return '你把续租合同签了，给自己留下一笔储备。';},2),
       opt('回到家乡，重新安排生活',l.countySeat?'回家乡住，仍可在本县通勤':'回到家乡后，重新寻找工作',l=>{
         const home=G.CNEconomy.birthAddress(l),local=G.CNEconomy.localCountyMove(l,home);
         G.CNCareer.relocate(l,home.pref,home.city,home.rural,null,home.town);s.social+=8;
@@ -584,7 +584,7 @@
         l.done.youthEcho=true;
       }
     }
-    if(a===35&&G.CNSociety.parentsAlive(l)&&G.CNEngine.sameHome(l)&&!l.done.festival){l.done.festival=true;log(l,'family',l.rural?'村里陆续响起招呼声。你和父母约好年夜饭的时间，回家前顺路给他们捎上镇上买的年货。':'春节前，你和父母约好了年夜饭的时间。就在同一座城里，不用赶车，带上他们爱吃的东西就能回家。');}
+    if(a===35&&G.CNSociety.parentsAlive(l)&&!G.CNHousehold.parentsAway(l)&&!l.done.festival){l.done.festival=true;log(l,'family',l.rural?'村里陆续响起招呼声。你和父母约好年夜饭的时间，回家前顺路给他们捎上镇上买的年货。':'春节前，你和父母约好了年夜饭的时间。就在同一座城里，不用赶车，带上他们爱吃的东西就能回家。');}
     G.CNStudy.year(l,log);
     G.CNRaising?.year(l);
     const confined=G.CNCareerArcs?.confined(l);

@@ -8,7 +8,7 @@
   const operating=(l,b)=>b&&!l.retired&&l.job?.sector==='self'&&l.job.title===b.title&&l.job.sinceAge===b.start;
   const setIncome=(b,mode,factor)=>{
     b.mode=mode;
-    b.base=Math.round(cap(b.base*factor,1,300000));
+    b.base=Math.round(cap(b.base*factor,1,1200000));
   };
 
   function year(l,log){
@@ -29,11 +29,21 @@
     const multiplier=b.mode==='fixed'?.78+shock*.48:b.mode==='shared'?.69+shock*.65:
       shock<.20?.13+shock*.80:shock<.75?.53+shock*.85:1.52+(shock-.75)*2;
     const repeatClients=.85+l.stats.social*.003;
-    const pay=Math.round(b.base*multiplier*repeatClients*(1+Math.min(6,years-1)*.025));
+    let pay=Math.round(b.base*multiplier*repeatClients*(1+Math.min(6,years-1)*.025));
+    const reviewed=b.growth?.due===l.age;
+    if(reviewed){
+      const prev=b.growth.income;
+      const up=draw(l,0x438f92+l.age*37)<b.growth.chance;
+      pay=up?Math.max(pay,Math.round(prev*(1.13+shock*.24))):Math.round(prev*(.7+shock*.25));
+      log(l,'work',(up?'多接的单子做完了，扣去新添的人手和房租，':'新添的工位有一半时间空着，扣掉工钱和租金，')+
+        '全年经营收入从 '+money(prev)+' 变成 '+money(pay)+'。',up?'good':'bad');
+      delete b.growth;
+    }
     l.income=pay;
     b.weak=pay<b.base*.65?Math.min(4,(b.weak||0)+1):0;
     l.job.salaryHistory.push(pay);if(l.job.salaryHistory.length>12)l.job.salaryHistory.shift();
-    if(multiplier<.55){
+    if(reviewed)return 0;
+    if(multiplier<.55&&pay<b.base*.65){
       l.stats.happy-=3;
       log(l,'work',b.title+'这一年有几单没接成，全年经营所得 '+money(pay)+'。','bad');
     }else if(years<=3||multiplier>1.5){
@@ -54,21 +64,29 @@
   function decision(l,b,step,kit,title,text,options){
     return [kit.dec(l,'careerBusiness_'+b.id+'_'+b.start+'_'+step,title,text,options)];
   }
+  function expansion(l,b,share){
+    const annual=Math.max(b.base,l.income*.7,G.CNEconomy.profile(l).wage*.6);
+    const capital=Math.round(cap(annual*(share?.52:.42),6500,450000));
+    const chance=cap(Math.round(68+(l.stats.social+l.stats.know-90)*.13-(b.weak||0)*5),52,85);
+    return {capital,chance,promise:'明年经营收入有 '+chance+'% 的机会提高，接不到单会亏掉一部分本钱',
+      plan(){b.growth={due:l.age+1,chance:chance/100,income:Math.max(1,l.income)};}};
+  }
   function first(l,b,scene,kit,effects){
     const {cash}=effects,{opt}=kit,local=(b.home||l).rural||!!(b.home||l).town;
     const share=scene.kind==='partner',credit=scene.kind==='arrears';
     const years=credit?1:2;
-    const fee=Math.round(cap(b.base*(share?.16:credit?.24:.30),3500,38000));
+    const deal=expansion(l,b,share),fee=deal.capital;
     const window=l.flags.retireAt||(l.age<60?60:65);
     const options=[];
     if(l.savings>=fee&&l.age+years<window){
       const exposure=share?'扩大经营，先投 '+money(fee)+'，两年后按份额结算':
         '扩大经营，先垫 '+money(fee)+'，'+(credit?'明年核对欠款':'两年后结大单')+'，可能只收回一部分';
-      options.push(opt(scene.bet,exposure,()=>{
+      options.push(opt(scene.bet,exposure+'。'+deal.promise,()=>{
+        deal.plan();
         cash(l,-fee);b.turn={at:l.age,due:l.age+years,capital:fee};
-        if(share){setIncome(b,'shared',1.12);l.stats.health+=3;}
+        if(share){setIncome(b,'shared',1.22);l.stats.health+=3;}
         else setIncome(b,'variable',credit?1.08:1.15);
-        return share?'钱凑齐了。你们先坐下来把各自出多少钱、上几天班定下来。':
+        return share?'你们把钱投了进去。下个月起，每周多开两天，能不能多挣还得看有多少回头客。':
           credit?'你把对方答应分几次付写在单子上，先从手头拿钱把这批做完。':
             '你照对方定的量先垫了钱。等这批做完，才能拿到整笔款。';
       },b.weak>=2?1:3));
@@ -99,9 +117,10 @@
       cash(l,amount);
       b.turn={at:t.at,closed:true};
     };
-    const options=[],cost=Math.round(cap(b.base*.18,3500,36000));
+    const options=[],deal=expansion(l,b,share),cost=deal.capital;
     if(l.savings+amount>=cost)options.push(opt(share?'加一笔本钱，多排些活':'再备一批，接更大的单',
-      income+'，再投入 '+money(cost)+' 扩大经营，进账会有起伏',()=>{
+      income+'，再投入 '+money(cost)+' 扩大经营。'+deal.promise,()=>{
+        deal.plan();
         finish();cash(l,-cost);setIncome(b,share?'shared':'variable',good?1.25:1.15);
         return share?'你们把多添的开支逐笔写进账里，排出了下一轮能接的班。':
           '你把收回的钱和新投的本钱分开记，下批要用的东西这次照订单备。';
@@ -123,13 +142,14 @@
     if(!b)return true;
     const integer=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
     const t=b.turn,scene=details[b.id];
-    if(!Object.hasOwn(details,b.id)||!integer(b.start,18,l.age)||!integer(b.base,1,300000)||
+    if(!Object.hasOwn(details,b.id)||!integer(b.start,18,l.age)||!integer(b.base,1,1200000)||
       !['fixed','variable','shared'].includes(b.mode)||typeof b.title!=='string'||!b.title.length||b.title.length>110||
       b.home&&!location(b.home)||b.weak!=null&&!integer(b.weak,0,4))return false;
+    if(b.growth&&(!integer(b.growth.due,b.start,120)||!integer(b.growth.income,1,1e10)||!(b.growth.chance>=.52&&b.growth.chance<=.85)))return false;
     if(t==null)return true;
     if(!t||!integer(t.at,b.start+3,l.age))return false;
     if(t.closed===true)return t.capital==null&&t.due==null;
-    return t.closed==null&&t.due===t.at+(scene.kind==='arrears'?1:2)&&integer(t.capital,3500,38000);
+    return t.closed==null&&t.due===t.at+(scene.kind==='arrears'?1:2)&&integer(t.capital,3500,450000);
   }
   G.CNCareerBusiness={year,decisions,operating,valid,setIncome};
 })(typeof window!=='undefined'?window:globalThis);

@@ -6,7 +6,7 @@
       match:/记账|财务|成本|结算|出纳|会计|行政|档案|数据录入/,fields:['accounting','business'],
       city:['结算助理',1.25,'本地商贸公司'],local:['门店记账员',1.16,'乡镇商贸门店']},
     {id:'repair',name:'设备巡检与维修',project:'跟师傅检查设备，写完一份故障交接单',
-      match:/维修|维保|机电|设备|装配|技术工|钳工|机械|模具|巡检|数控/,fields:['technical','mechanical'],
+      match:/机修|维修|维保|机电|设备|装配|技术工|钳工|机械|模具|巡检|数控/,fields:['technical','mechanical'],
       city:['设备巡检技工',1.42,'本地维保公司'],local:['设备维修学徒',1.23,'乡镇维修铺']},
     {id:'logistics',name:'仓储盘点与配送排班',project:'排出一天的收发班次，找出两笔库存差错',
       match:/仓|配送|运送|物流|调度|装卸|分拣|快递|寄递|港区|货运|客运/,fields:['transport'],
@@ -39,14 +39,69 @@
     retail:{name:'百货销售和理货',project:'清点柜台里的存货，再换一次橱窗布置',city:['百货售货员',1.32,'百货公司'],local:['售货员',1.17,'镇上商店']}
   };
   const earlySkills=skills.map(course=>({...course,...vocational[course.id]}));
-  const catalog=l=>l?.year<2000?earlySkills:skills;
+  const special={
+    civil:['窗口办件与材料归档','整理一批退回的办件，列清补交材料'],
+    education:['教学设计与课堂练习','根据学生的错题重做一份教案'],
+    lab:['检测数据与误差分析','查出两批样品读数相差过大的原因'],
+    health:['交接班与病历整理','把交班记录里漏掉的事项一一补齐'],
+    construction:['工程识图与现场验收','对照图纸核算一批进场材料'],
+    law:['合同审查与条款比对','比对两版合同，找出付款期限的变化'],
+    media:['采访与音视频剪辑','把一段访谈剪成两分钟短片'],
+    finance:['成本核算与月末对账','查清月底账上多出的一笔钱'],
+    independent:['项目报价与回款','给下一单列出成本和分期收款日期'],
+    general:['办公表格与业务交接','整理一份接班就能接着用的工作表']
+  };
+  const fieldFor=l=>l?.job?G.CNWorkStories?.category(l):null;
+  function catalog(l){
+    const field=fieldFor(l);
+    if(l?.year<2000)return earlySkills;
+    if(!special[field])return skills;
+    return skills.map(course=>course.id===workCourses[field]?{...course,name:special[field][0],project:special[field][1]}:course);
+  }
   const skillById=(id,l)=>{
     const record=l?.skillCourses?.find(row=>row.id===id);
-    const courses=record&&l.born.y+record.age<2000?earlySkills:catalog(l);
+    if(record?.name&&typeof record.name==='string'&&skills.some(c=>c.id===id))return {...skills.find(c=>c.id===id),name:record.name};
+    const courses=record?(l.born.y+record.age<2000?earlySkills:skills):catalog(l);
     return courses.find(course=>course.id===id);
   };
+  const workCourses={independent:'office',civil:'office',hardware:'repair',software:'digital',health:'care',lab:'digital',education:'office',construction:'repair',finance:'office',law:'office',logistics:'logistics',agriculture:'agriculture',food:'food',design:'design',media:'design',hospitality:'retail',commerce:'retail',general:'office'};
+  function relevant(l,course){
+    if(!l.job)return false;
+    const field=G.CNWorkStories?.category(l);
+    const title=l.job.baseTitle||l.job.title;
+    return course.match.test(title)||course.id===workCourses[field]||l.job.sector==='self'&&['office','retail'].includes(course.id);
+  }
+  function benefit(l,course){
+    if(!relevant(l,course))return '';
+    const owner=l.job.sector==='self';
+    return '结课后 1 至 3 年内仍做这行，'+(owner?'60% 的机会把经营收入提高 18%':'40% 的机会加薪 12%'+(G.CNCareer.civil(l)||l.job.promotions>=2?'':'，另有 15% 的机会获提拔，工资涨 30%'))+'。';
+  }
+  function reviewCourses(l,log){
+    for(const item of l.skillCourses||[]){
+      if(item.due!==l.age||item.reviewed)continue;
+      item.reviewed=true;
+      const course=skillById(item.id,l);
+      if(!course||!relevant(l,course)||item.field&&item.field!==fieldFor(l)||l.retired||G.CNCareerArcs?.confined(l))continue;
+      const owner=l.job.sector==='self',base=l.income;
+      const roll=G.CNQueer.draw(l.seed,78615+item.age*37+skills.findIndex(c=>c.id===item.id));
+      const role=G.CNWorkStories?.forJob(l);
+      const target=role?.ladder[l.job.promotions||0]||(!l.job.promotions?l.job.title+'组长':null);
+      let text='';
+      if(!owner&&roll>=.4&&roll<.55&&target&&!G.CNCareer.civil(l)&&!l.job.workTrial&&(l.job.promotions||0)<2&&l.age-(l.flags.lastPromotionAge??0)>=3){
+        if(role)l.job.workField=fieldFor(l);l.job.baseTitle??=l.job.title;
+        G.CNCareer.promote(l,target);l.job.track='lead';l.job.nextOpportunity=l.age+4;
+        text='主管拿你交的那份作业做了培训样本。新一轮调岗，你升到了'+target+'，年薪涨到 '+G.CNEngine.money(l.income)+'。';
+      }else if(roll<(owner?.60:.40)){
+        l.income=Math.round(base*(owner?1.18:1.12));
+        const b=l.careerArcs?.business;
+        if(owner&&b&&b.start===l.job.sinceAge)b.base=Math.min(1200000,Math.round(b.base*1.18));
+        text=owner?'你用课上学的办法压低了成本，今年多挣了 '+G.CNEngine.money(l.income-base)+'。':'你接手了组里最费时间的那摊活。调薪时，每月多了 '+G.CNEngine.money((l.income-base)/12)+'。';
+      }else text='你把课上的作业拿来改了改，用在了手头的活儿上。这次收入没变。';
+      log(l,'work',item.age+' 岁学的「'+course.name+'」派上了用场。'+text);
+    }
+  }
   const recommendedSkill=(l,title=l.job?.title)=>
-    catalog(l).find(course=>title&&course.match.test(title))||catalog(l).find(course=>course.fields.includes(l.flags.major))||catalog(l)[0];
+    catalog(l).find(course=>title===l.job?.title&&course.id===workCourses[fieldFor(l)]&&special[fieldFor(l)]&&fieldFor(l)!=='general')||catalog(l).find(course=>title&&course.match.test(title))||catalog(l).find(course=>relevant(l,course))||catalog(l).find(course=>course.fields.includes(l.flags.major))||catalog(l)[0];
   function trainedFor(l,title){
     const mostRecent=l.skillCourses?.findLast(row=>{
       const course=skillById(row.id,l);
@@ -56,8 +111,8 @@
   }
   const completedSkill=(l,id)=>l.skillCourses?.some(row=>row.id===id);
   function finishSkill(l,course){
-    l.skillCourses.push({id:course.id,age:l.age});
-    return '你学完了「'+course.name+'」，'+course.project+'。找相关工作时可以把作品带去。';
+    l.skillCourses.push({id:course.id,age:l.age,...(relevant(l,course)?{name:course.name,field:fieldFor(l),due:l.age+1+Math.floor(G.CNQueer.draw(l.seed,47331+l.age)*3)}:{})});
+    return '你学完了「'+course.name+'」，'+course.project+'。找相关工作时可以把作品带去。'+benefit(l,course);
   }
   function normalizeSkills(l){
     if(l.skillCourses)return;
@@ -76,6 +131,7 @@
   function active(l){return !!normalize(l)||l.flags.studyReducedAge===l.age;}
   function begin(l){const targetDegree=target(l);if(!targetDegree)return '';l.flags.furtherStudy={phase:'prep',startAge:l.age,examAge:l.age+1,finishAge:l.age+4,target:targetDegree};return targetDegree;}
   function year(l,log){
+    reviewCourses(l,log);
     const s=normalize(l);if(!s)return;
     l.flags.studyReducedAge=l.age;
     if(l.age>s.startAge)l.stats.know+=1;
@@ -155,5 +211,5 @@
       opt('查看结果','',l=>{const pass=l.r.chance(Math.min(.85,.25+l.stats.know*.006+rank(l)*.035));l.flags.studyReducedAge=l.age;if(!pass){delete l.flags.furtherStudy;return '这次没能进入录取名单。你收好复习资料，先把工作和生活安顿下来；以后还可以再试。';}s.phase='enrolled';s.finishAge=l.age+3;return `你被${s.target}阶段的非全日制学习项目录取了。接下来三年继续半工半读，完成课程和毕业要求后才能取得新的学历。期间工作收入按原岗位的七成领取。`;})
     ])];
   }
-  G.CNStudy={skills,catalog,skillById,recommendedSkill,trainedFor,completedSkill,finishSkill,skillCost,rank,target,normalize,active,begin,year,decisions,settleCampus,studentBudget};
+  G.CNStudy={skills,benefit,relevant,catalog,skillById,recommendedSkill,trainedFor,completedSkill,finishSkill,skillCost,rank,target,normalize,active,begin,year,decisions,settleCampus,studentBudget};
 })(typeof window!=='undefined'?window:globalThis);

@@ -27,6 +27,7 @@
   function hire(l,offer){
     const firstFromSchool=!l.jobHist.length&&(l.flags.earlyWork||Number.isInteger(l.flags.gradAge)||
       ['jhs','hs','voc','training','univ','college','grad'].includes(l.edu.stage));
+    if(firstFromSchool)G.CNHousehold.settleLocal(l);
     if(firstFromSchool&&l.focus==='学习')l.focus='事业';
     l.income=offer.sector==='self'?Math.max(0,offer.income):Math.max(floor(l),offer.income);
     l.job={title:offer.title,kind:offer.kind,sector:offer.sector||'private',sinceAge:l.age,salaryHistory:[l.income],...(offer.unitHousing?{unitHousing:true}:{})};
@@ -39,7 +40,7 @@
     if(G.CNEconomy.sameLocation(l,target))return false;
     if(!l.retired&&!G.CNEconomy.localCountyMove(l,target))leave(l);
     else if(l.employment?.search){delete l.employment.search.offers;delete l.employment.search.offersAge;}
-    G.CNHousehold.leaveHome(l);
+    G.CNHousehold.leaveHome(l);delete l.flags.rentByChoice;
     delete l.flags.livingWithChild;delete l.countySeat;delete l.town;
     Object.assign(l,target);delete l.flags.campusJobCity;
     l.flags.livesWithParents=G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))&&G.CNSociety.parentsAlive(l);
@@ -58,8 +59,8 @@
     l.jobHist.push({age:l.age,title,income:l.income});
     l.peak.income=Math.max(l.peak.income,l.income);
   }
-  function promote(l,title){
-    const pay=Math.ceil(l.income*1.3);
+  function promote(l,title,factor=1.3){
+    const pay=Math.ceil(l.income*factor);
     if(title){
       changeRole(l,title,pay);
       l.job.promotions=(l.job.promotions||0)+1;

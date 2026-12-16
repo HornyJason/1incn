@@ -533,3 +533,42 @@ body:has(#pxRoom[open]) {overflow:hidden}
 .cn-panorama [hidden],#pxRoom [hidden] {display:none!important}
 #pxRoom ::-webkit-scrollbar-track,#pxRoom::-webkit-scrollbar-track {background:transparent;border:0}
 @media(prefers-reduced-motion:reduce){.cn-panorama *,#pxRoom *, .scene-end * {animation:none!important;transition:none!important}}
+/* 保留双指缩放，快速确认按钮时不触发双击缩放。 */
+button,summary,label,select,[role=button],.cn-dialog .mopts {touch-action:manipulation}
+.cn-birth-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.cn-birth-actions .eyebrow {margin:0}
+/* 生活安排 · 想做的事 */
+#assetDialog {scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#assetDialog::-webkit-scrollbar {width:5px}
+#assetDialog::-webkit-scrollbar-track {background:transparent;border:0}
+#assetDialog::-webkit-scrollbar-thumb {background:var(--line);border-radius:6px}
+#assetBody .cn-project-head {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;margin:20px 0 14px}
+#assetBody .cn-project-head :is(p,h4) {margin:0}
+#assetBody .cn-project-head p,#assetBody .cn-project summary small {font:400 13px/1.5 var(--sans,system-ui);color:var(--muted)}
+#assetBody .cn-project {padding:0 16px;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+#assetBody .cn-project summary,.cn-active-project>div:first-child {display:flex;align-items:center;gap:14px;padding-block:13px;list-style:none;line-height:1.45}
+#assetBody .cn-project summary::-webkit-details-marker {display:none}
+#assetBody .cn-project summary b {font-size:17px;font-weight:600}
+#assetBody .cn-project summary small {display:block;margin-top:3px}
+#assetBody .cn-project summary:after {content:'';width:7px;height:7px;flex:none;transform:rotate(45deg);border:solid var(--accent);border-width:0 1.5px 1.5px 0;margin:-4px 5px 0 auto}
+#assetBody .cn-project[open] summary:after {transform:rotate(225deg);margin-top:3px}
+#assetBody :is(.cn-project,.cn-active-project) svg {width:44px;height:44px;background:#f6e9cd;flex:none;border-radius:9px}
+#assetBody .cn-project:nth-of-type(even) svg {background:#e3eee1}
+#assetBody .cn-project[open] {border-color:var(--accent);padding-bottom:14px}
+#assetBody .cn-project[open] summary {border-bottom:1px dashed var(--line)}
+#assetBody .cn-project p {margin:12px 0;line-height:1.65}
+#assetBody .cn-project .mopts {margin:0}
+#assetBody .cn-project .mopts button {background:var(--accent-soft);border:0;padding:12px 14px}
+#assetBody .cn-active-project>div:first-child {padding-top:0}
+.cn-progress {display:flex;gap:4px}
+.cn-progress i {flex:1;height:5px;border-radius:3px;background:var(--line)}
+.cn-progress i.filled {background:var(--accent)}
+@media(max-width:540px){
+  #assetBody .cn-project {padding-inline:11px}
+  #assetBody .cn-project summary {gap:10px}
+  #assetBody .cn-project summary b {font-size:16px}
+  #assetBody .cn-project svg {width:36px;height:36px}
+}
+.cn-course {display:flex;flex-direction:column;gap:5px;min-width:0}
+#assetBody .cn-course button {margin:0;padding:11px 13px;text-align:left;min-height:44px}
+.cn-course small {display:block;line-height:1.55;color:var(--muted);padding:0 4px 6px}

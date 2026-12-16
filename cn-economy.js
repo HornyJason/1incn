@@ -123,7 +123,10 @@ if(typeof module!=='undefined'&&module.exports&&!globalThis.CNPrices){require('.
     const p=profile(l),degree=completedDegree(l);
     let school=0;
     if(degreePay[degree]&&['大专','本科','硕士','博士'].includes(degree)){
-      school=({985:.18,211:.10}[l.edu.tier]||0)*
+      // 游戏内的高竞争院校样本，不代表现实排名。
+      const selective=['北京大学','清华大学','复旦大学','上海交通大学','浙江大学','中国科学技术大学','南京大学','中国人民大学','武汉大学','华中科技大学'].includes(l.edu.school);
+      const graduate=degree==='硕士'||degree==='博士';
+      school=(graduate&&selective?(degree==='博士'?.69:.59):({985:graduate?.26:.18,211:.10}[l.edu.tier]||0))*
         (kind==='basic'?.15:kind==='skilled'?.55:1);
     }
     const experience=Math.min(.25,(l.careerYears||0)*.008),base=kind==='basic'?.61:kind==='skilled'?.76:.82;

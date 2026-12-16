@@ -19,11 +19,35 @@
     return marker?marker+' 年，'+memory[marker]+'。那年你 '+(marker-year)+' 岁。':
       '你出生这一年，'+(calendar.get(year)?.title||'家里添了一双筷子')+'。';
   }
+  // 新闻的日期和标题固定，同一件事在不同人家里留下的印象各有不同。
+  const scenes={
+    1977:['招生简章贴出来那天，有人骑了十几里路去借一套旧课本。','有人下班就趴在饭桌上复习，吃饭时才肯收起书。','卖废品的人从一捆旧书里挑出几本数理化，单搁在一边。'],
+    1983:['邻居端着碗来看春晚，碗底那几个饺子一直没吃。','窗里传出相声，窗外也跟着笑。','到初二走亲戚，大人还在学晚会上的那几句。'],
+    1997:['有人把七月一日那张报纸夹进了相册。','交接仪式播到半夜，隔壁还亮着灯。','街边的小摊上，多了一排印着紫荆花的小旗。','小卖部里那盘《东方之珠》翻来覆去地放。'],
+    2001:['听说进口车要降价，几个人围着报纸算了半天，散了各骑各的自行车回家。','吃晚饭时，电视里说了好几遍“入世”。有人问，这下咱这儿卖的衣服能便宜多少？','一家服装厂在车站贴了招工启事，会踩缝纫机的，当天就能试工。'],
+    2003:['春天，药店把体温计摆在了最显眼的位置。','那阵子去串门，隔着院门喊两句就走了。','神舟五号落地的照片登了整版，有人把它剪下来贴在墙上。'],
+    2008:['五月，街边的募捐点排了长队。有人捐完钱没留名字。','八月的晚上，卖电视的店关门晚了，玻璃橱窗前站满了看比赛的人。','开幕式那晚，烟花在电视上炸开，楼上响了一阵掌声。'],
+    2010:['小卖部的玻璃柜里摆着蓝色的海宝，挨着两盒电池。','有人从上海带回一本世博护照，饭桌上一人传着翻两页。'],
+    2020:['菜摊把当天的菜价发在群里，凑齐十份才肯送一趟。','门口挂了个喇叭。家里人听了几天，都能跟着背了。','上网课的孩子答完题，屏幕里才传来老师的声音，话筒没开。'],
+    2022:['冬奥会开幕那几天，街边有孩子拿橘子皮给自己做冰墩墩。','电视里刚比完滑雪，院子里的孩子就踩着两块硬纸板开始学。']
+  };
+  function glimpse(l,born){
+    const pool=scenes[l.year];
+    const pick=(n,k)=>Math.floor(G.CNQueer.draw(l.seed,l.year*379+k)*n);
+    if(pool)return pool[pick(pool.length,61)];
+    if(born){
+      const tales=l.rural?['来道喜的人挎着一篮鸡蛋，篮底还垫了把稻草。','家里在院里扯了根新绳，专晾你那一排小衣裳。','午饭后，邻家小孩扒着门框，想看看你睁眼没有。']:
+        l.town?['赶集回来，亲戚手上多了双给你的小布鞋。','家门口那家铺子的老板娘第一个来抱你。','有人从县城捎了包奶粉来，外头裹了两层纸。']:
+        ['隔壁送来一袋穿小了的衣服，挑了半天，没有一件小到你能穿。','来串门的亲戚都说你像家里人。至于像谁，谁也没说服谁。','你睡得正熟，来道喜的人都挤在门口小声说话。'];
+      return tales[pick(tales.length,71)];
+    }
+    return '';
+  }
   function birth(life,log,explicit=false){
     if(life.year>=lastYear&&!explicit)return;
     const entry=calendar.get(life.year);
     if(!entry||active(life))return;
-    log(life,'history','出生这一年，'+entry.title+'。');
+    log(life,'history','出生这一年，'+entry.title+'。'+glimpse(life,true));
     life.chronicle={year:life.year,index:life.log.length-1,busy:false,pay:1,family:1};
   }
   const provinceIn=(life,region)=>region.some(place=>life.pref.startsWith(place));
@@ -173,7 +197,8 @@
     const {detail,effects}=restricted?{detail:'',effects:[]}:adjust(life,record);
     if([2008,2015].includes(life.year)&&life.investments?.some(row=>row.product==='equity'))life.flags.marketShockAge=life.age;
     record.busy=!!detail||[1957,1966,1968,1976,1977,1989,1998,2003,2008,2020].includes(life.year);
-    const story=detail||(!restricted&&life.age>=5&&(effects.length||record.busy)?entry.detail:'');
+    const local=!restricted&&glimpse(life,false);
+    const story=detail||local||(!restricted&&life.age>=5&&(effects.length||record.busy||G.CNQueer.draw(life.seed,life.year*173)<.27)?entry.detail:'');
     log(life,'history',entry.title+'。'+story);
     const row=life.log[record.index];
     const origin=record.origin&&chosen(life,record.origin);

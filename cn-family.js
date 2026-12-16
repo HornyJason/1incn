@@ -18,8 +18,8 @@
     return l.kinship;
   }
   // 换到孩子的视角时，家长是谁要以成为一家人那年为准，不能用上局结束时的伴侣代替。
-  function otherParent(l){
-    const p=l.spouse;
+  function otherParent(l,partner=l.spouse){
+    const p=partner;
     if(!p||p.alive===false)return null;
     return {name:p.name,sex:p.sex,ageDiff:p.ageDiff??0,income:Math.round(p.income||0)};
   }
@@ -35,7 +35,10 @@
     const options=names.filter(n=>!relatives.has(n));
     return l.r.pick(options.length?options:names);
   }
-  function amounts(l){const p=G.CNEconomy.profile(l);return (p.tier==='大城市'?[600,3000,10000]:p.tier==='区域中心城市'?[400,2000,8000]:p.tier==='县镇'?[200,600,4000]:[200,1000,6000]).map(n=>Math.max(1,G.CNPrices.cost(l,n)));}
+  function amounts(l){const p=G.CNEconomy.profile(l);return (p.tier==='大城市'?[600,3000,10000]:p.tier==='区域中心城市'?[400,2000,8000]:p.tier==='县镇'?[200,600,4000]:[200,1000,6000]).map(n=>{
+      const v=G.CNPrices.cost(l,n),unit=v<50?5:v<200?10:v<1000?100:v<5000?200:500;
+      return Math.max(unit,Math.round(v/unit)*unit);
+    });}
   function recipients(l){
     normalize(l);
     const person=(id,name,relation)=>({id,name,label:name+'（'+relation+'）'});
@@ -59,6 +62,7 @@
   }
   function request(l,action,args,log){
     const s=normalize(l),fail=message=>({ok:false,message});if(!l.alive||l.age<18)return fail('成年后再安排这些家庭心意。');
+    if(action==='tryChild')return tryChild(l,log);
     if(action==='hostParents')return G.CNHousehold.host(l,args.id,log);
     if(action==='gift'){
       const to=recipients(l).find(p=>p.id===args.id);if(!to)return fail('暂时没有这个收红包的人。');
@@ -86,7 +90,7 @@
   const activities=[
     {interest:'动手制作',first:'用纸板做一架会转的风车',early:'试了三个大小的叶片，终于让风车在窗边转起来了',earlyEcho:'拿出去年剩下的纸板，这回自己给风车加了一个底座',
       project:'想做个能夹在床头的阅读灯，试了两次竹夹都往下掉',help:'给孩子找些废料，陪着试不同的夹法',later:'拿旧衣夹和软垫试了一遍，终于把灯夹稳了，合上书不用再摸黑下床',laterEcho:'把第一版歪掉的夹子也留着，后来做小书架时正好拿来固定木片'},
-    {interest:'画画',first:'给常走的小路画一张地图',early:'把面馆、树和总在晒太阳的小猫都画进了地图',earlyEcho:'又画了一版地图，这回连雨天避开水坑的小路也标出来了',
+    {interest:'画画',first:'画一只晒太阳的猫',early:'把面馆门口那只猫画成了一个毛团，只露出半截尾巴',earlyEcho:'又去面馆蹲了半天，这回画到了猫打哈欠的样子',
       project:'想给校刊画一组插图，第一稿画完了，还没想好要不要投稿',help:'帮孩子找一位愿意看初稿的读者',later:'听过读者的意见，挑了自己最喜欢的一幅寄给校刊',laterEcho:'给你看新画的封面，纸上那扇窗户和家里的一模一样'},
     {interest:'自然观察',first:'去找屋檐下燕子衔来的泥',early:'在路对面看了一会儿鸟窝，回家凭记忆画出了它的位置',earlyEcho:'记住了去年见到燕子的日子，今年又在同一处张望了好几回',
       project:'想把附近的树认全，还拉了一位同学一起记它们什么时候开花',help:'陪孩子走一遍准备记录的路线',later:'选了三棵常见的树，给每一棵拍了第一张观察照',laterEcho:'把同一棵树四季的照片拼到一起，寄给了当初一起认树的同学'},
@@ -184,7 +188,7 @@
   // https://www.nhc.gov.cn/fzs/c100048/202303/fbbf58febae1445f820648195eab70be.shtml
   function familyWindow(l,count){
     if(!count||l.year<1980||l.year>2021)return null;
-    const rural=!!l.birthVillage&&l.spouse.hometown?.rural;
+    const rural=!!l.birthVillage&&(l.spouse||l.partner).hometown?.rural;
     if(count===2){
       // https://so.china-embassy.gov.cn/zfgx/202106/t20210615_9099465.htm
       if(rural&&l.birthPref==='新疆维吾尔自治区')return {year:2017,reason:'你们回乡问过了，家里可以再添一个孩子。'};
@@ -199,7 +203,7 @@
     const selfOnly=!l.fam.siblings.length&&l.thread?.kind!=='sibling';
     const partnerOnly=spouseOnlyChild(l);
     if(selfOnly&&partnerOnly)return {year:2011,reason:'你俩都是独生子女，问过了，可以申请生第二个孩子。'};
-    if(selfOnly||partnerOnly)return {year:2014,reason:(selfOnly?'你':l.spouse.name)+'是家里的独生子女。“单独两孩”办起来了，你们也能申请。'};
+    if(selfOnly||partnerOnly)return {year:2014,reason:(selfOnly?'你':(l.spouse||l.partner).name)+'是家里的独生子女。“单独两孩”办起来了，你们也能申请。'};
     return {year:2016,reason:'现在可以生两个孩子了。'};
   }
   const jacket=l=>/^(广东|广西|海南|福建)/.test(l.birthPref)?'小褂子':'小棉袄';
@@ -261,7 +265,43 @@
       (plan.third?'当年打算放小床的地方，早塞满了孩子们的书。':
         '倒是'+name+'找出当年那件'+jacket(l)+'，指着袖口问：“我小时候真就这么点大？”'));
   }
+  function planning(l){
+    const p=l.spouse||l.partner;
+    if(!p||p.sex===l.sex||p.alive===false)return null;
+    const age=l.sex==='F'?l.age:l.age+(p.ageDiff||0),count=l.kids.filter(k=>k.alive!==false).length;
+    const last=l.kinship?.lastTry;
+    const plan=l.kinship?.familyPlanning;
+    const policy=familyWindow(l,count);
+    const reason=p.distance?'两人还在异地，先商量好住哪儿。':
+      age>44?'这一局的生育年龄上限为女方 44 岁。':age<22||l.age<22?'双方满 22 岁后再商量。':
+      count>=3?'家里已经有三个孩子了。':l.kinship?.adoption?'等领养申请有了结果再安排。':
+      l.flags.familyMilestoneAge===l.age||l.flags.familyCrisisAge===l.age?'今年家里有大事，明年再商量。':
+      l.kids.some(k=>l.age-(k.joinedAge??k.birthAge)<3)?'先把家里的小孩带到三岁。':
+      last!=null&&l.age-last<2?'上次刚试过，隔两年再说。':
+      plan?.marriedAge===p.marriedAge&&plan?.nextAge>l.age?'两人约好 '+(l.born.y+plan.nextAge)+' 年再谈。':
+      policy?.year>l.year?policy.reason:'';
+    return {reason,label:count?'商量再要一个孩子':'和'+p.name+'商量要孩子',age};
+  }
+  function tryChild(l,log){
+    const q=planning(l),p=l.spouse||l.partner;
+    if(!q||q.reason)return {ok:false,message:q?.reason||'目前无法这样安排。'};
+    const s=normalize(l);s.lastTry=l.age;l.flags.familyMilestoneAge=l.age;
+    const chance=q.age<=36?.85:q.age<=40?.68:.48;
+    let message;
+    if(!l.spouse&&l.age-(p.sinceAge??l.age)<2)message=p.name+'说：“我想再等等，咱们先把往后住哪儿商量好。”';
+    else if(draw(l,302143+l.age*61+l.kids.length)>chance)message='你们试了一阵子，还没怀上。两个人商量好，先歇一歇。';
+    else{
+      const sex=draw(l,302144+l.age*61)<.5?'M':'F';
+      const k={name:newName(l,l.year,sex),sex,birthAge:l.age,otherParent:otherParent(l,p)};
+      G.CNRaising?.develop(l,k,l.kids.length,0);
+      l.kids.push(k);normalize(l);l.stats.happy+=9;
+      message=k.name+'出生了。回家的头一晚，刚把孩子哄睡，床边那包尿布又得拆开了。';
+      if(G.CNHistory)message+=G.CNHistory.welcome(l,l.kids.length-1);
+    }
+    log(l,'family',message);return {ok:true,message};
+  }
   function birthDecision(l,{dec,opt}){
+    if(l.kinship?.lastTry!=null&&l.age-l.kinship.lastTry<2)return null;
     const spouse=l.spouse,age=l.age,count=l.kids.filter(k=>k.alive!==false).length;
     if(!spouse||spouse.alive===false||spouse.sex===l.sex||age<24||l.retired||count>=3||
       age-spouse.marriedAge<2||l.flags.familyMilestoneAge===age||l.flags.familyCrisisAge===age)return null;
@@ -361,7 +401,7 @@
   }
   function spouseIncome(l){
     const partner=l.spouse,age=l.age+(partner.ageDiff||0);
-    const rate=age<36?.014:age<47?.007:age<58?.002:0;
+    const rate=age<36?.039:age<47?.028:age<58?.016:0;
     const growth=l.year<=2025&&age<60&&l.eraState?
       G.CNEras.salaryChange({...l,job:{sinceAge:partner.marriedAge}},1+rate):1+rate;
     const retired=age>=60?G.CNPension.adjustment(l.year):1;
@@ -578,7 +618,7 @@
       },2));
       return [dec(l,'gift_'+p.id,p.kind+' · 自己选的路',p.text,options)];
     }
-    if(p){const options=amounts(l).filter(n=>n<=l.savings).map((n,i)=>opt(`包 ${money(n)} 红包`,'量力而行，送上祝福',l=>{removeGift();const ok=gift(l,{id:p.id,name:p.name},n,p.kind);return ok?`你给${p.name}包了 ${money(n)} 红包，认真送上这份祝福。`:'你重新看了看预算，决定先送上祝福。';},i===0?3:1));options.push(opt('先送上祝福，暂时不包红包','保留日常生活的预算',l=>{removeGift();return `你向${p.name}送上祝福，说明这次先不包红包。心意也留在了认真说出口的话里。`;}));return [dec(l,'gift_'+p.id,p.kind+' · 婚礼前要不要包红包',p.text,options)];}
+    if(p){const options=amounts(l).filter(n=>n<=l.savings).map((n,i)=>opt(`包 ${money(n)} 红包`,'量力而行，送上祝福',l=>{removeGift();const ok=gift(l,{id:p.id,name:p.name},n,p.kind);return ok?`你给${p.name}包了 ${money(n)} 红包。`:'你重新看了看预算，决定先送上祝福。';},i===0?3:1));options.push(opt('先送上祝福，暂时不包红包','保留日常生活的预算',l=>{removeGift();return `你向${p.name}送上祝福，说明这次先不包红包。心意也留在了认真说出口的话里。`;}));return [dec(l,'gift_'+p.id,p.kind+' · 婚礼前要不要包红包',p.text,options)];}
     return childDecisions(l,{dec,opt});
   }
   const weddingDraw=(l,n)=>draw(l,0x287cb31+(l.partner.sinceAge||0)*59+n);
@@ -611,8 +651,7 @@
     固原:{county:'西吉县',amount:150000,detail:'那回礼金攒了好些年。说到你们这一回，桌上的人各自报出了能承担的数。'},
     中卫:{county:'海原县',amount:200000,detail:'亲戚记得当年也有人家办得很重。两家各自盘算，最后还是要看自己的日子怎么过。'}
   };
-  function giftAmount(l,bride,groom,example){
-    const variation=weddingDraw(l,2);
+  function giftAmount(l,bride,groom,example,variation=weddingDraw(l,2)){
     if(variation<.09)return 0;
     if(example)return Math.round(example.amount*(.55+.9*(variation-.09)/.91)/1000)*1000;
     // 广东千村调查记录的是给付地的支出，只在两家同属相应广东农村片区时使用。
@@ -628,13 +667,31 @@
     const index=Math.max(0,Math.min(amounts.length-1,Math.floor(rank*amounts.length)));
     return amounts[index];
   }
+  function childBridePrice(l,k){
+    const place=k.pref&&k.city?{pref:k.pref,city:k.city,rural:false}:l;
+    const variation=draw(l,3779+k.birthAge);
+    if(variation<.3)return 0;
+    const gift=giftAmount(l,place,l,null,(variation-.3)/.7);
+    return Math.round(gift*G.CNPrices.index(l.year).wage/1000)*1000;
+  }
+  function familyDowry(l,price){
+    const self=l.sex==='F',p=l.partner;
+    const wage=G.CNEconomy.profile(l).wage;
+    if(self&&(l.fam.estate?.cashSettled||!l.fam.father.alive&&!l.fam.mother.alive))return 0;
+    const cash=self?l.fam.estate?.cash||0:p.familyCash??Math.round((p.income||wage)*(.45+weddingDraw(l,27)*2.75));
+    const assets=self?cash+(l.fam.estate?.homeValue||0)*.08:cash+(p.familyHome?2*wage:0);
+    const chance=assets<wage?.09:assets<3*wage?.24:.42;
+    if(cash<=0||weddingDraw(l,3)>=chance)return 0;
+    const cap=Math.min(cash*.28,assets*.12,Math.max(price,wage*.45));
+    return Math.floor(cap*(.4+.6*weddingDraw(l,28))/1000)*1000;
+  }
   function weddingTerms(l,bride,groom){
     if(l.year<2012){
       const pressure=weddingDraw(l,1);
       if(weddingDraw(l,0)<.4)return simpleWedding;
       const rate=G.CNPrices.index(l.year).wage;
       const price=Math.round(giftAmount(l,bride,groom,null)*rate/1000)*1000;
-      return {bridePrice:price,dowry:Math.round(price*weddingDraw(l,3)/1000)*1000,
+      return {bridePrice:price,dowry:familyDowry(l,price),familyFunded:l.sex==='F',
         home:pressure>=(l.year<2005?.8:.55),car:l.year>=2005&&pressure>.9,flexible:weddingDraw(l,4)<.7};
     }
     if(!l.partner.weddingRules)l.partner.weddingRules=l.partner.marriageReview!=null?1:2;
@@ -650,9 +707,9 @@
     const example=bride.rural&&matchesCounty&&weddingDraw(l,9)<.4?localStory:null;
     const pressure=weddingDraw(l,1),price=Math.round(giftAmount(l,bride,groom,example)*G.CNPrices.index(l.year).wage/1000)*1000;
     // 陪嫁也可以为零，金额是本局女方家庭另行商量的预算。
-    const dowryFactor=[0,0,.2,.4,.65,1][Math.floor(weddingDraw(l,3)*6)];
+
     return {
-      bridePrice:price,dowry:Math.round(Math.max(G.CNPrices.cost(l,18000),price)*dowryFactor/1000)*1000,
+      bridePrice:price,dowry:familyDowry(l,price),familyFunded:l.sex==='F',
       home:pressure>=.35,car:pressure>=.75||pressure<.15,flexible:weddingDraw(l,4)<.65,example
     };
   }
@@ -665,7 +722,7 @@
   }
   const weddingMoney=n=>n.toLocaleString('zh-CN')+' 元';
   function weddingPlan(l,terms){
-    const pay=l.sex==='M'?terms.bridePrice:terms.dowry;
+    const pay=l.sex==='M'?terms.bridePrice:terms.familyFunded?0:terms.dowry;
     const mode=l.age<=75?'loan':'cash';
     let home=null,car=null,available=true,canPayMortgage=true,otherShortfall=0;
     if(l.sex==='M'){
@@ -704,7 +761,9 @@
   }
   const receptionCap=l=>G.CNPrices.cost(l,l.year<2005?10000:l.year<2012?15000:20000);
   function recordWedding(l,terms){
-    const out=l.sex==='M'?terms.bridePrice:terms.dowry,income=l.sex==='M'?terms.dowry:terms.bridePrice;
+    const familyGift=l.sex==='F'&&terms.familyFunded?terms.dowry:0;
+    if(familyGift)l.fam.estate.cash-=familyGift;
+    const out=l.sex==='M'?terms.bridePrice:terms.dowry-familyGift,income=l.sex==='M'?terms.dowry:terms.bridePrice;
     const ceremony=Math.min(terms.ceiling??receptionCap(l),Math.max(0,l.savings-out));
     l.savings+=income-out-ceremony;
     if(l.finances?.year!==l.year)return;
@@ -895,10 +954,10 @@
     if(spouseHome(l))return location+(l.spouse.maritalHome.familyShared?'婚后与家人约定使用的老屋':'与伴侣同住婚房');
     if(l.age>=18&&!l.job&&['univ','college','grad'].includes(l.edu.stage)&&l.age<(l.flags.gradAge||22))return location+(l.edu.campus?.lodging==='commute'&&G.CNEngine.sameHome(l)?'从家里通学':'在校住宿');
     if(l.villageFamily?.route==='moved'&&l.age<18)return location+'与务工家人在当地生活';
-    if(l.flags.livesWithParents||G.CNLocal.isDependent(l)){
-      return location+(G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))?l.fam.home:'与家人在当地生活');
+    if(housing.kind==='family'){
+      return location+(G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l))?l.fam.home+(housing.monthly?'（分摊房租）':''):'与家人在当地生活');
     }
     return location+(housing.kind==='shared'?'合租':'租住 '+housing.rooms+' 居');
   }
-  G.CNFamily={normalize,amounts,recipients,request,year,decisions,siblingChance,spouseOnlyChild,birthDecision,marriage,spouseHome,residence,childInterests,childStatus,validChildStep,validParents,validFamilyPlan,childExpenses,spouseIncome,laterExpenses};
+  G.CNFamily={childBridePrice,planning,normalize,amounts,recipients,request,year,decisions,siblingChance,spouseOnlyChild,birthDecision,marriage,spouseHome,residence,childInterests,childStatus,validChildStep,validParents,validFamilyPlan,childExpenses,spouseIncome,laterExpenses};
 })(typeof window!=='undefined'?window:globalThis);

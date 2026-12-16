@@ -13,7 +13,7 @@
         ['同一份材料，两个窗口都叫人去对面','有人拿同一份表跑了三趟。主任想知道到底该谁收，问谁愿意从头走一遍。','弄清这份材料归哪个窗口收','你在那份材料上夹了一张纸条，交给去跑流程的人。有人问路时，你照新的指法给他说了一遍。'],
         ['下个月要试开周六的早窗','来问的人有不少平时抽不出工作日。主任想先办能当场办完的几项，看看头一班该留几个人。','核对早窗的人手和办事范围','你把平日问得最多的几件事告诉值早班的同事，原来的班次照旧。'],
         ['有人带了旧版表格来补材料','窗口前排着几位老人，手里那份表和柜台上新的不一样。主任请人把能沿用的几栏先圈出来。','做一张新旧表格的对照单','你在自己窗口先收好那几张旧表，负责对照的同事午后过来取。']]},
-    hardware:{match:/维修|维保|电气|机电|数控|机械|装配|机器人|供热|风电|制冷|巡检|运维|设备|校准|技术工|工艺员|装备研发|智能制造|操作工|烘干设备|电器|加工员|木工|打样|样衣|洗车|试制/,growth:.012,ladder:['技术组长','设备与工艺主管'],specialty:'工艺改进专员',risk:'改过的工序这回又卡住了，同事请你留到交班复查一次。',
+    hardware:{match:/机修|维修|维保|电气|机电|数控|机械|装配|机器人|供热|风电|制冷|巡检|运维|设备|校准|技术工|工艺员|装备研发|智能制造|操作工|烘干设备|电器|加工员|木工|打样|样衣|洗车|试制/,growth:.012,ladder:['技术组长','设备与工艺主管'],specialty:'工艺改进专员',risk:'改过的工序这回又卡住了，同事请你留到交班复查一次。',
       scenes:[
         ['夜班一停，早班接不上','早班的人发现前一天留下的故障又回来了。主管只批了一天工时，月底还要交货，得决定哪道工序先停下来查。','把交班的故障记录和实际工序对上','你把昨晚出现故障的时间抄到交班本上。等组里安排好停机，你继续做眼前这一批。'],
         ['新设备到厂，原来的配件用不上','供应方发来一批零件，到现场才知道版本不一样。厂里准备留一组人试装，弄清楚再决定下一批怎么订。','接手试装和现场验收','原先拆下来的配件被你另装进一盒，型号写在外面，留给去试装的人逐个对。'],
@@ -155,6 +155,22 @@
           })])];
     }
     const blocked=G.CNQueer.blocked(l),civil=G.CNCareer.civil(l);
+    if(!blocked&&!civil&&!independent&&seniority>=2&&seniority<6&&l.year>=1995&&job.sector==='private'&&
+       !['health','education','law'].includes(field)&&job.track!=='specialist'&&l.age>=Math.max(job.nextOpportunity||0,(l.flags.lastPromotionAge??job.sinceAge)+4)){
+      const step=seniority-2,roleName=['部门总监','副总经理','总经理','总裁'][step],raise=[40,50,65,85][step];
+      const chance=Math.round(Math.max(5,Math.min(68,9+l.stats.social*.31+l.stats.know*.16+G.CNStudy.rank(l)*2-step*10)));
+      const next=()=>{job.nextOpportunity=l.age+4;job.workField=field;job.baseTitle=base;};
+      const task=['把两个组并到一起，重新安排人手','接手几个部门，管下一年的开支','接管分公司，自己定招多少人、接哪些单子','接手整个集团，向董事会交代每年的经营结果'][step];
+      return [dec(l,'executive_'+job.sinceAge+'_'+l.age,roleName+'的位子空出来了','公司要从内部选人。新任'+roleName+'得'+task+'。你愿意去争取吗？',[
+        opt('报名竞聘'+roleName,'成功率 '+chance+'%，年薪提高 '+raise+'%，健康 −3',()=>{
+          next();
+          if(!l.r.chance(chance/100)){l.stats.know+=2;return '名单贴出来了，你没选上。会上被问住的那笔成本，你回去又算了一遍。';}
+          G.CNCareer.promote(l,roleName,1+raise/100);l.stats.health-=3;
+          return '任命下来了。你从'+base+'一路做到'+roleName+'，年薪涨到 '+money(l.income)+'。';
+        },2),
+        opt('留在现在的岗位','健康 +2',()=>{next();l.stats.health+=2;return '你把报名表放回了人事部，下午照常去开组会。';})
+      ])];
+    }
     if(blocked||seniority>=2&&(civil||job.seniorProjectDone||job.title===role.specialty))return null;
     const start=job.sinceAge,first=start+3+Math.floor(draw(l,0x574f524b+start*17)*3);
     const next=job.nextOpportunity??Math.max(first,22);

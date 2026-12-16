@@ -15,7 +15,7 @@
     $('#pxWork').hidden=!work;$('#pxWork').textContent=f.shop?'小店':school?'学校':'上班';
     if(cam==='work'&&!work)camera('auto');
     const mode=cam!=='auto'?cam:f.age<2?'home':(['home','street',work?'work':'home'][Math.floor(t/9)%3]);
-    const title=mode==='home'?hint(f):mode==='work'?f.shop||f.job||f.school||'学校':f.model||({village:'村口',town:'镇上',city:'街上'}[f.place]);
+    const title=mode==='home'?(G.CNWorldArt.play?.(f,t)||hint(f)):mode==='work'?f.shop||f.job||f.school||'学校':f.model||({village:'村口',town:'镇上',city:'街上'}[f.place]);
     return {f,month,t,mode,title};
   }
   function camera(next){

@@ -56,13 +56,13 @@
         ['跟着晨练的队伍跑','第一圈就掉了队。领头的绕回来，陪你走完了剩下那段。']],
       practice:'早起练一段上坡路', ready:'最后五百米，你认出第一天停下来的地方。这次一口气跑过了终点。',
       together:'出门跑步。你俩约好，谁先到拐角就停下来等一等。',lesson:'教练把你拦在起点，叫你看别人头一圈跑得有多慢。',
-      keeps:['把路线画下来，留个纪念','起点是家，终点也是家。你在拐弯处画了棵树，底下写着“头一回跑到这儿”。'],
+      keeps:['把头一次跑完的用时记下来','你在日历上圈住今天，底下写着“头一回跑到这儿”。'],
       second:['回头陪最后一个人走完','对方一直摆手叫你先走。走到最后一段，你们倒是聊得忘了看表。'],
       offer:['接下周末几场比赛的带队活','最后一个孩子跑回来，伸手冲你讨号牌，说要把有自己名字的那张带回家。',960,'赛事执行员','体育活动带队员'],
       echo:'最近经过从前跑步的地方，有人在慢慢走。你也放慢了脚步。'
     },
     garden: {
-      title:'种出一茬能留种的菜', age:6, hobby:'种植与留种', match:/种植|自然|植物|种子|果树|农|园艺|图鉴|观察/, focus:['健康','学习','兴趣'],
+      title:'种一茬菜，留点种子', age:6, hobby:'种植与留种', match:/种植|自然|植物|种子|果树|农|园艺|图鉴|观察/, focus:['健康','学习','兴趣'],
       opening:'邻居在门口剥干豆荚。你蹲下帮了一会儿，起身时，兜里多了一小把豆种。',
       starts:[['拿个旧盆留在窗边','豆苗往窗户缝里钻，你给它绕了根棉线。过两天它自己打了个弯。'],
         ['跟邻居分几颗种子','明明是同一把豆子，隔壁的先冒了头。你端着水跑去看人家怎么浇。']],
@@ -86,14 +86,14 @@
       echo:'抽屉里还剩一枚旧扣子。你翻过来看背面，想起当年替它缝的那件衣裳。'
     },
     album: {
-      title:'把家的样子画下来', age:6, hobby:'家乡地图与插画', match:/图|画|地理|建筑|路|家乡|速写/, focus:['家人','学习'],
-      opening:'有人问起家门朝哪边开，你伸手比划了半天，索性拿来一张纸。',
+      title:'把家的样子画下来', age:6, hobby:'家庭插画', match:/图|画|地理|建筑|路|家乡|速写/, focus:['家人','学习'],
+      opening:'你想画张全家福，先从家里最熟悉的东西画起。',
       starts:[['从吃饭的地方画起','画到桌子，才发现椅子一直画少了一把。门后还有把小折凳。'],
-        ['从放学那条路画起','你先在路口画了棵歪脖子树，又往回添了几家卖吃的铺子。']],
+        ['先画门口的树','你先在路口画了棵歪脖子树，又往回添了几家卖吃的铺子。']],
       practice:'把记得最清楚的那一角涂上颜色', ready:'最后添上了门牌。纸摊在桌上，边角已经磨得起了毛。',
       together:'画了两张。纸一摊开，两个人都把门前那一小块地方画得特别大。',lesson:'老师让你拿着画站远一点。退到门口才发现，房子歪了。',
       keeps:['折好夹进相册','别人看照片，你看那张画。整张桌上连当年的豁口都画在里面了。'],
-      second:['带人照着画走一遍','你们在岔路口绕了一圈，才记起有条从前钻得进去的小道。'],
+      second:['请家里人看看还少了什么','家里人一眼就看出来了。少了条晾衣绳，上头总晾着几双袜子。'],
       offer:['替一家小店画招牌','店主不肯把老门头拆了。你照着旧模样又画了一张，他把两张并排挂了半天。',680,'招牌设计师','广告店绘图员'],
       echo:'随手翻到那张旧画，看见挨得很近的几笔，才想起小时候觉得家门口好远。'
     },
@@ -174,7 +174,7 @@
     const score=id=>{
       const plan=plans[id];
       const local=life.rural||life.town;
-      const preferred=local?['garden','bread','sewing']:['music','photo','novel'];
+      const preferred=local?['garden','bread','sewing']:['music','novel','run'];
       return Number(involved(life,plan))*5+Number(!!skilled(life,plan))*3+Number(!!plan.until)+
         Number(preferred.includes(id))*.4+G.CNQueer.draw(life.seed,0x636e1230+ids.indexOf(id));
     };
@@ -400,7 +400,8 @@
     }
     if(life.age<12||life.age>85||state.focus!==life.focus||life.focus==='平衡'||state.years<3||
       state.invited.length>=3||life.age-(state.lastOffer??0)<8||life.age-(state.history.at(-1)?.age??0)<5)return null;
-    const id=candidates(life).find(key=>!state.invited.includes(key)&&involved(life,plans[key]));
+    const id=candidates(life).find(key=>!state.invited.includes(key)&&involved(life,plans[key])&&
+      (key!=='photo'||skilled(life,plans.photo)&&G.CNQueer.draw(life.seed,0x721bf)<.15));
     if(!id)return null;
     const plan=planFor(life,id);
     const accept=route=>{
@@ -418,19 +419,43 @@
     return '<button type="button" class="ghost small" data-asset="pursuit" data-args="'+escape(JSON.stringify(args))+
       '" data-confirm="'+escape(hint)+'"'+(disabled?' disabled':'')+'>'+escape(label)+(detail?'<small>'+escape(detail)+'</small>':'')+'</button>';
   }
+  // Eight-pixel stamps for the activity list. Keep the name and the cost in text.
+  const stamps={
+    garden:['....gggg','gg..ggg.','.gg.g...','..gg....','...g....','.rrrrrr.','..rrrr..','..rorr..'],
+    music:['..ggggg.','..g...g.','..g...g.','..g...g.','ggg.ooo.','ggg.ooo.','.g...o..'],
+    photo:['..rrr...','gggggggg','g..ooo.g','ggogggog','ggogggog','gg.ooo.g','gggggggg'],
+    novel:['........','ggg.rrr.','g..g..r.','g.og.or.','g..g..r.','gggggrr.','...g....'],
+    bread:['..o..o..','.o..o...','..oooo..','.o.oroo.','oooroooo','rrrrrrrr','.rrrrrr.'],
+    run:['.rr.....','.rrgo...','.rrrgo..','.rrrroo.','grrrrrrg','gggggggg'],
+    sewing:['.gg..gg.','gggooggg','gggggggg','.gggggg.','.gggo.g.','.gggggg.','.gggggg.'],
+    album:['rrrrrrrr','r....oor','r..g..or','r.ggg..r','rggggg.r','rggggggr','rrrrrrrr'],
+    reserve:['...oo...','...oo...', '.g....g.','.rrrrrr.','rrr.rr.r','rrrrrrro','.rrrrrr.','.r...r..'],
+    tape:['gggggggg','goooooog','g.rr.rrg','gggggggg','gg.oo.gg','g.oooo.g','gggggggg'],
+    cinema:['.gg.rr..','g.gg.rr.','.gg.rr..','.......g','gggggggg','gggggggg','.......g']
+  };
+  function stamp(id){
+    const colors={r:'#bf5140',g:'#266354',o:'#df982e'};
+    const pixels=stamps[id].map((line,y)=>[...line].map((c,x)=>colors[c]?'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+colors[c]+'"/>':'').join('')).join('');
+    return '<svg aria-hidden="true" viewBox="-2 -2 12 12" shape-rendering="crispEdges">'+pixels+'</svg>';
+  }
+  function cover(id,title,subtitle){
+    return '<details class="cn-move cn-project" data-open-key="pursuit-'+id+'"><summary>'+stamp(id)+'<span><b>'+escape(title)+'</b><small>'+subtitle+'</small></span></summary>';
+  }
   function render(life){
     if(!available(life))return '<p>等安顿下来，再做打算。</p>';
     const state=ensure(life),current=state.current;
     const blocked=state.used===life.age||!G.CNEngine.freeTime(life);
     const reason=state.used===life.age?'今年已经留过时间了，明年再来。':blocked?'今年的空档用完了。':'每年可动手一次，占 1 个空档。';
-    let body='<h4>'+(current?'最近在忙':'最近想做的事')+'</h4><p class="small muted">'+reason+'</p>';
+    let body='<header class="cn-project-head"><h4>'+(current?'最近在忙':'想做点什么？')+'</h4><p>'+reason+'</p></header>';
     if(current){
       const plan=planFor(life,current.id,current.start);
       const saving=current.id==='reserve';
       const text=saving?plan.opening:current.progress===3?plan.ready:plan.starts[current.route][1];
       const choices=offers(life,current).map(item=>button(item.label,{action:item.action,id:current.id},
         '占 1 个空档，'+item.hint+'。',blocked||item.cost>life.savings,item.hint)).join('');
-      body+='<article class="cn-asset-card"><b>'+escape(summary(life))+'</b><p>'+escape(text)+'</p>'+
+      body+='<article class="cn-asset-card cn-active-project"><div>'+stamp(current.id)+'<b>'+escape(summary(life))+'</b></div>'+
+        (saving?'':'<div class="cn-progress">'+[1,2,3].map(n=>'<i class="'+(current.progress>=n?'filled':'')+'"></i>').join('')+'</div>')+
+        '<p>'+escape(text)+'</p>'+
         (saving||current.progress===3?'':'<p class="small muted">生活重心选「'+plan.focus.join('」或「')+'」，每年自动练一次，进度 +1。</p>')+
         '<div class="mopts">'+choices+'</div><div class="cn-asset-actions">'+button('放下这件事',{id:current.id,action:'stop'},'这次结束后不能重来。')+'</div></article>';
     }else{
@@ -440,12 +465,12 @@
         const plan=planFor(life,id),interest=interested(life,plan);
         if(id==='reserve'){
           const starts=targets(life).map(([label,amount],route)=>button(label,{action:'start',id,route},'目标存款 '+money(amount)+'。定下目标不占空档。',false,'存到 '+money(amount))).join('');
-          body+='<details class="cn-move"><summary>'+plan.title+'</summary><p>'+plan.opening+'</p><div class="mopts">'+starts+'</div></details>';
+          body+=cover(id,plan.title,'随时能开始 · 不占空档')+'<p>'+plan.opening+'</p><div class="mopts">'+starts+'</div></details>';
           continue;
         }
-        const extra=skilled(life,plan)?' · '+escape(interest||life.job.title)+'，起步多 1 点进度':'';
+        const extra=skilled(life,plan)?' · '+escape(interest||life.job.title)+'，起步进度 +1':'';
         const starts=plan.starts.map(([label],route)=>button(label,{action:'start',id,route},'占 1 个空档，开始「'+plan.title+'」。',blocked)).join('');
-        body+='<details class="cn-move"><summary>'+plan.title+extra+'</summary><p>'+plan.opening+
+        body+=cover(id,plan.title,plan.focus.join(' / ')+extra)+'<p>'+plan.opening+
           '</p><p class="small muted">重心选「'+plan.focus.join('」或「')+'」时，每年自动练一次。</p><div class="mopts">'+starts+'</div></details>';
       }
     }

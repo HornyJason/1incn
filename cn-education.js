@@ -378,17 +378,23 @@
     if(a.phase==='exam')return [dec(l,'further','六月，走进高考考场','准考证还在透明袋里。你到考点等开门，老师问起，才想起来再检查一遍自己的考场号。',[
       opt('参加高考','考完后查询成绩',l=>{Object.assign(a,examScore(l));a.phase='score';l.income=0;return `成绩公布了，你考了 ${a.score} 分，${a.performance}。${a.score>=minimum(l)?'接下来要认真看招生计划，选择院校和专业。':'你没有达到专科投档线，可以选择复读或先学一门技能。'}`;},4),
       opt('先学技能，准备就业','结束这一阶段的在校生活',l=>{a.phase='done';l.eduDone=l.edu.stage==='voc'?'中职':'高中';l.edu.stage='work';l.flags.gradAge=18;l.flags.jobType='skilled';return '你决定把一门手艺学扎实，再去寻找工作。';})])];
+    const repeat=()=>opt('复读一年，明年再考','这次不报学校。再读一年，只能复读一次',()=>{
+      a.phase='repeat';a.retryAge=l.age+1;l.edu.stage=skillsExam?'voc':'hs';l.edu.label='复读';
+      l.done.examRetry=true;delete a.wish;delete a.line;delete a.chooseCampus;
+      return '你把志愿表收了起来，去学校报了复读班。明年得重新考，分数也要重新算。';
+    },.45);
+    const canRepeat=!l.done.examRetry&&!a.retryAge&&!a.restart&&!l.job;
     if(a.phase==='score'&&a.score<minimum(l)&&l.done.examRetry){
       return [dec(l,'examRetryEnd','复读这一年','成绩单拿到了，这回还是没过线。老师带了一张招工表来，让你看看有没有合适的。',[
         opt('跟老师问问招工的事','开始找工作',()=>goToWork(l,a))
       ])];
     }
     if(a.phase==='score'&&a.score<minimum(l))return [dec(l,'examRetry','分数没到专科线','今年的分数没到专科投档线。接下来可以花一年复读，也可以先学项技能，开始找工作。',[
-      opt('复读一年','明年重新参加高考',l=>{a.phase='repeat';a.retryAge=l.age+1;l.edu.stage='hs';return '你找了复读要用的资料，办完报名手续。明年这个时候再查一次分。';}),
+      opt('复读一年','明年重新参加高考',l=>{a.phase='repeat';a.retryAge=l.age+1;l.edu.stage=skillsExam?'voc':'hs';return '你找了复读要用的资料，办完报名手续。明年这个时候再查一次分。';}),
       opt('学习技能，开始找工作','进入招聘市场',l=>{a.phase='done';l.eduDone=a.route==='voc'?'中职':a.route==='training'?(l.eduDone||'初中'):'高中';l.edu.stage='work';l.flags.gradAge=l.age;return '你开始学习技能，也留意起招聘信息。';},3)])];
     if(a.phase==='repeat'){if(l.age<a.retryAge)return null;return [dec(l,'examAgain_'+l.age,a.generalExam||a.route==='training'?'走进准备了一年的考场':skillsExam?'再次参加技能升学考核':'又一次走进考场','最后一套卷子已经做完。临出门前，你把证件和笔都检查了一遍。',[
       opt('认真答完每一道题','查询这一次的成绩',l=>{Object.assign(a,examScore(l,true,skillsExam));a.phase=a.compact&&a.score>=minimum(l)?'major':'score';return `这一次，你考了 ${a.score} 分，${a.performance}。`+(a.score>=minimum(l)?'招生计划已经公布，可以开始填志愿了。':'这回还差 '+(minimum(l)-a.score)+' 分。');})])];}
-    if(a.phase==='score')return [dec(l,'collegeChoices','填报院校志愿',`${skillsExam?'技能升学考核':'升学考试'} ${a.score} 分。你把想去的地方圈出来，核对招生名额和录取线。`,levels.filter(t=>(!skillsExam||t[0]==='专科')&&a.score>=t[1]-35).map(([tier,line])=>opt(`${tier}院校`,a.score>=line?'分数较有把握':'冲一冲，有落档的可能',l=>{a.wish=tier;a.line=line;a.chooseCampus=true;a.phase='major';return `你在志愿表上填下了${tier}层次的院校，接下来选择想学的专业。`;},a.score>=line?3:1)).concat(opt('不填志愿，先去打工','结束在校学习，开始找工作',()=>goToWork(l,a))))];
+    if(a.phase==='score')return [dec(l,l.done.collegeChoices?'collegeChoicesAgain':'collegeChoices','填报院校志愿',`${skillsExam?'技能升学考核':'升学考试'} ${a.score} 分。你把想去的地方圈出来，核对招生名额和录取线。`,levels.filter(t=>(!skillsExam||t[0]==='专科')&&a.score>=t[1]-35).map(([tier,line])=>opt(`${tier}院校`,a.score>=line?'分数较有把握':'冲一冲，有落档的可能',l=>{a.wish=tier;a.line=line;a.chooseCampus=true;a.phase='major';return `你在志愿表上填下了${tier}层次的院校，接下来选择想学的专业。`;},a.score>=line?3:1)).concat(opt('不填志愿，先去打工','结束在校学习，开始找工作',()=>goToWork(l,a))).concat(canRepeat?[repeat()]:[]))];
     if(a.phase==='major'){
       const lean=interests(l);
       const interestText=lean?`想起「${lean.reason}」时，你发现自己还想接着学下去，可以看看${lean.major.name}的课程。`:'你对照了课程和常见的实习，看哪个方向想学得久一点。';
@@ -399,7 +405,8 @@
         return '你填下了'+m.name+'方向。'+(a.chooseCampus||a.compact?'接下来核对学校和校区。':'接下来等候录取消息。');
       },lean?.major.id===m.id?4:1));
       if(a.compact)options.push(opt(l.job?'不填志愿，留在原单位':'今年不填志愿，先去工作',l.job?'保留现有工作和收入':'带着已完成的学历找工作',()=>goToWork(l,a)));
-      return [dec(l,'major','选一个想读的专业',text,options)];
+      if(a.compact&&canRepeat)options.push(repeat());
+      return [dec(l,l.done.major?'majorAgain':'major','选一个想读的专业',text,options)];
     }
     if(a.phase==='result'){
       const admit=(l,c,wish=a.wish,line=a.line)=>{

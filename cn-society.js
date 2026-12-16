@@ -55,7 +55,10 @@
   }
   function normalize(l){
     if(!l.friends?.length)l.friends=[['desk','小学同桌',0],['school','初中同学',1],['friend','青年朋友',2]].map(([id,role,i])=>{const sex=draw(l,731+i)<.5?'M':'F';return {id,role,sex,name:full(l,sex,741+i*3),ageDiff:i===2?1:0,alive:true,lastContactAge:-1};});
-    for(const p of [l.fam.father,l.fam.mother])if(p.health==null)p.health=75;
+    for(const [i,p] of [l.fam.father,l.fam.mother].entries())if(p.health==null){
+      const u=draw(l,843510+i);
+      p.health=u<.07?48+Math.floor(u*300):72+Math.floor((u-.07)*29);
+    }
     for(const p of l.fam.siblings){
       if(!l.age&&!p.sei&&l.born.y<1995){
         const names=givenNames(l.born.y-p.age,p.sex).filter(name=>name!==l.name.mei&&name!==l.fam.father.name&&name!==l.fam.mother.name);
@@ -229,15 +232,15 @@
       opt('请家人带自己去送别','由家里长辈安排仪式',()=>{finish('kept',cost(4500));return '家人在门口等你。你挑了一张照片带进去，站在认识的人旁边送了最后一程。';}),
       opt('留在家里，和信任的大人待一会儿','由家里长辈安排仪式',()=>{finish('quiet',cost(4500));return '大人陪你把想带的话写在纸上，答应替你带过去。';},2)
     ]:[
-      ...(l.savings>=small?[opt('和家里人办一场小型告别','支出 '+G.CNEngine.money(small)+'，心情 +3',()=>{
+      ...(l.savings>=small?[opt('丧事从简，只通知近亲','支出 '+G.CNEngine.money(small)+'，心情 +3',()=>{
         finish('kept',small);l.stats.happy+=3;
-        return '你跟家人挑了张照片，只请最亲近的人过来。到场的人围在一起，挨个跟'+who+'道了别。';
+        return '你翻出一张'+who+'笑着的照片，拿去放大。出殡那天，几个近亲早早就到了，帮着抬花圈、招呼人。';
       },3)]:[]),
-      ...(l.savings>=large?[opt('主持告别仪式，请亲友来送一程','支出 '+G.CNEngine.money(large)+'，社交 +3',()=>{
+      ...(l.savings>=large?[opt('请亲友来送一程，办几桌白事酒','支出 '+G.CNEngine.money(large)+'，社交 +3',()=>{
         finish('kept',large);l.stats.social+=3;
-        return '你挨个通知了亲友，定下时间，再请愿意讲话的人各讲一件记得的事。散场前，你把登记簿带回了家。';
+        return '你跟亲戚分了工，有人记礼账，有人去订席。送走最后一桌客人，你才坐下来吃了几口饭。';
       })]:[]),
-      opt('请家里人代办，自己另找时间悼念',help?'分担 '+G.CNEngine.money(help)+'':'由亲友垫付费用',()=>{
+      opt('托亲戚张罗，自己出一份钱',help?'分担 '+G.CNEngine.money(help)+'':'由亲友垫付费用',()=>{
         finish('quiet',help);
         if(away&&l.year<1995)return '你把路费省下来，和一封信一起寄回家。信封上写了好几个人的名字，请他们都去送一程。';
         return away?'你把亲友的号码交给主事的人。告别那天，你给那边打了个电话，约好有空再回去。':
@@ -308,12 +311,13 @@
         s.alive=false;s.deathAge=age;onRelativeDeath(l,'sibling-'+i,name,age,log);
       }
       if(s.alive&&s.atHome&&age>=22&&r.chance(.08)){
-        s.atHome=false;log(l,'family',name+'搬出了老家的房子，开始独立生活。');
+        const role=s.sex==='F'?(s.age>0?'姐姐':'妹妹'):(s.age>0?'哥哥':'弟弟');
+        s.atHome=false;log(l,'family',role+name+'搬出了老家的房子，开始独立生活。');
       }
     }
     const notes=l.year<2000?[
       '寄来一张合照。背面写着一长串名字，只有最左边的人还空着，等你来填。',
-      '托人送来一包瓜子。报纸上画了条路，照着走就能找到新家。',
+      '托人送来一包瓜子。纸包上写着新家的门牌号。',
       '来信说那条街改了名字，这回把新地址抄了两遍，怕你看不清。',
       '寄来一页旧挂历。你们说好要见面的日子，上面还画着一个圈。'
     ]:[
@@ -321,7 +325,7 @@
       '问你还记不记得上次提到的那家小馆。经过的时候，店铺正在挂牌转租。',
       '说前两天碰到一个你们都认识的人，才知道对方换了电话。',
       '问你下周有没有空通话，想打听一件过去的事。',
-      '给你转发一张旧地图，上面还能找到你们原来的路。'
+      '给你发来一张老照片。你们常去吃面的那家店还在。'
     ];
     for(const f of l.friends){
       if(l.age<firstSeen(f)||isPartnerContact(l,f))continue;
@@ -400,7 +404,7 @@
       const can=c.confession||c.sex===G.CNQueer.partnerSex(l);
       const scene=courtship(l,c);
       const options=[];
-      if(can)options.push(opt('试着认真交往','彼此了解，慢慢相处',()=>{
+      if(can)options.push(opt('试着认真交往',c.sex===l.sex?'和'+c.name+'开始一段同性恋情':'彼此了解，慢慢相处',()=>{
         if(c.confession)l.queer.openToBoth=true;
         beginRelationship(l,c);
         return scene.yes;
@@ -409,7 +413,7 @@
         l.romance.candidate=null;
         return '你跟'+c.name+'说，还是想做朋友。“那好，下次见面可别躲着我。”';
       },2));
-      return [dec(l,'relationship_'+l.age+'_'+l.romance.count,scene.title,scene.text,options)];
+      return [dec(l,'relationship_'+l.age+'_'+l.romance.count,scene.title+(c.sex===l.sex?' · '+c.name+(c.sex==='F'?'（女）':'（男）'):''),scene.text,options)];
     }
     if(l.partner&&!l.partner.distance&&l.age-l.partner.sinceAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&l.romance?.proposal){
       if(l.partner.sex!==l.sex)return G.CNFamily.marriage(l,{dec,opt,log},true);

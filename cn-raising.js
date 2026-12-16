@@ -12,7 +12,7 @@
   const kinBond=(l,id)=>l.people?.ties.find(tie=>tie.id===id)?.bond??4;
   const childId=(l,k)=>'child-'+l.kids.indexOf(k);
   function childPartner(l,k){
-    if(!k.grandchild)return null;
+    if(!k.grandchild&&!k.wedding)return null;
     const sex=k.sex==='F'?'M':'F',salt=0x46504152+k.birthAge*593;
     const d=G.CN_DATA;
     const age=l.age-k.birthAge+Math.floor(draw(l,salt+2)*7)-3;
@@ -62,7 +62,8 @@
     const id='childcare_'+k.id+(refusal?'_afterRefusal':previous?'_'+l.age:'');
     if(l.done[id])return null;
     const same=G.CNEconomy.sameLocation(l,G.CNEconomy.parentAddress(l));
-    const backup=['mother','father'].filter(key=>caregiver(l,key)).sort((a,b)=>kinBond(l,b)-kinBond(l,a))[0];
+    const residents=G.CNHousehold.parentResidents(l);
+    const backup=['mother','father'].filter(key=>caregiver(l,key)).sort((a,b)=>10*(Number(residents.includes(b))-Number(residents.includes(a)))+kinBond(l,b)-kinBond(l,a))[0];
     const fee=quote(l),setup=setupCost(l);
     const set=(mode,extra={})=>{l.kinship.childcare={mode,id:k.id,since:l.age,...extra};};
     const choices=[];
@@ -92,16 +93,17 @@
       const who=G.CNSociety.parentTitle(backup,l);
       const bond=kinBond(l,backup);
       const family=bond>4?'平时常走动，更好开口。':bond<4?'上回闹了点别扭，未必肯答应。':'可能婉拒。';
-      const housing=G.CNHousehold.rentChange(l,{addParents:[backup]});
+      const here=residents.includes(backup);
+      const housing=here?'已经同住，房租不变':G.CNHousehold.rentChange(l,{addParents:[backup]});
       choices.push(opt('问问'+who+'能不能帮忙带',
-        family+'答应后同住，每月添 '+money(setup)+' 家用。'+housing,()=>{
+        family+(here?'每月添 ':'答应后同住，每月添 ')+money(setup)+' 家用。'+housing,()=>{
           const trust=l.stats.social;
-          const chance=.43+(trust-35)*.012+(same?.12:0)+(bond-4)*.1;
+          const chance=.43+(trust-35)*.012+(same||here?.12:0)+(bond-4)*.1;
           const accepts=trust>=35&&draw(l,0x43435200+k.birthAge)<Math.min(.9,chance);
           if(!accepts){
             set('refused');return who+'没答应。“偶尔替你看一天行，天天带我吃不消。”你得再找个办法。';
           }
-          const here=G.CNHousehold.parentResidents(l).includes(backup);
+
           set('grandparent',{key:backup,home:G.CNEconomy.address(l)});
           G.CNPeople?.favor(l,backup,'一起带过'+k.name+'。');
           return who+(here?'答应白天帮你带孩子。':'答应搬来一起住，白天帮你带孩子。')+housing+'。你们说好了，每月再添 '+money(setup)+' 家用。';

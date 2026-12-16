@@ -6,7 +6,7 @@
   const roll=(l,n)=>G.CNQueer.draw(l.seed,n);
   const inCity=l=>!l.rural&&!l.town&&!l.countySeat;
   const districts={
-    rail:['通勤线','站口架起了围挡。','通勤线开通了。沿线房租涨了，住远一点也能坐车上班。',1.1,1.09,1.025],
+    rail:['通勤线','城东到市中心要修一条通勤线。车站开始打地基，路过的公交暂时绕行。','通勤线开通了。沿线房租涨了，住远一点也能坐车上班。',1.1,1.09,1.025],
     mill:['厂区搬迁','厂区开始往外搬。门口那排饭馆已经有两家在转租。','最后一班厂车开走了。附近房租降了，小店的熟客也少了一批。',.90,.87,.94],
     park:['新厂招工','河对岸的厂房封顶了。','新厂开工，路口多了两趟早班车。招工的工资比附近原来高，房租也跟着涨了。',1.06,1.07,1.09],
     tools:['办公自动化','几家公司开始试用能核单、排班的软件。','不少单位把重复的活儿交给了软件，招文员的少了。',1,1,.97],
@@ -82,6 +82,17 @@
     const title=l.job?.title||l.jobHist.at(-1)?.title||'';
     return /厨|餐|烘焙/.test(title)?'早点铺':/维修|电工|机械/.test(title)?'五金店':l.rural?'杂货铺':l.town?'粮油店':l.year<2005?'小卖部':'便当店';
   }
+  function childHomePrice(l,k){
+    const place=k.city&&k.pref?{...l,city:k.city,pref:k.pref,town:null,countySeat:null,rural:false}:l;
+    return G.CNEconomy.profile(place).homePrice;
+  }
+  function provision(l,k,kind,cost){
+    const house=kind==='house';
+    (k.provided??={})[kind]={year:l.year,amount:cost};
+    l.stats.happy+=4;
+    G.CNPeople.favor(l,'child-'+l.kids.indexOf(k),'一起挑了'+(house?'房子':'车'));
+    return house?k.name+'拿到钥匙，先领你去看朝南的小卧室：“你们来就睡这间。”':k.name+'提车那天，副驾上的塑料膜都没来得及撕，就先来接你兜了一圈。';
+  }
   function catalog(l){
     if(l.age<18||G.CNLocal.isDependent(l)||G.CNMissingChild?.separated(l))return [];
     const s=l.living||{},h=l.house,options=[],home=G.CNHousehold.housing(l),year=l.year;
@@ -104,9 +115,17 @@
         return rural?'屋顶重新铺了瓦。下了场大雨，墙角那几个接水的盆终于收起来了。':'洗澡的地方铺了防滑砖。家里嫌扶手装得太高，师傅又往下挪了两寸。';
       });
     }
+    if(s.trip!==l.age&&P.auto(l))add('drive','开车出去玩几天',cost(1900),'含油费、过路费和住宿，心情 +6。',v=>{
+      v.trip=l.age;v.travel='drive';l.stats.happy+=6;
+      return roll(l,l.age+290)<.5?'路边有个卖桃的摊子。你停下来挑了半筐，回来一路车里都是桃味。':'刚过收费站就堵了。你临时下了高速，在县城吃了碗面，天黑才到湖边。';
+    });
+    if(s.trip!==l.age&&year>=1997)add('abroad','坐飞机出国旅行',cost(l.spouse?22600:12800),'往返机票和住宿，心情 +9，知识 +3。',v=>{
+      v.trip=l.age;v.travel='abroad';l.stats.happy+=9;l.stats.know+=3;
+      return roll(l,l.age+180)<.5?'在大阪坐反了电车。下车问路时，有位大叔干脆陪你走到了对面站台。':'曼谷的夜市开到很晚。你跟摊主学了两句泰语，第二天又去吃了同一家炒粉。';
+    });
     const together=home.residentParents?.length||l.spouse||home.kind!=='dorm'&&l.kids.some(k=>k.alive!==false&&(k.atParents||l.age-k.birthAge<18));
     if(year>=1985&&s.trip!==l.age)add('trip',together?'全家出去玩几天':'给自己放个假',cost(together?6800:2800),'心情 +7，健康 +2。',v=>{
-      v.trip=l.age;l.stats.happy+=7;l.stats.health+=2;
+      v.trip=l.age;v.travel='holiday';l.stats.happy+=7;l.stats.health+=2;
       return together?'回程的车上，大家还在争哪家面馆最好吃。车到站了，也没争出个结果。':'你在海边住了三天。头一天还想着明早得早起，最后一天睡到了中午。';
     });
     for(const k of l.kids){
@@ -114,7 +133,7 @@
       if(k.alive===false||age<18||age>38||k.livingGift)continue;
       const study=age<22&&k.nextStep?.route==='study'&&!k.nextStep.completed;
       for(const kind of study?['study']:['start','house']){
-        if(year<1998&&kind==='house'||year<1985&&kind==='start')continue;
+        if((year<1998||k.provided?.house)&&kind==='house'||year<1985&&kind==='start')continue;
         const amount=kind==='study'?cost(8800):kind==='house'?Math.round(G.CNEconomy.profile(l).homePrice*.09):cost(24000);
         const word=kind==='study'?'添学费':kind==='house'?'凑首付':'做点小生意';
         add(kind+'_'+l.kids.indexOf(k),'帮'+k.name+word,amount,'每个孩子只能帮一次。两年后再看结果。',()=>{
@@ -122,6 +141,13 @@
           return k.name+'把钱收下，过了一会儿又问：“家里还够用吗？”';
         });
       }
+    }
+    for(const [i,k] of l.kids.entries()){
+      if(l.age-k.birthAge<18||k.alive===false)continue;
+      const fee=childHomePrice(l,k),car=P.cars(l).find(c=>c.id==='compact');
+      if(year>=1998&&!k.provided?.house&&!(k.livingGift?.kind==='house'&&k.livingGift.ok)&&G.CNEras.access(l).housing!==false)
+        add('childHouse_'+i,'给'+k.name+'买套两居',fee,'全款赠给孩子，不计入你的名下。以后谈婚事不必再凑首付。',()=>provision(l,k,'house',fee));
+      if(car&&!k.provided?.car)add('childCar_'+i,'给'+k.name+'买辆代步车',car.price,'孩子自己承担养车费，婚事里不再重复买车。',()=>provision(l,k,'car',car.price));
     }
     if(s.shop){
       const shop=s.shop;
@@ -162,12 +188,14 @@
     log(l,'money',message);
     return {ok:true,message};
   }
-  function options(l,btn){
+  function options(l,btn,section){
     if(l.age<18)return '';
     const a=catalog(l),d=district(l),s=l.living||{},shop=s.shop;
     const note=shop?'<p>'+esc(shop.city+'的'+shop.name)+' · '+(shop.who?'与'+esc(shop.who)+'合伙':'独自经营')+'，历年分到 '+m(shop.total)+'，连续亏损 '+shop.losses+' 年。</p>':'';
-    const local=d?'<p class="small muted">虚构情景 · '+d.start+' 年起的'+d.name+'　'+d.text+'</p>':'';
-    const list=a.map(o=>'<article class="cn-asset-card">'+btn(o.label+(o.fee?' · '+m(o.fee):''),'living',{id:o.id},o.hint,o.fee>l.savings&&o.fee>0||!o.free&&!E().freeTime(l))+'<p class="small muted">'+esc(o.hint)+(o.free?'':' 占 1 个空档。')+'</p></article>').join('');
+    const local=d?'<p class="small muted">'+d.start+' 年起的'+d.name+'　'+d.text+'</p>':'';
+    const list=a.filter(o=>section==='family'?/^child/.test(o.id):section==='car'?o.id==='drive':!/^child/.test(o.id)).map(o=>'<article class="cn-asset-card">'+btn(o.label+(o.fee?' · '+m(o.fee):''),'living',{id:o.id},o.hint,o.fee>l.savings&&o.fee>0||!o.free&&!E().freeTime(l))+'<p class="small muted">'+esc(o.hint)+(o.free?'':' 占 1 个空档。')+'</p></article>').join('');
+    if(section==='car')return list;
+    if(section==='family')return list?'<details class="cn-move" data-open-key="children"><summary>给孩子买房、买车</summary>'+list+'</details>':'';
     return local+note+(list?'<details class="cn-move" data-open-key="everyday"><summary>家里添置、开店和生活打算</summary>'+list+'</details>':'');
   }
   function contact(l,entry){
@@ -183,8 +211,13 @@
   function year(l,log){
     if(l.age<18)return;
     const s=l.living??={},h=l.house,a=l.age,d=district(l),y=l.year;
+    if(l.divisionDue&&l.savings>0){
+      const paid=Math.min(l.divisionDue,Math.ceil(l.savings*.4));
+      book(l,-paid);l.divisionDue-=paid;G.CNAssets.sync(l);
+      log(l,'money','这年付了 '+m(paid)+' 房车折价款。'+(l.divisionDue?'还有 '+m(l.divisionDue)+' 没付清。':'这笔账结清了。'));
+    }
     if(s.leave&&(l.job||l.retired||l.employment?.search))delete s.leave;
-    if(d&&(d.at===0||d.at===2))log(l,'world','【未来推演 · '+l.city+'】'+d.text);
+    if(d&&(d.at===0||d.at===2))log(l,'world',''+l.city+' · '+d.text);
     if(h?.area==='old'&&a%2===0){
       if(l.job)l.stats.happy++;
       if(a>=60){l.stats.health--;if(!h.stairs){h.stairs=true;log(l,'life','拎菜上楼，你在三楼窗台歇了一会儿。楼上还有两层。以后每两年健康 −1。');}}
@@ -245,9 +278,33 @@
     }
   }
   function decisions(l,{dec,opt}){
-    if(l.age<23||l.age>68||l.flags.familyMilestoneAge===l.age||l.flags.familyCrisisAge===l.age||l.choices.some(c=>c.id.startsWith('wealth_')&&c.age>=l.age-5)||G.CNCareerArcs?.active(l))return null;
+    if(l.age<23||l.age>82||l.flags.familyMilestoneAge===l.age||l.flags.familyCrisisAge===l.age||l.choices.some(c=>c.id.startsWith('wealth_')&&c.age>=l.age-5)||G.CNCareerArcs?.active(l))return null;
     const s=l.living||{},d=district(l),sp=l.spouse,shop=s.shop;
     const story=(id,title,text,options)=>[dec(l,'wealth_'+id,title,text,options)];
+    const engaged=l.kids.find(k=>k.alive!==false&&!k.grandchild&&!k.wedding&&l.age-k.birthAge>=24&&l.age-k.birthAge<=36&&
+      !l.done['wealth_childWedding_'+l.kids.indexOf(k)]&&roll(l,32071+k.birthAge*23+l.age)<.16);
+    if(engaged&&l.year>=1998){
+      const k=engaged,son=k.sex==='M';
+      const gifts=son?G.CNFamily.childBridePrice(l,k):0;
+      const house=son&&!k.provided?.house&&!(k.livingGift?.kind==='house'&&k.livingGift.ok)&&roll(l,4031+k.birthAge)<.65?Math.round(childHomePrice(l,k)*.2):0;
+      const car=son&&!k.provided?.car&&l.year>=2005&&roll(l,4060+k.birthAge)<.4?P.cars(l).find(c=>c.id==='used').price:0;
+      const banquet=P.cost(l,12000),total=gifts+house+car+banquet;
+      const bill=[gifts&&'彩礼 '+m(gifts),house&&'首付 '+m(house),car&&'买车 '+m(car),'酒席 '+m(banquet)].filter(Boolean).join('，');
+      const help=amount=>()=>{
+        book(l,-amount);k.wedding={year:l.year,amount};l.stats.happy+=amount?4:1;
+        if(amount===total){
+          k.provided??={};
+          if(house)k.provided.house={year:l.year,amount:house};
+          if(car)k.provided.car={year:l.year,amount:car};
+        }
+        if(amount)G.CNPeople.favor(l,'child-'+l.kids.indexOf(k),'一起张罗婚事');
+        return amount===total?'两家人把日子定了下来。你和'+k.name+'坐在饭桌边，一张张写请帖。':amount?'你把办酒的钱给了'+k.name+'。两个人把桌数减了几桌，剩下的自己来想办法。':'你把家里的账说清楚了。他们决定先领证，酒席往后再办。';
+      };
+      const choices=[opt('让他们自己商量着办','不动存款，心情 +1',help(0))];
+      if(l.savings>=banquet&&total>banquet)choices.unshift(opt('只出办酒的钱','支出 '+m(banquet)+'，心情 +4',help(banquet)));
+      if(l.savings>=total)choices.unshift(opt('这几笔家里来出','支出 '+m(total)+'，心情 +4',help(total)));
+      if(choices.length>=2)return story('childWedding_'+l.kids.indexOf(k),k.name+'要结婚了',k.name+'带对象回来吃饭。等人走了，才掏出一张纸：“我们算了一下，'+bill+'。家里能帮多少？”',choices);
+    }
     if(d?.id==='tools'&&d.at===2&&!l.done.wealth_tools&&l.job&&!l.retired&&/会计|财务|行政|文员|调度|统计|运营|客服|助理/.test(l.job.title)){
       const fee=P.cost(l,1600),rise=Math.round(l.income*.09);
       const options=[opt('留在原岗，接手难处理的单子','健康 −2，社交 +3',()=>{l.stats.health-=2;l.stats.social+=3;return '同事拿不准的单子都往你桌上放。慢慢地，几个老客户也只找你。';}),
@@ -256,7 +313,7 @@
         book(l,-fee);l.income+=rise;l.job.salaryHistory?.push(l.income);
         return '新人头一次独立核单，找出了两笔重复的款。下个月起，你多拿一份带教津贴。';
       }));
-      return story('tools','原来的活儿只剩一半','【未来推演】单位换了系统。主管把排班表摊开：“下个月只留两个人核单，其他人想做什么，今天跟我说。”',options);
+      return story('tools','原来的活儿只剩一半','单位换了系统。主管把排班表摊开：“下个月只留两个人核单，其他人想做什么，今天跟我说。”',options);
     }
     if(shop?.partner&&shop.losses&&!l.done.wealth_ledger&&shop.year<l.year){
       return story('ledger','这笔账谁来管',shop.who+'把一沓进货单放在桌上：“咱俩白天都有事，再这么各进各的货，压在库里的东西只会更多。”',[
@@ -308,9 +365,13 @@
     return null;
   }
   function valid(l){
+    if(l.divisionDue!=null&&(!Number.isSafeInteger(l.divisionDue)||l.divisionDue<0||l.divisionDue>1e12))return false;
     const s=l.living,amt=v=>Number.isSafeInteger(v)&&Math.abs(v)<=1e12;
     if(l.kids.some(k=>k.livingGift&&(!amt(k.livingGift.amount)||!amt(k.livingGift.year)||!['study','start','house'].includes(k.livingGift.kind))))return false;
+    const validGift=g=>g==null||amt(g.amount)&&g.amount>=0&&amt(g.year)&&g.year<=l.year;
+    if(l.kids.some(k=>!validGift(k.wedding)||!validGift(k.provided?.house)||!validGift(k.provided?.car)))return false;
     if(!s)return true;
+    if(s.travel!=null&&!['drive','abroad','holiday'].includes(s.travel))return false;
     const shop=s.shop;
     return typeof s==='object'&&!Array.isArray(s)&&['helper','appliance','leave','rebuilt','trip','stool','keys','firstBike','closed','lastGuest'].every(k=>s[k]==null||amt(s[k]))&&
       (!s.visit||typeof s.visit.name==='string'&&amt(s.visit.year))&&(!shop||[shop.name,shop.city].every(t=>typeof t==='string'&&t.length<=80)&&

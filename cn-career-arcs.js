@@ -116,6 +116,10 @@
   };
   const choices=(l,a,kit,title,text,options)=>[kit.dec(l,'careerArc_'+a.id+'_'+a.start+'_'+a.stage,title,text,options)];
   function opener(l,id,c,kit,options){
+    if(id==='budgetCut'){
+      options=options.slice(1);
+      ['和同事一起追讨欠薪','联系客户，商量接着做','领一半欠薪，办完离职就走'].forEach((label,i)=>options[i].label=label);
+    }
     return [kit.dec(l,'careerArc_'+id+'_'+l.age+'_entry',c.title,c.intro,options)];
   }
 

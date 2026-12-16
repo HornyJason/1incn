@@ -74,11 +74,14 @@ E.resolve(groom,first,0);
 assert.deepEqual(E.serialize(groom),paid,'重复确认不能重复转账或买房');
 
 const [bride,brideDecision] = findWedding('F',100000,d=>hasHomeAndCar(d)&&hasGifts(d)&&d.options[0].label.startsWith('同意原方案'));
+const beforeDowry=bride.fam.estate.cash;
 pick(bride,brideDecision,'同意原方案');
 assert.ok(bride.spouse.maritalCar && CNFamily.spouseHome(bride));
 assert.equal(bride.properties.length,0);
 assert.equal(bride.car,null);
-assert.equal(bride.finances.balance,bride.wallet.otherStart+bride.finances.bridePriceIn-bride.finances.dowryOut-bride.finances.weddingCost);
+assert.ok(beforeDowry>bride.fam.estate.cash);
+assert.equal(bride.finances.dowryOut,undefined);
+assert.equal(bride.finances.balance,bride.wallet.otherStart+bride.finances.bridePriceIn-bride.finances.weddingCost);
 const married = E.hydrate(E.serialize(bride));
 married.age++; married.year++;
 CNLocal.year(married,{log(){}});

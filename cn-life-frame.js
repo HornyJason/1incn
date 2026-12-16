@@ -42,7 +42,7 @@
       income:l.income,job:l.job?.title||'',field:l.job?.workField,retired:!!l.retired,stage:l.edu.stage,school:typeof l.edu.school==='string'?l.edu.school:'',
       focus:l.focus,know:Math.round(l.stats.know),health:Math.round(l.stats.health),happy:Math.round(l.stats.happy),
       decor:!!house?.fitted||!!(state.rebuilt&&kind==='family'&&l.rural),appliance:state.appliance,
-      trip:state.trip===l.age,shop:state.shop&&G.CNEconomy.sameLocation(l,state.shop.place)?state.shop.name:'',future:G.CNLiving?.district(l)?.id||'',leave:!!state.leave,
+      trip:state.trip===l.age?state.travel||'holiday':'',shop:state.shop&&G.CNEconomy.sameLocation(l,state.shop.place)?state.shop.name:'',future:G.CNLiving?.district(l)?.id||'',leave:!!state.leave,
       stool:!!state.stool&&(!l.done.homeChairClaim||l.flags.homeMealBox||l.choices.some(c=>c.id==='homeChairClaim'&&c.option===1)),firstBike:state.firstBike,keys:state.keys,guestSex:state.visit?.sex,guestAge:state.visit?.age,visit:state.visit?.year===l.year?state.visit.name:''};
   }
   function changes(a,b){
@@ -69,7 +69,7 @@
     if(b.leave&&!a.leave)add('开始靠积蓄生活','home','retire');
     if(b.shop&&!a.shop)add(b.shop+'开张了','work','open');
     if(b.decor&&!a.decor&&a.address===b.address)add('家里收拾好了','home','fit');
-    if(b.trip&&!a.trip)add('放了几天假','street','trip');
+    if(b.trip&&(!a.trip||b.age!==a.age))add(b.trip==='drive'?'开车去郊外':b.trip==='abroad'?'坐飞机出国旅行':'放了几天假','street','trip');
     if(b.visit&&a.visit!==b.visit)add(b.visit+'来家里了','home','visit');
     return events;
   }

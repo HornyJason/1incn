@@ -317,7 +317,7 @@
         opt('去排练厅','认识剧团里的人，社交 +5',()=>{life.stats.social+=5;return sewing?'你给八个“土匪”改过裤腰。散场时，老师把你介绍给了剧团的裁缝。':'你在幕后配了三个角色。录音带转到头，观众还在等最后一句。';}),
         opt('带错题本去办公室','知识 +10',()=>{life.stats.know+=10;return '你把同一道题做了三遍。最后一次，轮到你给同桌讲。';})]);
     }
-    if(life.done.lampWednesday||life.age<32||life.age>38||!life.done.homeKeyAgain)return null;
+    if(life.done.lampWednesday||life.age<32||life.age>Math.max(38,(choice(life,'homeKeyAgain')?.age||0)+5)||!life.done.homeKeyAgain)return null;
     const stage=choice(life,'lampSchool')?.option===0;
     const options=[
       opt('每周三让小满过来写作业','占 1 个空档',()=>{

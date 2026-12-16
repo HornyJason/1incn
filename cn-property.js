@@ -36,7 +36,7 @@
       const difference=Math.abs(current.monthly-next.monthly)+Math.round(p.food*.39);
       a.push(['rent',start?'去远一点的地方合租，自己带饭':'搬回近处，自己租一间',
         '下次结算月租 '+cash(next.monthly)+'，吃住每月约'+(start?'省下 ':'多花 ')+cash(difference)+(start?'。通勤久，上班时每两年心情 −2。':'。不再扣通勤心情。'),()=>{
-          l.flags.frugalRent=start;l.done.rentRelief=true;
+          l.flags.frugalRent=start;l.flags.rentByChoice=true;l.done.rentRelief=true;
           return start?'你把闹钟往前拨了四十分钟。冰箱里空出一层，放明天要带的饭。':'搬家后头一天，你照旧醒得很早。看了眼钟，还能再睡半个小时。';
         }]);
     }

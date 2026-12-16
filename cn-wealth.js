@@ -142,7 +142,7 @@
     l.wallet={mode:'joint',since:l.age,other:0,fund:0,share:start,base:before+start,ownStart:before,otherStart:start,
       otherDebt:debt,work,education:p.education||(salary>profile.wage?'本科':l.year<1990?'初中':'高中'),
       habit:roll(4)<.3?'节省':roll(4)>.8?'爱花钱':'量入为出',monthly:Math.max(1,round(Math.min(salary,l.income||salary)/36)),
-      properties:l.properties.map(v=>v.id),transfers:[],help:0};
+      properties:l.properties.map(v=>v.id),ownCar:l.car?.purchaseYear||0,transfers:[],help:0};
     if(fresh){
       credit(l,start,'joinedCash');
       log(l,'family',p.name+(l.year<1995?'把存折摊在桌上：“你那儿还有多少？我记一块儿。”':'把账算了两遍：“往后家里的钱就放一块儿吧。”')+
@@ -168,7 +168,9 @@
     const total=l.savings+reserve(l),other=['joint','managed'].includes(w.mode)?splitShare(l):w.other+Math.floor(w.fund/2);
     const before=l.savings;
     const fund=id==='managed'?Math.max(0,total-amount):id==='fund'&&w.mode==='fund'?w.fund:0;
-    w.share=other;w.base=total;
+    if(!['joint','managed'].includes(w.mode)||!['joint','managed'].includes(id)){
+      w.share=other;w.base=total;
+    }
     w.other=id==='joint'||id==='managed'?0:Math.max(0,other-Math.floor(fund/2));
     w.fund=fund;w.mode=id;w.monthly=amount;
     credit(l,total-reserve(l)-before,'internalTransfer');
@@ -184,7 +186,13 @@
     const total=l.savings+reserve(l);
     const share=['joint','managed'].includes(w.mode)?splitShare(l):w.other+Math.floor(w.fund/2);
     const equity=l.properties.filter(p=>!w.properties.includes(p.id)).reduce((n,p)=>n+Math.max(0,p.value-(p.loan?.balance||0)),0);
-    const payout=death?0:Math.min(Math.max(0,total),share+round(equity/2));
+    const car=l.car&&l.car.purchaseYear!==(w.ownCar||0)&&l.car.purchaseYear>=l.born.y+w.since?Math.max(0,l.car.value-(l.car.credit?.balance||0)):0;
+    const buyout=round((equity+car)/2);
+    const pool=total+equity+car;
+    const claim=death?0:cap(['joint','managed'].includes(w.mode)?w.share+round((pool-w.base)/2):share+buyout,0,Math.max(0,pool));
+    const payout=Math.min(Math.max(0,total),claim);
+    const due=claim-payout;
+    if(due)l.divisionDue=(l.divisionDue||0)+due;
     credit(l,total-payout-l.savings,'internalTransfer');
     if(death&&w.otherDebt){
       const paid=Math.min(Math.max(0,total),share,w.otherDebt);
@@ -195,10 +203,10 @@
         log(l,'money','从留下的钱里还了 '+money(paid)+' 借款。');
       }
     }
-    l.lastWallet={age:l.age,death,payout,otherStart:w.otherStart,ownStart:w.ownStart};
+    l.lastWallet={age:l.age,death,payout,due,otherStart:w.otherStart,ownStart:w.ownStart};
     delete l.wallet;
     G.CNAssets.sync(l);
-    if(!death)log(l,'money','两人对过账，'+l.spouse.name+'带走 '+money(payout)+'。'+(equity?'房子和剩余房贷由你接手。':'')+'你手里还剩 '+money(l.savings)+'。');
+    if(!death)log(l,'money','两人对过账，'+l.spouse.name+'带走 '+money(payout)+'。'+(buyout?'共同购置的房车归你，扣掉贷款后，一半折价为 '+money(buyout)+'。':'')+(due?'还有 '+money(due)+' 没付清，往后分年付。':'')+'你手里还剩 '+money(l.savings)+'。');
     else if(total>0)log(l,'money','你把家里的账重新理了一遍，手头还有 '+money(l.savings)+'。');
   }
   const spouseNet=l=>!l.spouse||l.wallet?.offUntil>l.age?0:round((l.spouse.income||0)*((l.spouse.ageDiff||0)+l.age<62?.84:.5)*(G.CNRaising?.wage(l,'spouse')??1));
@@ -214,12 +222,21 @@
       log(l,'work',p.name+'回去上班了。早上两人又得抢着用洗手间。');
       delete w.offUntil;
     }else if(age<58&&l.age>w.since+1&&!w.offUntil&&l.age>=(w.next||0)){
-      if(chance<.025&&l.year>=1995){
+      if(w.business&&chance<.23){
+        const good=chance>.08;
+        p.income=round(p.income*(good?1.26:.74));w.next=l.age+2;
+        log(l,'work',p.name+(good?'接了几笔长期订单':'店里的客人少了不少')+'，今年分到 '+money(p.income)+'。');
+      }else if(!w.business&&chance<.025&&l.year>=1995){
         w.offUntil=l.age+1;w.next=l.age+6;
         log(l,'work',p.name+'下班回来，手里提着杯子和拖鞋。单位裁了人，今年家里少了一份工资。','bad');
-      }else if(chance<.087){
-        const move=chance<.052&&l.year>=1990;
-        if(move)w.work=chance<.037?'门店店长':'采购员';
+      }else if(chance<.055&&l.year>=1995&&age>=26&&!w.business){
+        const role=l.rural?'农产品收购点':l.town?'早餐店':'小吃店';
+        w.business=true;w.work=role+'老板';w.next=l.age+4;
+        p.income=round(Math.max(p.income*1.24,G.CNEconomy.profile(l).wage*1.18));
+        log(l,'work',p.name+'跟朋友合开了家'+role+'，年底分到 '+money(p.income)+'。');
+      }else if(chance<.16){
+        const move=chance<.09&&l.year>=1990&&!w.business;
+        if(move)w.work=chance<.07?'门店店长':'采购员';
         p.income=round(p.income*(move?1.23:1.32));w.next=l.age+5;
         log(l,'work',p.name+(move?'换了份工作，去做'+w.work:'升了职')+'，现在一个月能挣 '+money(p.income/12)+'。','good');
       }
@@ -245,12 +262,12 @@
     const before=reserve(l),them=f.spousePay+f.partnerLegacy-f.partnerSpending-f.partnerDebt;
     const ratio=f.spousePay/Math.max(1,f.pay+f.spousePay);
     const bills=Math.max(0,f.expense-f.partnerDebt-f.partnerSpending-f.studentPay-f.tuition);
-    if(w.mode==='joint'){
-      w.share=splitShare(l);w.base=l.savings;
-    }else if(w.mode==='managed'){
+    // Keep the opening shares across years. A house purchase can temporarily
+    // reduce cash to zero without erasing either partner's initial contribution.
+    if(w.mode==='managed'){
       w.fund=Math.max(0,w.fund+f.pay+them-bills-12*w.monthly);
       w.fund=Math.min(w.fund,Math.max(0,l.savings+before));
-    }else{
+    }else if(w.mode!=='joint'){
       const mine=w.mode==='fund'?Math.min(f.pay,w.monthly*12):0;
       const theirs=w.mode==='fund'?Math.min(Math.max(0,them),w.monthly*12):0;
       const available=w.fund+mine+theirs;

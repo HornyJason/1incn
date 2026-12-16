@@ -608,7 +608,7 @@
     if(!Number.isInteger(x.born.m)||x.born.m<1||x.born.m>12||!Number.isInteger(x.born.d)||x.born.d<1||x.born.d>31||!finite(x.fam.parentHH,0,1e11)||!finite(x.peak.income,0,1e11)||!finite(x.peak.savings,0,1e12)||!Array.isArray(x.jobHist)||x.jobHist.length>300)fail();
     if(x.jobHist.some(j=>!j||typeof j.title!=='string'||!finite(j.income,0,1e11)||!Number.isInteger(j.age)||j.age<0||j.age>x.age)||x.hobbies.some(h=>typeof h!=='string'||h.length>100)||x.fam.siblings.some(p=>!p||typeof p.name!=='string'||!finite(p.age,0,30)))fail();
     if(x.job&&(typeof x.job.title!=='string'||typeof x.job.kind!=='string'))fail();
-    if(x.job?.promotions!=null&&(!Number.isInteger(x.job.promotions)||!finite(x.job.promotions,0,2)))fail();
+    if(x.job?.promotions!=null&&(!Number.isInteger(x.job.promotions)||!finite(x.job.promotions,0,6)))fail();
     if(x.job?.nextOpportunity!=null&&(!Number.isInteger(x.job.nextOpportunity)||!finite(x.job.nextOpportunity,22,121)))fail();
     if(x.job?.seniorProjectDone!=null&&typeof x.job.seniorProjectDone!=='boolean')fail();
     if(x.job?.baseTitle!=null&&!text(x.job.baseTitle))fail();
@@ -661,7 +661,10 @@
     if(maritalHome&&(!province(maritalHome.pref)||!text(maritalHome.city)||typeof maritalHome.rural!=='boolean'))fail();
     if(x.spouse?.maritalCar!=null&&typeof x.spouse.maritalCar!=='boolean')fail();
     if(x.skillCourses&&(!list(x.skillCourses,G.CNStudy.skills.length,row=>row&&G.CNStudy.skillById(row.id)&&
-      Number.isInteger(row.age)&&finite(row.age,18,x.age))||new Set(x.skillCourses.map(row=>row.id)).size!==x.skillCourses.length))fail();
+      Number.isInteger(row.age)&&finite(row.age,18,x.age)&&
+      (row.due==null||Number.isInteger(row.due)&&finite(row.due,row.age+1,row.age+3))&&
+      (row.name==null||typeof row.name==='string'&&row.name.length<=60)&&
+      (row.field==null||typeof row.field==='string'&&row.field.length<40))||new Set(x.skillCourses.map(row=>row.id)).size!==x.skillCourses.length))fail();
     if(x.actions&&(!Array.isArray(x.actions)||x.actions.length>116||x.actions.some(a=>!a||typeof a.id!=='string'||!Number.isInteger(a.age)||a.age<0||a.age>x.age)))fail();
     if(x.actions?.some(a=>a.id==='exploreInterest'&&(typeof a.label!=='string'||!a.label.trim()||a.label.length>24||a.age<6||a.age>=18)))fail();
     if(x.origin&&(typeof x.origin.settlement!=='string'||typeof x.origin.family!=='string'))fail();
@@ -740,7 +743,7 @@
       action==='replyFollowup'?G.CNFollowups.reply(l,args,log):
       ['marketStart','marketBuy','marketSell','marketClose'].includes(action)?G.CNMarket.transact(l,action,args,log):
       ['invest','redeem'].includes(action)?G.CNFinance.transact(l,action,args,log):
-      ['adopt','gift','hostParents'].includes(action)?G.CNFamily.request(l,action,args,log):
+      ['tryChild','adopt','gift','hostParents'].includes(action)?G.CNFamily.request(l,action,args,log):
       action==='jobSearch'?G.CNCareer.requestSearch(l):action==='resign'?G.CNCareer.requestResign(l):
       action==='pensionPlan'?G.CNPension.request(l,args?.id):
       ['study','moveCity','wellbeing','exploreInterest'].includes(action)?G.CNLocal.spend(l,action,args,log):G.CNAssets.transact(l,action,args,log);

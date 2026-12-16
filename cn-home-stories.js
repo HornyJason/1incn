@@ -351,6 +351,7 @@
     return null;
   }
   function visit(l,{dec,opt}){
+    if(!G.CNHousehold.parentsAway(l))return null;
     const start=chose(l,'homeParentVisit');
     const alive=G.CNSociety.parentsAlive(l),wage=l.job&&!l.retired;
     if(!start&&l.age>=26&&l.age<=44&&!l.rural&&!G.CNEngine.sameHome(l)&&!l.flags.livesWithParents&&!sharedRent(l)&&alive){

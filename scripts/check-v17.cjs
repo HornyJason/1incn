@@ -68,7 +68,7 @@ const death=E.pendingDecisions(grieving)[0];
 assert.ok(death.id.startsWith('funeral_father_'));
 assert.ok(death.text.includes(grieving.fam.funeral[0].cause));
 assert.equal(death.options.length,3);
-choose(grieving,death,/小型告别/);
+choose(grieving,death,/丧事从简/);
 assert.ok(!CNFamily.decisions(grieving,kit)?.[0]?.id.startsWith('gift_'));
 at(grieving,41);
 assert.ok(!CNFamily.decisions(grieving,kit)?.[0]?.id.startsWith('gift_'));

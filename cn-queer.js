@@ -40,7 +40,7 @@
         }),
         opt('温柔而明确地拒绝','保留彼此的尊重',()=>{s.social+=3;return '你感谢对方愿意坦诚，也说清了自己的感受。';},3),
         opt('先留一点距离，再谈友谊','给彼此一点时间',()=> '你说自己现在还没有想清楚，想先留一点空间。')]);
-      d.presentation={kind:'line',from:G.CNSociety.personLabel(p,l),msgs:['我有件事想认真告诉你。','那天和你分别以后，我还一直想着你。你愿意和我试着交往吗？','可以慢慢想，我会尊重你的回答。']};
+      d.presentation={kind:'line',from:G.CNSociety.personLabel(p,l)+(l.sex==='F'?' · 女':' · 男'),msgs:['有件事我一直想跟你说。','那天和你分别以后，我还一直想着你。你愿意和我试着交往吗？','可以慢慢想，我会尊重你的回答。']};
       return [d];
     }
     if(blocked(l)&&!l.done.workBias)return [dec(l,'workBias','当晋升遇到了偏见','部门贴出晋升名单，上次谈过的职位给了别人。有位同事私下告诉你，会上有人拿你喜欢谁说事。',[

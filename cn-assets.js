@@ -11,7 +11,7 @@
     }
     const home=l.properties.find(p=>p.use==='self');
     l.house=home||null;l.mortgage=home?.loan||l.legacyMortgage||null;
-    l.debt=Math.round((l.car?.credit?.balance||0)+(l.wallet?.otherDebt||0)+(l.studentDebt||0)+l.properties.reduce((s,p)=>s+(p.loan?.balance||0),0)+(l.legacyMortgage?.balance||0)+(l.housingShortfall||0));
+    l.debt=Math.round((l.divisionDue||0)+(l.car?.credit?.balance||0)+(l.wallet?.otherDebt||0)+(l.studentDebt||0)+l.properties.reduce((s,p)=>s+(p.loan?.balance||0),0)+(l.legacyMortgage?.balance||0)+(l.housingShortfall||0));
   }
   function normalize(l){
     if(!Array.isArray(l.properties)){
@@ -65,7 +65,7 @@
     const fail=message=>({ok:false,message});
     if(action==='buyHome'){
       if(G.CNEras?.access(l).housing===false)return fail('当地还没有面向个人的商品房可选。');
-      if(l.properties.length>=5)return fail('最多同时持有 5 套房产。');
+      if(l.properties.length>=5)return fail('名下已有 5 套房产，先卖出一套再买。');
       if(!Object.hasOwn(homes,args.size)||!['cash','loan'].includes(args.mode)||!['self','rent'].includes(args.use))return fail('请选择有效的购房方案。');
       if(args.area&&(!G.CNLiving?.offers(l).includes(args.area)||G.CNLiving.areas[args.area].size!==args.size||args.use!=='self'))return fail('这个地段没有这样的房源。');
       const q=quote(l,args.size,args.mode,args.area);if(args.mode==='loan'&&q.years<5)return fail('该年龄仅支持全款购房。');
@@ -199,7 +199,7 @@
       },2),opt('这周末不跑','保留休息时间',()=> '你说这几天已经排满了。车停到周一，周末按原计划过。')])];
   }
   function clearAffordableDebt(l,log){
-    normalize(l);const amount=l.debt-(l.car?.credit?.balance||0)-(l.wallet?.otherDebt||0);if(!l.alive||l.age<18||amount<=0||l.savings<amount)return false;
+    normalize(l);const amount=l.debt-(l.divisionDue||0)-(l.car?.credit?.balance||0)-(l.wallet?.otherDebt||0);if(!l.alive||l.age<18||amount<=0||l.savings<amount)return false;
     const student=l.studentDebt||0,shortfall=l.housingShortfall||0,housing=amount-student-shortfall;l.savings-=amount;l.studentDebt=0;
     delete l.housingShortfall;
     for(const loan of [...l.properties.map(p=>p.loan),l.legacyMortgage].filter(Boolean)){loan.balance=0;loan.annualPayment=0;loan.yearsLeft=0;}
