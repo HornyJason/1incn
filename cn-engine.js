@@ -504,7 +504,8 @@
       const p=l.fam[key];
       if(!p.alive)continue;
       const naturalDeath=random(key).chance(qx(key==='father'?'M':'F',p.age0+a)*(p.health>=80?.7:1));
-      if(naturalDeath||G.CNParentCare?.terminal(l,key)){
+      const recorded=G.CNThreads?.parentSchedule?.(l,key);
+      if(recorded??(naturalDeath||G.CNParentCare?.terminal(l,key))){
         const sharedHome=G.CNHousehold.parentResidents(l).includes(key);
         p.alive=false;p.deathAge=p.age0+a;s.happy-=12;G.CNSociety.onParentDeath(l,key,log,sharedHome);
       }
@@ -563,7 +564,7 @@
     const fail=()=>{throw new Error('存档格式或版本不受支持，请选择本游戏导出的 JSON 记录。');};
     if(!x||!['cn-0.1.0','cn-0.2.0',D.version].includes(x.version)||!Number.isInteger(x.seed)||x.seed<0||x.seed>4294967295||!Number.isInteger(x.rngCount)||x.rngCount<0||x.rngCount>100000||!province(x.pref)||!province(x.birthPref))fail();
     if(!x.name||typeof x.name.sei!=='string'||typeof x.name.mei!=='string'||!x.name.sei.trim()||!x.name.mei.trim()||x.name.sei.length>4||x.name.mei.length>8||!['M','F'].includes(x.sex))fail();
-    if(!Number.isInteger(x.age)||x.age<0||x.age>115||typeof x.alive!=='boolean'||!x.born||!Number.isInteger(x.born.y)||x.born.y<1900||x.born.y>2100||x.year!==x.born.y+x.age||(!x.alive&&x.deathAge!==x.age))fail();
+    if(!Number.isInteger(x.age)||x.age<0||x.age>115||typeof x.alive!=='boolean'||!x.born||!Number.isInteger(x.born.y)||x.born.y<1900||x.born.y>(x.thread&&G.CNThreads?G.CNThreads.lastLinkedYear:2100)||x.year!==x.born.y+x.age||(!x.alive&&x.deathAge!==x.age))fail();
     if(!x.stats||['health','happy','know','social'].some(k=>!Number.isFinite(x.stats[k])||x.stats[k]<0||x.stats[k]>100)||!Number.isFinite(x.savings)||Math.abs(x.savings)>1e12||!Number.isFinite(x.income)||x.income<0||x.income>1e10||!Number.isFinite(x.debt)||x.debt<0||x.debt>1e12)fail();
     if(!Array.isArray(x.log)||x.log.length>5000||x.log.some(e=>!e||typeof e.t!=='string'||e.t.length>3000||!Number.isInteger(e.age)||e.age<0||e.age>x.age)||!Array.isArray(x.snaps)||!Array.isArray(x.kids)||x.kids.length>20||!Array.isArray(x.notes)||x.notes.length>500||!Array.isArray(x.choices)||x.choices.length>2000||!Array.isArray(x.trail)||x.trail.length>200)fail();
     const text=v=>typeof v==='string'&&v.length<=3000,list=(v,max,check)=>Array.isArray(v)&&v.length<=max&&v.every(check);
@@ -755,7 +756,19 @@
     return result;
   }
   function peers(l,maxAge=120){return Array.from({length:5},(_,i)=>{const date=`${l.born.y}-${String(l.born.m).padStart(2,'0')}-${String(l.born.d).padStart(2,'0')}T12:00:00+08:00`;return runAuto(createLife({seed:(l.seed+Math.imul(i+1,2654435761))>>>0,date}),maxAge);});}
+  function restoreLegacy(l,archive){
+    const link=l.thread;
+    if(!l.alive||link?.kind!=='child'||link.legacy||!Array.isArray(archive))return false;
+    const raw=archive.find(p=>p?.seed===link.sourceSeed&&p.born?.y===link.sourceYear&&!p.alive);
+    if(!raw)return false;
+    let parent;
+    try{parent=hydrate(serialize(raw));}catch{return false;}
+    if(!G.CNThreads.restoreLegacy(l,parent))return false;
+    G.CNSociety.estate(l,log);
+    if(link.legacy.settledAge!=null)snapshot(l);
+    return true;
+  }
   function settleDebts(l){const ok=G.CNAssets.clearAffordableDebt(l,log);if(ok){clampStats(l);snapshot(l);}return ok;}
-  G.CNEngine={integerStats,birthplace,trailPlace,sameHome,settleDebts,transact,assetOptions:G.CNAssets.options,assetTotals:G.CNAssets.totals,privateOptions:G.CNQueer.options,requestPrivate:G.CNQueer.request,createLife,step,pendingDecisions,resolve,autoChoice,runAuto,serialize,hydrate,statusLabel,money,nameOf,province,place,qx,act,peers,actionOptions:G.CNLocal.actionOptions,achievements:G.CNLocal.achievements,cityProfile:G.CNLocal.cityProfile,supportedVersions:['cn-0.1.0','cn-0.2.0',D.version],version:D.version};
+  G.CNEngine={integerStats,birthplace,trailPlace,sameHome,settleDebts,restoreLegacy,transact,assetOptions:G.CNAssets.options,assetTotals:G.CNAssets.totals,privateOptions:G.CNQueer.options,requestPrivate:G.CNQueer.request,createLife,step,pendingDecisions,resolve,autoChoice,runAuto,serialize,hydrate,statusLabel,money,nameOf,province,place,qx,act,peers,actionOptions:G.CNLocal.actionOptions,achievements:G.CNLocal.achievements,cityProfile:G.CNLocal.cityProfile,supportedVersions:['cn-0.1.0','cn-0.2.0',D.version],version:D.version};
   Object.assign(G.CNEngine,{commitment,freeTime,useTime,timeCost});
 })(typeof window !== 'undefined' ? window : globalThis);

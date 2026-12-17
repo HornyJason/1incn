@@ -174,7 +174,7 @@
       send.disabled=close.disabled=true;note.readOnly=true;
       message.textContent='正在发送…';
       try {
-        await saveFeedback({...draft,issue,version:'0.26.1'});
+        await saveFeedback({...draft,issue,version:'0.27.0'});
         draft=null;
         dialog.close();
         setMarking(false,'已发送');

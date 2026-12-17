@@ -574,8 +574,16 @@ button,summary,label,select,[role=button],.cn-dialog .mopts {touch-action:manipu
 .cn-course small {display:block;line-height:1.55;color:var(--muted);padding:0 4px 6px}
 
 .cn-home-offer .cn-section-title {flex-wrap:wrap;gap:4px 12px}
-.cn-home-offer .cn-section-title b {font:600 18px var(--serif)}
-.cn-home-offer .cn-section-title span {font-size:16px;font-variant-numeric:tabular-nums}
+@font-face {
+  font-family:"Home DIN";
+  src:local("DIN Alternate Bold"),local("DINAlternate-Bold"),local("DIN Bold"),local("DIN-Bold"),local("DIN Next Bold"),local("DINNextLTPro-Bold");
+  font-weight:700;
+  unicode-range:U+002C-0039;
+}
+.cn-home-offer .cn-section-title b {font:700 18px var(--serif)}
+.cn-home-offer .cn-home-price {white-space:nowrap;color:var(--ink);font-size:14px;font-weight:600}
+.cn-home-price strong {font:700 26px/1.15 "Home DIN","DIN Alternate","DIN",system-ui,sans-serif;font-variant-numeric:tabular-nums;vertical-align:-1px}
+@media(max-width:420px){.cn-home-price strong {font-size:24px}}
 .cn-home-offer section {margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
 .cn-home-offer section p {margin:6px 0;line-height:1.55}
 .cn-home-offer .cn-buy-note {font-size:14px;color:var(--accent)}

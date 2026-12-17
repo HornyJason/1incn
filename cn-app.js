@@ -37,7 +37,8 @@
   function save(){if(S.life&&(S.life.alive||S.life.playback))store.set('current',E.serialize(S.life));}
   function saveAnnotations(){if(S.life?.alive||S.life?.playback)return save();if(!S.life)return;const past=store.get('past',[]);if(Array.isArray(past)){const i=past.findIndex(l=>l.seed===S.life.seed&&l.born.y===S.life.born.y);if(i>=0){past[i]=E.serialize(S.life);store.set('past',past);}}}
   function backupCurrent(){const current=store.get('current',null);if(!current?.alive&&!current?.playback)return;const previous=store.get('backups',[]);const backups=(Array.isArray(previous)?previous:[]).filter(l=>l.seed!==current.seed);backups.unshift(current);store.set('backups',backups.slice(0,3));}
-  function openLife(raw){assetSection=null;S.life=E.hydrate(JSON.parse(JSON.stringify(raw)));if(!S.life.album&&S.life.alive&&!S.life.playback)window.CNBook?.capture(S.life);if(S.life.alive&&E.settleDebts(S.life))save();S.progress=S.life.playback?.progress||0;S.paused=true;S.feedExpanded=false;if(!S.life.started&&S.life.alive){renderBirth();go('birth');}else if(S.life.alive||S.life.playback){go('life');toast('已恢复记录，点击“继续”开始。');}else{renderEnd(S.life);go('end');}}
+  function openLife(raw){assetSection=null;S.life=E.hydrate(JSON.parse(JSON.stringify(raw)));if(!S.life.album&&S.life.alive&&!S.life.playback)window.CNBook?.capture(S.life);const restored=S.life.thread?.kind==='child'&&!S.life.thread.legacy&&E.restoreLegacy(S.life,store.get('past',[]));
+    if(S.life.alive&&(E.settleDebts(S.life)||restored))save();S.progress=S.life.playback?.progress||0;S.paused=true;S.feedExpanded=false;if(!S.life.started&&S.life.alive){renderBirth();go('birth');}else if(S.life.alive||S.life.playback){go('life');toast('已恢复记录，点击“继续”开始。');}else{renderEnd(S.life);go('end');}}
 
   function showResume(){const l=store.get('current',null);const valid=E.supportedVersions.includes(l?.version)&&(l.alive||l.playback);$('#btnResume').hidden=!valid;$('#resumeInfo').hidden=!valid;$('#resumeInfo').textContent=valid?`${l.name.sei}${l.name.mei} · ${l.age} 岁 · 出生于${l.birthPref}`:'';$('#btnBorn').classList.toggle('secondary',!!valid);}
   function go(id){if(!['home','birth','life','end','data','past'].includes(id))return;if(id!=='life'){S.paused=true;CNInteractions.close();save();}closeMenus();$('#globalMenu').open=false;$('#lifeMenu').open=false;S.view=id;document.body.dataset.view=id;$('#topPlayback').hidden=id!=='life';$$('.view').forEach(v=>v.classList.toggle('active',v.id===id));if(id==='past')renderPast();if(id==='data')renderData();if(id==='home')showResume();if(S.life&&id==='life')renderLife();window.scrollTo({top:0,behavior:'instant'});}
@@ -288,7 +289,7 @@
     if(detail){detail.open=true;detail.querySelector('summary')?.focus();detail.scrollIntoView?.({block:'nearest'});}
   };
   function readyToAdvance(now){
-    if(S.speed<4)return true;
+    if(S.speed<6)return true;
     const hold=followupClock.get(S.life);
     return !hold||now>=hold.until||window.CNFollowups?.recent(S.life)?.logIndex!==hold.index;
   }
@@ -509,7 +510,7 @@
     const others=cast.filter(person=>!main.includes(person));
     const card=person=>`<button type="button" class="cn-perspective" data-person="${esc(person.id)}">
       <b>${esc(person.name)}</b> <span>${esc(person.role)} · ${person.year} 年生</span><small>${esc(person.detail)}</small></button>`;
-    return `<section class="cn-replay"><h3>换个人，回去看看</h3><p class="small muted">保留这一生的记录。选一个认识的人，从对方的日子里重新走一遍。</p>
+    return `<section class="cn-replay"><h3>换个人，回去看看</h3><p class="small muted">保留这一生的记录。选一个认识的人，从对方的日子里重新走一遍。${main.some(p=>p.kind==='child')?'选儿女接着玩，等父母都走了，家里的房子和存款会折成现金分给儿女。':''}</p>
       <div class="cn-cast">${main.sort((left,right)=>Number(['cook','aunt'].includes(right.kind))-Number(['cook','aunt'].includes(left.kind))).map(card).join('')}</div>
       ${others.length?`<details><summary>还有 ${others.length} 个人</summary><div class="cn-cast">${others.map(card).join('')}</div></details>`:''}</section>`;
   }

@@ -16,12 +16,14 @@
     return {sei:name.slice(0,split),mei:name.slice(split)};
   }
   const isAdopted=life=>life.thread?.adopted||['adopted','historical'].includes(life.careStory?.kind);
+  // 子女可一代代接着玩。普通开局仍受首页可选年份限制。
+  const lastLinkedYear=9800;
   function cast(source){
     if(source.alive)return [];
     const roles=[];
     function add(id,kind,name,sex,difference,role,met,detail){
       const year=source.born.y-difference;
-      if(year<1900||year>2100||!Number.isInteger(year)||!Number.isInteger(met)||met<0||met>source.age||met+difference>115||typeof name!=='string'||kind==='parent'&&difference<18||!['M','F'].includes(sex)||name.length<2||name.length>12)return;
+      if(year<1900||year>lastLinkedYear||!Number.isInteger(year)||!Number.isInteger(met)||met<0||met>source.age||met+difference>115||typeof name!=='string'||kind==='parent'&&difference<18||!['M','F'].includes(sex)||name.length<2||name.length>12)return;
       if(roles.some(row=>row.name===name)||name===G.CNEngine.nameOf(source))return;
       roles.push({id,kind,name,sex,difference,role,year,met,detail});
     }
@@ -72,6 +74,64 @@
     return {year:event.year,text:event.t.slice(0,800)};
   }
 
+  // Only carry the closing figures. Copying the whole parent save would grow
+  // every generation and let the child spend the inheritance before settlement.
+  function closingEstate(source,index){
+    const kids=source.kids.filter((k,i)=>i===index||k.alive!==false);
+    const houses=source.properties||[];
+    const value=houses.reduce((n,p)=>n+p.value,0);
+    const fees=houses.reduce((n,p)=>n+p.value-Math.round(p.value*.98),0);
+    const loans=houses.reduce((n,p)=>n+(p.loan?.balance||0),0);
+    const debt=loans+(source.legacyMortgage?.balance||0)+(source.studentDebt||0)+
+      (source.housingShortfall||0)+(source.wallet?.otherDebt||0)+(source.divisionDue||0);
+    return {cash:Math.round(source.savings+G.CNWealth.reserve(source)),
+      investments:Math.round((source.investments||[]).reduce((n,p)=>n+p.value,0)),
+      homes:houses.length,value:Math.round(value),fees:Math.round(fees),debt:Math.round(debt),
+      heirs:kids.length,order:kids.indexOf(source.kids[index]),previous:0};
+  }
+  // 上一局已经发生的事不再掷一次骰子。已开玩的旧档保留自己的时间线。
+  function parentSchedule(l,key,year=l.year){
+    const v=l.thread?.legacy;
+    if(!v?.endYear)return null;
+    if(key===(l.thread.sourceSex==='M'?'father':'mother'))return year>=v.endYear;
+    return v.otherAlive&&year<=v.endYear?false:null;
+  }
+  function division(v){
+    const total=Math.max(0,v.cash+v.investments+v.value-v.fees-v.debt);
+    const share=Math.floor(total/v.heirs)+Number(v.order<total%v.heirs);
+    return {total,share,credit:Math.max(0,share-v.previous)};
+  }
+  function validLegacy(v,age){
+    const int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+    return !!v&&int(v.cash,-1e12,1e12)&&int(v.investments,0,1e12)&&int(v.value,0,1e12)&&
+      int(v.homes,0,5)&&int(v.fees,0,v.value)&&int(v.debt,0,1e12)&&int(v.heirs,1,20)&&
+      int(v.order,0,v.heirs-1)&&int(v.previous,0,1e12)&&division(v).total<=1e12&&
+      (v.settledAge===undefined||int(v.settledAge,0,age));
+  }
+  function restoreLegacy(l,source){
+    const link=l.thread;
+    if(!l.alive||link?.kind!=='child'||link.legacy||!source||source.alive||
+       source.seed!==link.sourceSeed||source.born.y!==link.sourceYear||G.CNEngine.nameOf(source)!==link.source)return false;
+    const index=Number(link.contactId.match(/^child-(\d+)$/)?.[1]),child=source.kids[index];
+    if(!child||child.name!==G.CNEngine.nameOf(l)||child.sex!==l.sex||source.born.y+child.birthAge!==l.born.y)return false;
+    const v=closingEstate(source,index),estate=l.fam.estate;
+    // 旧存档不保留逐年的账本，按旧分配时的人数还原金额，避免再发一遍。
+    for(const row of l.log){
+      if(row.c!=='family')continue;
+      const cash=row.t.startsWith('父母留下的存款按家人商定的份额分配');
+      const house=row.t.startsWith('老家的房子已经无人居住。家人商量后卖掉房子');
+      if(!cash&&!house)continue;
+      const count=1+l.fam.siblings.filter(p=>p.alive!==false||p.deathAge>p.age+row.age).length;
+      const estimated=Math.round((cash?estate.cash:estate.homeValue*.98)/count);
+      const match=row.t.match(/([0-9,.]+)(万?)元。$/);
+      if(!match)return false;
+      v.previous+=row.t.endsWith(G.CNEngine.money(estimated)+'。')?estimated:
+        Math.round(Number(match[1].replaceAll(',',''))*(match[2]?10000:1));
+    }
+    if(!validLegacy(v,l.age))return false;
+    link.legacy=v;
+    return true;
+  }
   function start(source,id,nonce=0){
     const role=cast(source).find(row=>row.id===id);
     if(!role)throw Error('找不到这段人生。');
@@ -117,6 +177,9 @@
         life.thread.adopted=true;
         if(role.year>=2021)life.careStory={kind:'adopted'};
       }
+      life.thread.legacy=closingEstate(source,Number(id.split('-')[1]));
+      life.thread.legacy.endYear=source.year;
+      if(spouse&&source.spouse?.name===spouse.name&&source.spouse.alive!==false)life.thread.legacy.otherAlive=true;
       life.thread.hobby=child.interest||'';
       life.thread.sharedAge=Math.max(7,sharedAge);
       life.log[1].t=(child.adopted?'小时候，'+name+'把你接回家。':name+'给你起名叫'+role.name+'。')+'那年，家在'+place.city+'。';
@@ -345,6 +408,10 @@
   function valid(life){
     const link=life.thread;
     if(!link)return link==null;
+    if(link.legacy!==undefined&&(link.kind!=='child'||!validLegacy(link.legacy,life.age)))return false;
+    const end=link.legacy?.endYear;
+    if(end!=null&&(!Number.isInteger(end)||end<life.born.y||end>link.sourceYear+115))return false;
+    if(link.legacy?.otherAlive!=null&&link.legacy.otherAlive!==true)return false;
     const text=value=>typeof value==='string'&&value.length<=80;
     return ['parent','child','sibling','friend','aunt','cook','partner'].includes(link.kind)
       &&(link.adopted==null||link.kind==='child'&&link.adopted===true)&&text(link.role)&&text(link.source)&&text(link.contactId)&&(!link.hobby||text(link.hobby))
@@ -364,5 +431,5 @@
     life.done[decision.id]=true;
     return true;
   }
-  G.CNThreads={random,cast,start,year,decisions,referrals,valid,optional,pass};
+  G.CNThreads={random,cast,start,lastLinkedYear,division,parentSchedule,restoreLegacy,year,decisions,referrals,valid,optional,pass};
 })(typeof window!=='undefined'?window:globalThis);

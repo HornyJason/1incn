@@ -116,8 +116,28 @@
   const hasFamily=l=>parentsAlive(l)||l.spouse&&l.spouse.alive!==false||l.partner&&l.partner.alive!==false||l.kids.some(k=>k.alive!==false||k.grandchild)||l.fam.siblings.some(k=>k.alive!==false);
   function companion(l){if(hasFamily(l))return '家人';return l.friends.some(p=>p.alive)?'朋友':'邻居';}
   function book(l,amount){l.savings+=amount;if(l.finances?.year===l.year){l.finances.inheritance=(l.finances.inheritance||0)+amount;l.finances.balance+=amount;}}
+  function settleLegacy(l,v,log){
+    if(v.settledAge!=null)return;
+    const {credit}=G.CNThreads.division(v);
+    v.settledAge=l.age;
+    // 已按上一代实际资产结清，不能再按本局随机生成的家庭领第二份。
+    Object.assign(l.fam.estate,{cash:0,homeValue:0,cashSettled:true,homeSettled:true,keptVillageHome:false});
+    l.flags.livesWithParents=false;
+    if(credit)book(l,credit);
+    const amount=n=>n.toLocaleString('zh-CN')+' 元';
+    const house=v.homes?v.homes+' 套房子折了 '+amount(v.value)+'，扣去手续费 '+amount(v.fees)+'。':'';
+    const funds='存款和理财合计 '+amount(v.cash+v.investments)+'。';
+    const debt=v.debt?'还有 '+amount(v.debt)+' 欠款，先从这笔钱里扣。':'';
+    const share=v.heirs>1?'家里有 '+v.heirs+' 个孩子，剩下的钱平分。':'';
+    const result=v.previous?(credit?'扣掉先前分过的钱，这次又到账 '+amount(credit)+'。':'先前已经分过钱了，这次没有需要补的差额。'):
+      credit?share+'你分到 '+amount(credit)+'，钱已经存进你的账户。':'清完账，没剩下能分的钱。';
+    const opening=v.previous?'家里把以前的账重新核了一遍。':
+      l.fam.father.unrecorded||l.fam.mother.unrecorded?'后事办完了。':'父母的后事办完了。';
+    log(l,'family',opening+house+funds+debt+result);
+  }
   function estate(l,log){
     if(parentsAlive(l)||l.fam.funeral?.length)return;const e=l.fam.estate,heirs=1+l.fam.siblings.filter(p=>p.alive).length;
+    if(l.thread?.kind==='child'&&l.thread.legacy)return settleLegacy(l,l.thread.legacy,log);
     if(!e.cashSettled){const share=Math.round(e.cash/heirs);e.cashSettled=true;book(l,share);log(l,'family',`父母留下的存款按家人商定的份额分配，你继承了 ${G.CNEngine.money(share)}。`);}
     if (l.origin.settlement !== '城区' && /自建房|村里.*老屋/.test(l.fam.birthHome||l.fam.home) && e.homeValue > 0 && !e.homeSettled) {
       if (!e.keptVillageHome) log(l,'family','家里留着村里老屋，回去还有地方住。钥匙先交给附近的亲戚，托他们有空过去看看。');

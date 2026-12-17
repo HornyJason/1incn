@@ -204,7 +204,7 @@
     const status=loan.reason||(warning?warning+'，要动用存款。':'');
     const adjusted=loan.gap&&!loan.reason&&loan.room>0?plan('loan','self',true):null;
     return `<article class="cn-asset-card cn-home-offer">
-      <div class="cn-section-title"><b>${esc(name)}</b><span>${fmt(q.price)}</span></div>
+      <div class="cn-section-title"><b>${esc(name)}</b><span class="cn-home-price"><strong>${q.price.toLocaleString('zh-CN')}</strong> 元</span></div>
       ${place?'<p class="small muted">'+esc(place.desc)+'</p>':''}
       <p class="small muted">手续费 ${fmt(q.fees)} · 可用存款 ${fmt(l.savings)}</p>
       <section><b>首付含手续费 ${fmt(loan.cost)}</b>
@@ -251,6 +251,19 @@
       <svg viewBox="0 0 300 90" role="img" aria-label="家庭净资产变化"><path d="M0 ${y(0)}H300" stroke="var(--line)"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${points}"/></svg>
       <div class="cn-curve-rows">${rows.reverse().map(r=>`<div>${l.born.y+r.age} 年 <b>${m(r.netWorth)}</b></div>`).join('')}</div></details>`;
   }
+  function inheritance(l){
+    const v=l.thread?.legacy;
+    if(v?.settledAge==null)return '';
+    const {total,share,credit}=G.CNThreads.division(v);
+    const row=(label,n)=>'<div><span>'+label+'</span><b>'+exactYuan(n)+'</b></div>';
+    return '<details class="cn-move" data-open-key="inheritance"><summary>'+
+      (l.born.y+v.settledAge)+' 年 · 父母留下的家产</summary><div class="cn-budget">'+
+      row('家里存款',v.cash)+row('理财折现',v.investments)+
+      (v.homes?row('房产折现 · '+v.homes+' 套',v.value)+row('卖房手续费',-v.fees):'')+
+      (v.debt?row('待还欠款',-v.debt):'')+row('可分的家产',total)+
+      (v.heirs>1?row(v.heirs+' 个孩子平分，你的那份',share):'')+
+      (v.previous?row('以前已经领过',v.previous):'')+row('这次到账',credit)+'</div></details>';
+  }
   function funds(l,page='overview'){
     const w=l.wallet,W=G.CNWealth,total=E.assetTotals(l),P=G.CNPrices;
     const tabs={overview:'总览',bills:'家庭收支',homes:'房产',cars:'车辆',invest:'投资负债'};
@@ -280,12 +293,12 @@
       }).join('')}</div>`:''}
       <p class="small muted">按年结算。分账后大额消费只用手头可用存款。房车、投资仍列在家庭净资产里。</p>
       ${w.transfers.slice(-4).reverse().map(t=>`<small>${l.born.y+t.age} 年 · ${esc(t.label)} · 可用 ${m(t.available)}</small>`).join('<br>')}</details>`:'';
-    if(page==='bills')return nav+settings+budget(l);
-    if(page==='overview'&&G.CNLocal.isDependent(l))return nav+budget(l);
+    if(page==='bills')return nav+inheritance(l)+settings+budget(l);
+    if(page==='overview'&&G.CNLocal.isDependent(l))return nav+inheritance(l)+budget(l);
     if(page==='homes')return nav+(G.CNLiving?.properties(l,homeOffer)||'')+G.CNWealth.options(l,assetButton,'home')+assetInventory(l);
     if(page==='cars')return nav+carsPage(l);
     if(page==='invest')return nav+`<h4>未还借款 · ${m(l.debt)}</h4><div class="cn-budget">${row('房贷及住房欠款',l.debt-(l.car?.credit?.balance||0)-(w?.otherDebt||0)-l.studentDebt-(l.divisionDue||0))}${row('房车折价款',l.divisionDue||0)}${row('车贷',l.car?.credit?.balance||0)}${row('教育借款',l.studentDebt)}${row('伴侣借款',w?.otherDebt||0)}</div>`+investmentSpending(l)+(G.CNMarket?.view(l)||'');
-    return nav+(l.divisionDue?'<p>尚欠房车折价款 '+m(l.divisionDue)+'，每年最多拿四成存款偿还。</p>':'')+(G.CNLiving?.options(l,assetButton)||'')+`<section class="cn-totals"><small>${l.year} 年 · ${esc(l.city)} · ${w?'家庭':'个人'}净资产</small><strong>${m(total.netWorth)}</strong>
+    return nav+inheritance(l)+(l.divisionDue?'<p>尚欠房车折价款 '+m(l.divisionDue)+'，每年最多拿四成存款偿还。</p>':'')+(G.CNLiving?.options(l,assetButton)||'')+`<section class="cn-totals"><small>${l.year} 年 · ${esc(l.city)} · ${w?'家庭':'个人'}净资产</small><strong>${m(total.netWorth)}</strong>
       <div class="cn-budget">${row('全部存款',cash)}${row('房产',total.propertyValue)}${row('车辆',total.carValue)}${row('投资',total.investmentValue)}${row('借款',total.debt)}</div></section>`+settings+
       `<h4>按眼下的收入和开销估算</h4><div class="cn-budget">${row('本人每月到手',self/12)}${w?row('伴侣每月到手',spouse/12)+row('每月合计', (self+spouse)/12):''}${row('月均开销',spend/12)}${loans?row('其中每月还贷',loans/12):''}${row(self+spouse>=spend?'每月能存':'每月缺口',Math.abs(self+spouse-spend)/12)}</div>
       ${l.retired?'':`<p class="cn-runway">${l.job?'如果你停薪':'没有工资的日子'}，${gap<=0?'伴侣收入能覆盖日常开销。':'全家存款约能撑 <b>'+Math.floor(Math.max(0,cash)*12/gap)+' 个月</b>。'}</p>`}

@@ -33,7 +33,8 @@
     const living=['father','mother'].filter(k=>l.fam[k].alive);
     if(!living.length)return;
     const key=living[Math.floor(draw(l,0x43415250)*living.length)];
-    const type=variants[Math.floor(draw(l,0x43415256)*variants.length)];
+    let type=variants[Math.floor(draw(l,0x43415256)*variants.length)];
+    if(type==='late'&&G.CNThreads?.parentSchedule?.(l,key,l.year+2)===false)type='hidden';
     l.fam.parentCare={key,type,onset:l.age};
     if(type==='steady')log(l,'family',parent(key)+'说菜场门口添了把长凳。最近走到那儿，总要先坐几分钟才能接着逛。');
     if(type==='hidden')log(l,'family',l.year<2012?'回家吃饭，'+parent(key)+'把桌上一沓纸收进抽屉，说赶紧洗手，汤要凉了。':
