@@ -80,7 +80,7 @@
   }
   function provision(l,k,kind,cost){
     const house=kind==='house';
-    (k.provided??={})[kind]={year:l.year,amount:cost};
+    (k.provided??={})[kind]={year:l.year,amount:cost,paidInFull:true};
     l.stats.happy+=4;
     G.CNPeople.favor(l,'child-'+l.kids.indexOf(k),'一起挑了'+(house?'房子':'车'));
     return house?k.name+'拿到钥匙，先领你去看朝南的小卧室：“你们来就睡这间。”':k.name+'提车那天，副驾上的塑料膜都没来得及撕，就先来接你兜了一圈。';
@@ -150,12 +150,12 @@
       if(s.shop.city===l.city&&s.shop.tended!==year)add('tend','周末去店里搭把手',0,'下一年生意更容易有赚头，健康 −1。',v=>{
         v.shop.tended=year;l.stats.health--;return '你站了两天柜台，记下了好几样总有人问、店里却没进的货。';
       });
-    }else if(year>=1985&&s.closed!==year&&!G.CNCareer.civil(l)&&l.age<78){
+    }else if(year>=1985&&s.closed!==year&&!G.CNCareer.civil(l)){
       const partners=[null,...friends(l).slice(0,5)];
       for(const friend of partners){
         const fee=Math.round(shopCost(l)/(friend?2:1)),name=shopName(l);
         add('shop'+(friend?.id||''),(friend?'和'+friend.name+'合开':'自己开一家')+name,fee,
-          (friend?'两人各出一半，盈亏对半分。':'自己出本钱，盈亏自己担。')+'每年结账，连续亏三年会关门。',v=>{
+          (friend?'两人各出一半，盈亏对半分。':'自己出本钱，盈亏自己担。')+'开店后每年结账一次。',v=>{
             v.shop={city:l.city,place:G.CNEconomy.address(l),name,year,capital:fee,refund:Math.round(fee*.3),total:0,losses:0,partner:friend?.id,who:friend?.name};
             if(friend)G.CNPeople.favor(l,friend.id,'合伙开了家'+name);
             return (friend?'你和'+friend.name+'合伙做起生意。':'')+'卷帘门拉起来，头一个进门的是来问路的。午饭前，'+name+'总算开了张。';
@@ -183,18 +183,26 @@
   function options(l,btn,section){
     if(l.age<18)return '';
     const a=catalog(l),d=district(l),s=l.living||{},shop=s.shop;
-    const note=shop?'<p>'+esc(shop.city+'的'+shop.name)+' · '+(shop.who?'与'+esc(shop.who)+'合伙':'独自经营')+'，历年分到 '+m(shop.total)+'，连续亏损 '+shop.losses+' 年。</p>':'';
+    const note=shop?'<p>'+esc(shop.city+'的'+shop.name)+' · '+(shop.who?'与'+esc(shop.who)+'合伙':'独自经营')+'，累计'+(shop.total<0?'亏损 ':'盈利 ')+m(Math.abs(shop.total))+'，连续亏损 '+shop.losses+' 年。</p>':'';
     const local=d?'<p class="small muted">'+d.start+' 年起的'+d.name+'　'+d.text+'</p>':'';
-    const list=a.filter(o=>section==='family'?/^child/.test(o.id):section==='car'?o.id==='drive':!/^child/.test(o.id)).map(o=>'<article class="cn-asset-card">'+btn(o.label+(o.fee?' · '+m(o.fee):''),'living',{id:o.id},o.hint,o.fee>l.savings&&o.fee>0||!o.free&&!E().freeTime(l))+'<p class="small muted">'+esc(o.hint)+(o.free?'':' 占 1 个空档。')+'</p></article>').join('');
-    if(section==='car')return list;
+    const list=a.filter(o=>section==='family'?/^child/.test(o.id):section==='car'?o.id==='drive':section==='fit'?o.id==='fit':section==='business'?/^(shop|close|tend)/.test(o.id):!/^(child|shop|close|tend)/.test(o.id)).map(o=>'<article class="cn-asset-card">'+btn(o.label+(o.fee?' · '+m(o.fee):''),'living',{id:o.id},o.hint,o.fee>l.savings&&o.fee>0||!o.free&&!E().freeTime(l))+'<p class="small muted">'+esc(o.hint)+(o.free?'':' 占 1 个空档。')+'</p></article>').join('');
+    if(section==='business'){
+      const reason=l.year<1985?'游戏里从 1985 年起可以开店。':G.CNCareer.civil(l)?'在公职岗位上不能开店。':
+        s.closed===l.year?'今年刚关了店，明年可以重新开张。':!a.length?'还在家里供养的阶段，等能独立生活了再开店。':
+        !E().freeTime(l)?'今年没有空档了。':!shop&&a.filter(o=>o.id.startsWith('shop')).every(o=>o.fee>l.savings)?'存款还不够付开店的本钱。':'';
+      return '<h3>'+(shop?'照看生意':'开一家店')+'</h3>'+note+(d&&['hub','mill','park'].includes(d.id)?local:'')+
+        '<p>'+(l.retired?'开店不影响养老金。':l.job?'不用辞职，工资照领。':'')+'每年算一次账，赚的钱存起来，亏了得拿存款补。连续亏三年就要关门。</p>'+
+        (reason?'<p class="small muted">'+reason+'</p>':'')+list;
+    }
+    if(section==='car'||section==='fit')return list;
     if(section==='family')return list?'<details class="cn-move" data-open-key="children"><summary>给孩子买房、买车</summary>'+list+'</details>':'';
-    return local+note+(list?'<details class="cn-move" data-open-key="everyday"><summary>家里添置、开店和生活打算</summary>'+list+'</details>':'');
+    return local+note+(list?'<details class="cn-move" data-open-key="everyday"><summary>家里添置和生活打算</summary>'+list+'</details>':'');
   }
   function contact(l,entry){
     if(entry.kind!=='friend'||l.age<18||entry.age<18)return '';
     const s=l.living?.shop;
     if(s?.partner===entry.id)return '<p>和你一起经营'+esc(s.name)+'，赚了赔了都各算一半。</p>';
-    if(!entry.near||s||l.year<1985||G.CNCareer.civil(l)||l.age>=78||G.CNLocal.isDependent(l)||l.living?.closed===l.year)return '';
+    if(!entry.near||s||l.year<1985||G.CNCareer.civil(l)||G.CNLocal.isDependent(l)||l.living?.closed===l.year)return '';
     if(entry.bond===2)return '<p class="small muted">住在同一座城，多走动几回，熟了可以一起开店。</p>';
     if(!friends(l).slice(0,5).some(f=>f.id===entry.id))return '';
     const id=esc(JSON.stringify({id:'shop'+entry.id})),fee=Math.round(shopCost(l)/2);
@@ -286,7 +294,7 @@
         book(l,-amount);k.wedding={year:l.year,amount};l.stats.happy+=amount?4:1;
         if(amount===total){
           k.provided??={};
-          if(house)k.provided.house={year:l.year,amount:house};
+          if(house)k.provided.house={year:l.year,amount:house,paidInFull:false};
           if(car)k.provided.car={year:l.year,amount:car};
         }
         if(amount)G.CNPeople.favor(l,'child-'+l.kids.indexOf(k),'一起张罗婚事');
@@ -302,7 +310,7 @@
       const options=[opt('留在原岗，接手难处理的单子','健康 −2，社交 +3',()=>{l.stats.health-=2;l.stats.social+=3;return '同事拿不准的单子都往你桌上放。慢慢地，几个老客户也只找你。';}),
         opt('下班后跟同事一起学','心情 −3，知识 +4',()=>{l.stats.happy-=3;l.stats.know+=4;return '你俩轮流出题。一个月后，半天的活一早上就能做完。';})];
       if(l.savings>=fee)options.push(opt('报名学新系统，转去带新人','花 '+m(fee)+'，年薪增加 '+m(rise),()=>{
-        book(l,-fee);l.income+=rise;l.job.salaryHistory?.push(l.income);
+        book(l,-fee);l.income+=rise;l.job.salaryHistory?.push(l.income);if(l.job.salaryHistory?.length>12)l.job.salaryHistory.shift();
         return '新人头一次独立核单，找出了两笔重复的款。下个月起，你多拿一份带教津贴。';
       }));
       return story('tools','原来的活儿只剩一半','单位换了系统。主管把排班表摊开：“下个月只留两个人核单，其他人想做什么，今天跟我说。”',options);

@@ -559,11 +559,11 @@
     const s=l.stats,q=G.CNAssets.quote(l);
     const money=G.CNEngine.money;
     const rent=G.CNHousehold.housing({...l,flags:{...l.flags,livesWithParents:false}}).monthly;
+    const listings=G.CNLiving?.choices(l,opt)||[];
     return dec(l,'housing','想在哪里安一个家？',`你把在${G.CNEconomy.locationName(l)}看过的房子记在同一页。房东问要不要续租，中介那边也等你回话。`,[
-      opt('按预算购买一套普通住房',`总价 ${money(q.price)}，首付及手续费 ${money(q.down+q.fees)}，月供约 ${money(Math.ceil(q.annualPayment/12))}`,l=>{
+      ...(listings.length?listings:[opt('买下本地两居室',`总价 ${money(q.price)}，首付及手续费 ${money(q.down+q.fees)}，月供约 ${money(Math.ceil(q.annualPayment/12))}`,l=>{
         const result=G.CNAssets.transact(l,'buyHome',{size:'small',mode:'loan',use:'self'},()=>{});if(!result.ok)return result.message;s.happy+=5;return `你在${G.CNEconomy.locationName(l)}安下一个家。收房那天，屋子还空着，你先认真量了窗帘的尺寸。`;
-      },2),
-      ...(G.CNLiving?.choices(l,opt)||[]),
+      },2)]),
       opt('继续租住',`每月租金约 ${G.CNHousehold.rentMoney(rent)}`,l=>{l.flags.passedHouse={year:l.year,price:q.price};l.flags.livesWithParents=false;l.flags.rentByChoice=true;s.happy+=3;return '你把续租合同签了，给自己留下一笔储备。';},2),
       opt('回到家乡，重新安排生活',l.countySeat?'回家乡住，仍可在本县通勤':'回到家乡后，重新寻找工作',l=>{
         const home=G.CNEconomy.birthAddress(l),local=G.CNEconomy.localCountyMove(l,home);
@@ -718,7 +718,7 @@
       if(args.id==='degree'&&l.year<1980)return fail('现在还不能报考在职升学。');
       if(l.flags.studyYear===l.age)return fail('这一年的课程已经安排好了。');
       if(args.id==='degree'&&(!l.job||l.retired||l.flags.furtherStudy||['univ','college','grad'].includes(l.edu.stage)&&!l.job))return fail('目前已有学习安排，或暂不适合报名。');
-      if(args.id==='degree'&&G.CNEconomy.completedDegree(l)==='博士')return fail('已经完成较高学历，可以继续选择读书或技能课程。');
+      if(args.id==='degree'&&!G.CNStudy.target(l))return fail('目前没有更高一级的在职课程可报。');
       const skill=args.id==='skill'?(args.field==null?G.CNStudy.recommendedSkill(l):G.CNStudy.skillById(args.field,l)):null;
       if(args.id==='skill'&&(!skill||l.retired))return fail('现在无法安排这门职业课程。');
       if(skill&&G.CNStudy.completedSkill(l,skill.id))return fail('这门课程已经学完了，已有的作品可以继续用。');

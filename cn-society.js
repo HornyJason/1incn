@@ -293,6 +293,7 @@
     log(l,'family',scenes[Math.floor(draw(l,0x4d454d32+record.age*37)*scenes.length)]);
   }
   function meet(l,source='朋友聚会'){
+    if(G.CNThreads?.knownFamily?.(l))return false;
     normalize(l);if(G.CNCareerArcs?.confined(l)||l.flags.familyCrisisAge===l.age||l.flags.familyMilestoneAge===l.age||l.partner||l.spouse||l.romance?.candidate)return false;
     const old=l.friends.find(p=>p.alive&&p.sex===l.sex&&!p.married&&p.role!=='前任'&&Math.abs(p.ageDiff)<=10&&
       l.age+p.ageDiff>=18&&l.age>=firstSeen(p)&&!(p.id==='other-life'&&l.thread?.kind==='sibling'));
@@ -363,7 +364,7 @@
     }
     for(const relation of ['partner','spouse']){
       const p=l[relation],age=l.age+(p?.ageDiff||0);
-      if(!p||p.alive===false||!r.chance(G.CNEngine.qx(p.sex,age)))continue;
+      if(!p||p.alive===false||G.CNThreads?.knownFamily?.(l)||!r.chance(G.CNEngine.qx(p.sex,age)))continue;
       p.alive=false;p.deathAge=age;
       const contact=linkedContact(l,p);
       if(contact){contact.alive=false;contact.deathAge=age;}
@@ -378,7 +379,7 @@
       }
     }
     const strain=G.CNPeople?.relationshipFactor(l)??1;
-    if(l.spouse&&l.age-l.spouse.marriedAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&r.chance(.008*strain))separate(l,'spouse',log);
+    if(l.spouse&&!G.CNThreads?.knownFamily?.(l)&&l.age-l.spouse.marriedAge>=2&&l.flags.familyCrisisAge!==l.age&&l.flags.familyMilestoneAge!==l.age&&r.chance(.008*strain))separate(l,'spouse',log);
     const longDistance=l.partner?.distance;
     const apart=longDistance&&l.age-(longDistance.visitAge??-100)>1;
     const breakupRisk=((apart?.059:.046)-l.stats.social*.00023)*strain;

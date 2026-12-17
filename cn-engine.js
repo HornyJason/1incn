@@ -545,7 +545,7 @@
     if(!confined&&!separated)G.CNPursuits?.year(l,log);
     if(l.finances){const other=Math.round(openingSavings+l.finances.balance-l.savings);l.finances.other=(l.finances.other||0)+other;l.finances.expense+=other;l.finances.balance-=other;}
     clampStats(l);l.peak.income=Math.max(l.peak.income,l.income);l.peak.savings=Math.max(l.peak.savings,l.savings);
-    if(a>=115||random('lifespan').chance(qx(l.sex,a)*clamp(1+(60-s.health)/110,.65,1.9))){
+    if(a>=115||!G.CNThreads?.catchingUp?.(l)&&random('lifespan').chance(qx(l.sex,a)*clamp(1+(60-s.health)/110,.65,1.9))){
       l.alive=false;l.deathAge=a;l.deathCause=a>=75?'生命自然走到了终点':'因疾病或意外离世';
       log(l,'death',`${l.year} 年，${nameOf(l)}在${l.city}离世，终年 ${a} 岁。`,'neutral');
     }
@@ -594,7 +594,7 @@
     if(x.edu.highSchool&&(!['重点高中','普通高中','私立高中'].includes(x.edu.highSchool.type)||!finite(x.edu.highSchool.bonus,0,.05)))fail();
     if(x.kinship){const k=x.kinship;
       if(!list(k.gifts,1000,g=>g&&Number.isInteger(g.age)&&finite(g.age,g.occasion==='兄弟姐妹婚礼'?15:18,x.age)&&text(g.to)&&text(g.name)&&text(g.occasion)&&Number.isInteger(g.amount)&&finite(g.amount,1,10000))||!list(k.pendingGifts,25,g=>g&&text(g.id)&&text(g.name)&&text(g.kind)&&text(g.text)))fail();
-      if(k.adoption&&(!Number.isInteger(k.adoption.age)||!finite(k.adoption.age,30,x.age)||k.adoption.resultAge!==k.adoption.age+1||!finite(k.adoption.childAge,1,5)||!['M','F'].includes(k.adoption.sex)||!text(k.adoption.name)))fail();
+      if(k.adoption&&(!Number.isInteger(k.adoption.age)||!finite(k.adoption.age,30,x.age)||k.adoption.resultAge!==k.adoption.age+1||!Number.isInteger(k.adoption.childAge)||!finite(k.adoption.childAge,Math.max(1,k.adoption.age-65),15)||k.adoption.age>75||!['M','F'].includes(k.adoption.sex)||!text(k.adoption.name)))fail();
       if(k.care&&(!text(k.care.childId)||!x.kids.some(c=>c.id===k.care.childId)||!province(k.care.pref)||!text(k.care.city)||!text(k.care.name)||!text(k.care.grandchild)))fail();
     }
     if(x.kids.some(k=>k.grandchild&&(!text(k.grandchild.name)||!['M','F'].includes(k.grandchild.sex)||!Number.isInteger(k.grandchild.birthAge)||!finite(k.grandchild.birthAge,k.birthAge+18,x.age))))fail();

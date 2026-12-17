@@ -126,8 +126,10 @@
   }
   const ranks=['高中','大专','本科','硕士','博士'];
   function rank(l){return Math.max(0,ranks.indexOf(G.CNEconomy.completedDegree(l)));}
-  function target(l){return l.year<1980?'':ranks[Math.min(4,rank(l)+1)];}
-  function normalize(l){normalizeSkills(l);const s=l.flags.furtherStudy;if(s&&!s.phase)s.phase='enrolled';return s;}
+  function target(l){return l.year<1980||['univ','college','grad'].includes(l.edu.stage)&&l.edu.funding?.outcome!=='completed'?'':ranks[rank(l)+1]||'';}
+  function normalize(l){normalizeSkills(l);const s=l.flags.furtherStudy;
+    if(s&&ranks.indexOf(s.target)<=rank(l)){delete l.flags.furtherStudy;return;}
+    if(s&&!s.phase)s.phase='enrolled';return s;}
   function active(l){return !!normalize(l)||l.flags.studyReducedAge===l.age;}
   function begin(l){const targetDegree=target(l);if(!targetDegree)return '';l.flags.furtherStudy={phase:'prep',startAge:l.age,examAge:l.age+1,finishAge:l.age+4,target:targetDegree};return targetDegree;}
   function year(l,log){

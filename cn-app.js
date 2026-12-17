@@ -76,8 +76,8 @@
       const on=button.dataset.speed==='1';
       button.classList.toggle('on',on);button.setAttribute('aria-pressed',String(on));
     });
-    S.paused=!life.started;save();
-    if(life.started){go('life');processChoices();return;}
+    S.paused=!life.started||life.thread?.handoff===life.age;save();
+    if(life.started){go('life');if(!S.paused)processChoices();return;}
     renderBirth();go('birth');
   }
   function newLife(options={}){
@@ -359,7 +359,7 @@
     const home=birth?f.home:CNFamily.residence(l);
     const studying=['grad','univ','college'].includes(l.edu.stage);
     const academic=window.CNAcademics?.report(l);
-    return `${l.birthVillage||l.birthTown?`<dt>老家</dt><dd>${esc(E.birthplace(l))}</dd>`:''}${l.villageFamily?`<dt>家庭生计</dt><dd>${esc(CNVillageFamily.summary(l))}</dd>`:''}<dt>家庭住处</dt><dd>${esc(home)}${f.estate?.keptVillageHome?' · 家人共同保留老屋':''}</dd><dt>${parentLabel(l,'father')}</dt><dd>${parent('father')}</dd><dt>${parentLabel(l,'mother')}</dt><dd>${parent('mother')}</dd>${birth?`<dt>家庭年可支配收入</dt><dd>约 ${esc(E.money(f.father.unrecorded||f.mother.unrecorded?CNHousehold.currentIncome(l):f.parentHH))}${incomeContext(l)}</dd><dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+'（'+s.age+'岁）').join('、'):'暂时是家里唯一的孩子'}</dd>`:`<dt>学历 / 学习</dt><dd>${esc(studying?l.edu.label:l.eduDone||l.edu.label)}${studying&&l.edu.school?' · '+esc(l.edu.school):''}${l.edu.major?' · '+esc(l.edu.major):''}${academic?' · '+esc(academic):''}</dd><dt>伴侣</dt><dd>${esc(l.spouse?.name||l.partner?.name||'暂无')}${l.spouse?(l.spouse.union==='partnership'?' · 同性伴侣':' · 已婚'):l.partner?.distance?' · 异地 '+esc(l.partner.distance.city):l.partner?l.partner.sex===l.sex?' · 同性恋人':' · 交往中':''}</dd><dt>孩子</dt><dd>${l.kids.length?l.kids.map(k=>esc(k.name)+(k.wedding?' · 已婚':'')+(k.provided?.house?' · 已置房':'')+(k.provided?.car?' · 有车':'')+(k.adopted?' · 领养':'')+(k.alive===false?'（已故）':'（'+(l.age-k.birthAge)+'岁）')+(k.interest?' · '+esc(k.interest):'')+(k.nextStep?' · '+esc(CNFamily.childStatus(k)):'')+(k.alive!==false&&l.age-k.birthAge<18&&k.know!=null?' · 知识 '+k.know+' · 社交 '+k.social:'')).join('、'):'暂无'}</dd>${l.kids.some(k=>k.grandchild)?`<dt>孙辈</dt><dd>${l.kids.filter(k=>k.grandchild).map(k=>esc(k.grandchild.name)+'（'+(l.age-k.grandchild.birthAge)+'岁）').join('、')}</dd>`:''}<dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+(s.alive===false?'（已故）':'（'+(s.age+l.age)+'岁）')).join('、'):'暂无'}</dd>${parentCare?`<dt>父母照护</dt><dd>${esc(parentCare)}</dd>`:''}<dt>联系人</dt><dd>${l.friends.filter(p=>l.age>=CNSociety.firstSeen(p)&&!CNSociety.isPartnerContact(l,p)).map(p=>esc(CNSociety.personLabel(p,l))+(p.alive?'':'（已故）')).join('、')||'还在慢慢认识世界'}</dd><dt>兴趣</dt><dd>${esc(l.hobbies.join('、')||'慢慢探索中')}</dd>${l.age>=6?`<dt>生活重心</dt><dd>${esc(l.focus)}</dd>`:''}`}`;
+    return `${l.birthVillage||l.birthTown?`<dt>老家</dt><dd>${esc(E.birthplace(l))}</dd>`:''}${l.villageFamily?`<dt>家庭生计</dt><dd>${esc(CNVillageFamily.summary(l))}</dd>`:''}<dt>家庭住处</dt><dd>${esc(home)}${f.estate?.keptVillageHome?' · 家人共同保留老屋':''}</dd><dt>${parentLabel(l,'father')}</dt><dd>${parent('father')}</dd><dt>${parentLabel(l,'mother')}</dt><dd>${parent('mother')}</dd>${birth?`<dt>家庭年可支配收入</dt><dd>约 ${esc(E.money(f.father.unrecorded||f.mother.unrecorded?CNHousehold.currentIncome(l):f.parentHH))}${incomeContext(l)}</dd><dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+'（'+s.age+'岁）').join('、'):'暂时是家里唯一的孩子'}</dd>`:`<dt>学历 / 学习</dt><dd>${esc(studying?l.edu.label:l.eduDone?CNEconomy.completedDegree(l):l.edu.label)}${studying&&l.edu.school?' · '+esc(l.edu.school):''}${l.edu.major?' · '+esc(l.edu.major):''}${academic?' · '+esc(academic):''}</dd><dt>伴侣</dt><dd>${esc(l.spouse?.name||l.partner?.name||'暂无')}${l.spouse?(l.spouse.union==='partnership'?' · 同性伴侣':' · 已婚'):l.partner?.distance?' · 异地 '+esc(l.partner.distance.city):l.partner?l.partner.sex===l.sex?' · 同性恋人':' · 交往中':''}${l.partner&&CNFamily.partnerHome(l)?'<br>'+esc(CNFamily.partnerHome(l).text):''}</dd><dt>孩子</dt><dd>${l.kids.length?l.kids.map(k=>esc(k.name)+(k.wedding?' · 已婚':'')+(k.provided?.house?' · 已置房':'')+(k.provided?.car?' · 有车':'')+(k.adopted?' · 领养':'')+(k.alive===false?'（已故）':'（'+(l.age-k.birthAge)+'岁）')+(k.interest?' · '+esc(k.interest):'')+(k.nextStep?' · '+esc(CNFamily.childStatus(k)):'')+(k.alive!==false&&l.age-k.birthAge<18&&k.know!=null?' · 知识 '+k.know+' · 社交 '+k.social:'')).join('、'):'暂无'}</dd>${l.kids.some(k=>k.grandchild)?`<dt>孙辈</dt><dd>${l.kids.filter(k=>k.grandchild).map(k=>esc(k.grandchild.name)+'（'+(l.age-k.grandchild.birthAge)+'岁）').join('、')}</dd>`:''}<dt>兄弟姐妹</dt><dd>${f.siblings.length?f.siblings.map(s=>esc((s.sei||l.name.sei)+s.name)+(s.alive===false?'（已故）':'（'+(s.age+l.age)+'岁）')).join('、'):'暂无'}</dd>${parentCare?`<dt>父母照护</dt><dd>${esc(parentCare)}</dd>`:''}<dt>联系人</dt><dd>${l.friends.filter(p=>l.age>=CNSociety.firstSeen(p)&&!CNSociety.isPartnerContact(l,p)).map(p=>esc(CNSociety.personLabel(p,l))+(p.alive?'':'（已故）')).join('、')||'还在慢慢认识世界'}</dd><dt>兴趣</dt><dd>${esc(l.hobbies.join('、')||'慢慢探索中')}</dd>${l.age>=6?`<dt>生活重心</dt><dd>${esc(l.focus)}</dd>`:''}`}`;
   }
 
   function personIntro(life){
@@ -506,20 +506,20 @@
   function replayLinks(life){
     const cast=CNThreads.cast(life);
     if(!cast.length)return '';
-    const main=cast.filter(person=>['aunt','cook','parent','child','partner'].includes(person.kind));
-    const others=cast.filter(person=>!main.includes(person));
-    const card=person=>`<button type="button" class="cn-perspective" data-person="${esc(person.id)}">
-      <b>${esc(person.name)}</b> <span>${esc(person.role)} · ${person.year} 年生</span><small>${esc(person.detail)}</small></button>`;
-    return `<section class="cn-replay"><h3>换个人，回去看看</h3><p class="small muted">保留这一生的记录。选一个认识的人，从对方的日子里重新走一遍。${main.some(p=>p.kind==='child')?'选儿女接着玩，等父母都走了，家里的房子和存款会折成现金分给儿女。':''}</p>
-      <div class="cn-cast">${main.sort((left,right)=>Number(['cook','aunt'].includes(right.kind))-Number(['cook','aunt'].includes(left.kind))).map(card).join('')}</div>
-      ${others.length?`<details><summary>还有 ${others.length} 个人</summary><div class="cn-cast">${others.map(card).join('')}</div></details>`:''}</section>`;
+    const current=cast.filter(p=>!p.rewind).sort((a,b)=>Number(b.kind==='child')-Number(a.kind==='child'));
+    const earlier=cast.filter(p=>p.rewind);
+    const card=p=>`<button type="button" class="cn-perspective" data-person="${esc(p.id)}">
+      <b>${esc(p.name)}</b> <span>${esc(p.role)} · ${p.age} 岁</span><small>${p.rewind?'回到':'接着玩 · '}${p.at} 年</small></button>`;
+    return `<section class="cn-replay"><h3>换个人，接着过</h3><p class="small muted">保留这一生的记录。之前没记下的经历由游戏模拟。${current.some(p=>p.kind==='child')?'选儿女接着玩，等父母都走了，再分家里的房子和存款。':''}</p>
+      <div class="cn-cast">${current.map(card).join('')}</div>
+      ${earlier.length?`<details ${current.length?'':'open'}><summary>回到相识的那一年</summary><div class="cn-cast">${earlier.map(card).join('')}</div></details>`:''}</section>`;
   }
   function renderEnd(l){const surname=E.nameOf(l),choiceCount=l.choices.length,stars=l.log.filter(e=>e.star).length;
     $('#endBody').innerHTML=`<p class="eyebrow">我的人生簿</p>${CN_PIXEL.pixelChar(l)}<h2>${esc(surname)}</h2><div class="end-age">${l.deathAge}<span style="font-size:20px"> 岁</span></div><p class="muted">${l.born.y}—${l.year} · 出生于${esc(E.birthplace(l))}</p><blockquote>${esc(CNViews.highlight(l))}</blockquote><p class="cn-biography">${esc(CNViews.biography(l))}</p>${CNViews.recollections(l)}${replayLinks(l)}<div class="cn-end-stats"><div><b>${choiceCount}</b><small>做过的决定</small></div><div><b>${l.trail.length}</b><small>人生停靠的地方</small></div><div><b>${stars}</b><small>收藏的瞬间</small></div></div><div class="starts"><button class="cta" id="endNew">再活一生</button><button class="ghost" id="endReview">回看记录</button>${l.log.some(row=>row.c==='history')?'<button class="ghost" id="endChronicle">我经历的年代</button>':''}<button class="ghost" id="endCard">保存人生卡片</button><button class="ghost" id="endAlbum">下载人生册</button><button class="ghost" id="endExport">导出存档 JSON</button></div><p class="small muted">人生册可离线阅读和打印。导出的 JSON 可以在另一台设备上打开。</p>`;
     window.CNTheatre?.end(l);
     for(const button of $$('#endBody [data-person]')){
       button.onclick=()=>{
-        try{startFresh(CNThreads.start(l,button.dataset.person,seed()));}
+        try{startFresh(CNThreads.continueAt(l,button.dataset.person));}
         catch(error){toast(error.message||'暂时打不开这段人生。');}
       };
     }

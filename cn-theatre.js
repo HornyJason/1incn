@@ -6,7 +6,7 @@
   function hint(f){
     const home=G.CNBook.rooms[f.kind]||'家里';
     if(['inside','dorm','away'].includes(f.kind))return home;
-    if(f.kind==='owned')return ({old:'老城步梯房',outer:'郊区三居',metro:'地铁口两居'}[f.area]||{villa:'小院',yard:'自建小院',flat:'大平层',small:'两居室',family:'三居室'}[f.size]||'婚房');
+    if(f.kind==='owned')return ({old:'老城步梯房',outer:'郊区三居',metro:'地铁口两居'}[f.area]||{villa:'花园别墅',yard:'自建小院',flat:'大平层',small:'两居室',family:'三居室'}[f.size]||'婚房')+(f.decor?' · 已翻新':'');
     if(f.kind==='family'&&f.place==='village')return f.decor?'翻新过的老屋':'老家小院';
     return home;
   }

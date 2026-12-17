@@ -55,7 +55,17 @@
       const met=G.CNSociety.firstSeen(friend);
       if(met<=source.age)add(friend.id,'friend',friend.name,friend.sex,friend.ageDiff,friend.role,met,'回到你们相识的那年');
     }
-    return roles;
+    for(const role of roles){
+      const index=Number(role.id.split('-')[1]);
+      const person=role.kind==='parent'?source.fam[role.id]:role.kind==='child'?source.kids[index]:
+        role.kind==='sibling'?source.fam.siblings[index]:source.friends.find(p=>p.name===role.name);
+      const current=source.year-role.year;
+      // 已故的人只回到两段人生交会的那年。
+      role.rewind=person?.alive===false||current>=115;
+      role.age=role.rewind?role.met+role.difference:current;
+      role.at=role.year+role.age;
+    }
+    return roles.filter(r=>r.age>=0&&r.age<115);
   }
 
   function originNote(source,role){
@@ -239,6 +249,111 @@
     if(role.kind==='parent')linked.started=true;
     return linked;
   }
+  // 回填只对这个实例有效，读档、接手和普通自动游玩都走正常寿命规则。
+  const filling=new WeakMap();
+  const knownFamily=l=>filling.get(l)?.mate;
+  function recordedYear(l,log){
+    const past=filling.get(l);
+    if(!past?.child||l.age<18)return;
+    const {child:k,mate}=past,g=k.grandchild;
+    if(mate&&l.year===(k.wedding?.year??g.year-1)&&!l.spouse){
+      l.partner=null;l.romance={count:l.romance?.count||0};
+      l.spouse={name:mate.name,sex:mate.sex,ageDiff:mate.ageDiff,alive:true,marriedAge:l.age};
+      G.CNWealth.join(l,log);
+      log(l,'family','这一年，你和'+mate.name+'结了婚。');
+    }
+    if(g&&l.year===g.year){
+      l.kids.push({name:g.name,sex:g.sex,birthAge:l.age,alive:true});
+      G.CNFamily.normalize(l);
+      log(l,'family',g.name+'出生了。');
+    }
+    const house=k.provided?.house,car=k.provided?.car;
+    if(house?.year===l.year&&house.amount>0&&l.properties.length<5){
+      // 旧记录里婚礼当年给付的可能只是首付，不能一律变成全款房。
+      const full=house.paidInFull??(house.year!==k.wedding?.year);
+      if(full){
+        const home={...G.CNEconomy.address(l),id:'home-'+(++l.assetSerial),size:'small',name:'普通两居',value:house.amount,
+          purchasePrice:house.amount,purchaseYear:l.year,use:l.house?'vacant':'self',loan:null};
+        l.properties.push(home);G.CNAssets.sync(l);l.done.housing=true;
+        if(home.use==='self')l.flags.livesWithParents=false;
+        log(l,'family','家里帮你买的两居室交房了。');
+      }else{
+        l.savings+=house.amount;
+        log(l,'family','家里给你转来 '+G.CNEngine.money(house.amount)+'，留着付首付。');
+      }
+    }
+    if(car?.year===l.year&&car.amount>0&&!l.car){
+      const model=G.CNPrices.cars(l).find(c=>c.id===(car.year===k.wedding?.year?'used':'compact'));
+      if(model){
+        l.car={...model,paint:'ivory',value:car.amount,purchasePrice:car.amount,purchaseYear:l.year};
+        log(l,'family','家里帮你买了辆'+model.name+'。');
+      }
+    }
+  }
+  function childHistory(l,k,age){
+    const e=G.CNEngine,step=k.nextStep;
+    e.runAuto(l,Math.min(17,age));
+    if(k.interest&&!l.hobbies.includes(k.interest))l.hobbies.push(k.interest);
+    for(const key of ['know','social'])if(Number.isFinite(k[key]))l.stats[key]=k[key];
+    if(!step||age<18)return;
+    l.done.further=true;
+    e.runAuto(l,18);
+    const [subject,trade,job]=G.CNFamily.childPath(step);
+    const study=step.route==='study',training=step.route==='apprentice',college=step.tier==='专科';
+    l.job=null;l.income=0;delete l.flags.earlyWork;
+    l.employment={pending:null,search:null,history:[]};
+    l.eduDone=k.schoolTrack==='中职'?'中职':'高中';
+    l.edu={stage:'work',label:'准备工作',admission:{phase:'done',route:k.schoolTrack==='中职'?'voc':'hs'}};
+    if(study){
+      l.flags.degree=college?'大专':'本科';
+      l.flags.gradAge=step.delayed?23:22;
+      l.done.major=true;l.done.postgrad=!!step.completed;
+      Object.assign(l.edu,{stage:college?'college':'univ',major:subject,school:step.school||'大学',tier:step.tier,
+        label:l.flags.degree+'在读',funding:{startAge:18,yearsWorked:0}});
+      append(l,'school','你被'+l.edu.school+'录取，学的是'+subject+'。');
+      if(!step.completed)return;
+      e.runAuto(l,l.flags.gradAge-1);
+      // 上一局已记录毕业，最后一年不能再随机判定肄业。
+      l.edu.funding.delayed=true;
+      e.runAuto(l,l.flags.gradAge);
+    }else if(training){
+      G.CNCareer.hire(l,{title:trade+'学徒',kind:'skilled',income:Math.round(G.CNEconomy.profile(l).wage*.55)});
+      if(!step.completed)return;
+      e.runAuto(l,20);
+    }
+    if(k.pref&&k.city)G.CNCareer.relocate(l,k.pref,k.city);
+    G.CNCareer.hire(l,{title:job,kind:study?'college':'skilled',income:Math.round(G.CNEconomy.profile(l).wage*(study?1:.8))});
+    append(l,'work','你在'+l.city+'做起了'+job+'。');
+  }
+  function continueAt(source,id,nonce=0){
+    const role=cast(source).find(row=>row.id===id);
+    if(!role)throw Error('找不到这段人生。');
+    const l=start(source,id,nonce),e=G.CNEngine;
+    const child=role.kind==='child'?source.kids[Number(id.split('-')[1])]:null;
+    const mate=child&&G.CNRaising.childPartner(source,child);
+    const grandchild=child?.grandchild;
+    const knownChild=child&&{...child,grandchild:grandchild&&{...grandchild,year:source.born.y+grandchild.birthAge}};
+    l.started=true;
+    filling.set(l,{child:knownChild,mate:mate&&{...mate,ageDiff:mate.age-(source.year-l.born.y)}});
+    try{
+      if(child)childHistory(l,child,role.age);
+      e.runAuto(l,role.age);
+    }finally{filling.delete(l);}
+    if(!l.alive||l.year!==role.at)throw Error('没能接上这一年，请重新选择角色。');
+    if(!role.rewind){
+      if(l.spouse?.name===l.thread.source){G.CNWealth.leave(l,true,append);l.spouse=null;}
+      if(l.partner?.name===l.thread.source)l.partner=null;
+      for(const p of l.friends)if(p.name===l.thread.source){p.alive=false;p.deathAge=source.age;}
+      if(role.kind==='parent'){
+        const child=l.kids.find(p=>p.name===l.thread.source);
+        if(child){child.alive=false;child.deathAge=source.age;}
+      }
+    }
+    l.thread.handoff=l.age;
+    append(l,'family',l.year+' 年，你是'+e.nameOf(l)+'，今年 '+l.age+' 岁。'+(role.rewind?'这一年，你和'+l.thread.source+'的故事刚开始。':l.thread.source+'在这一年离世。'));
+    G.CNBook?.capture(l);
+    return e.hydrate(e.serialize(l));
+  }
   function append(life,category,text,tone='neutral'){
     life.log.push({age:life.age,year:life.year,c:category,tone,t:text});
   }
@@ -247,6 +362,7 @@
     return G.CNSociety.addContact(life,'other-life',role,{sex:link.sourceSex,name:link.source,ageDiff:life.born.y-link.sourceYear});
   }
   function year(life,log){
+    recordedYear(life,log);
     const link=life.thread;
     if(link&&life.age===link.sharedAge){
       if(link.kind==='sibling')contact(life,link.sourceSex==='F'?'妹妹':'弟弟');
@@ -431,5 +547,5 @@
     life.done[decision.id]=true;
     return true;
   }
-  G.CNThreads={random,cast,start,lastLinkedYear,division,parentSchedule,restoreLegacy,year,decisions,referrals,valid,optional,pass};
+  G.CNThreads={random,cast,start,continueAt,knownFamily,catchingUp:l=>filling.has(l),lastLinkedYear,division,parentSchedule,restoreLegacy,year,decisions,referrals,valid,optional,pass};
 })(typeof window!=='undefined'?window:globalThis);

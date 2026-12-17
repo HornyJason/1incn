@@ -4,6 +4,7 @@
   const draw=(l,s)=>G.CNQueer.draw(l.seed,s),money=n=>G.CNEngine.money(n);
   const activeKids=(l,billing=false)=>l.kids.filter(k=>{
     if(k.alive===false)return false;
+    if(k.adopted&&k.joinedAge-k.birthAge>=7)return false;
     const end=k.adopted?Math.max(6,(k.joinedAge??k.birthAge)-k.birthAge+1):3;
     return l.age-k.birthAge<end+Number(billing);
   });

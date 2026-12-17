@@ -109,8 +109,14 @@ if(typeof module!=='undefined'&&module.exports&&!globalThis.CNPrices){require('.
       l.age<18&&['hs','voc'].includes(stage);
     const fallback=stage==='baby'?'未入学':stage==='elem'?'小学':
       junior?'初中':'高中';
-    const degree=l.eduDone||(!inSchool?l.flags.degree:'')||fallback;
-    return /^(专科|高职)$/.test(degree)?'大专':degree;
+    const completed=l.edu.funding?.outcome==='completed';
+    const awarded=completed?(l.edu.graduate?'硕士':l.edu.tier==='专科'?'大专':l.edu.tier?'本科':''):'';
+    const order=['未入学','小学','初中','高中','中职','大专','本科','硕士','博士'];
+    const aliases={'专科':'大专','高职':'大专','大学专科':'大专','普通本科':'本科','大学本科':'本科','本科毕业':'本科','硕士研究生':'硕士','博士研究生':'博士'};
+    const records=[l.eduDone,l.flags.lastStudyDegree,awarded];
+    if(!inSchool&&l.edu.funding?.outcome!=='unfinished')records.push(l.flags.degree);
+    return records.map(d=>Object.hasOwn(aliases,d)?aliases[d]:d)
+      .reduce((best,d)=>order.indexOf(d)>order.indexOf(best)?d:best,'')||fallback;
   }
   const degreePay={
     '中职':{basic:.025,skilled:.10,college:0},

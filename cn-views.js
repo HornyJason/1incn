@@ -30,7 +30,8 @@
     const degree=l.age>=18&&(degreeTitle||ongoing)?button(ongoing?ongoing.phase==='prep'?'半工半读备考中 · 明年查分':`半工半读在读 · ${ongoing.finishAge} 岁结业`:
       '在职升'+degreeTitle+' · '+m(price(20000)),'study',{id:'degree'},
       '支付 '+m(price(20000))+' 备考和学习，期间工作收入按七成领取。明年查分，通过后再读三年，毕业后可应聘新学历对应的岗位。',unavailable):'';
-    const courses='<h4>读书与深造</h4><div class="mopts">'+reading+degree+'</div>';
+    const record=l.age>=18?'<p class="small muted">已取得学历 · '+esc(G.CNEconomy.completedDegree(l))+(l.edu.funding?.outcome==='unfinished'?'（上次离校时未毕业）':'')+'</p>':'';
+    const courses='<h4>读书与深造</h4>'+record+'<div class="mopts">'+reading+degree+'</div>';
     if(l.age<18){
       const planned=l.actions.find(a=>a.age===l.age);
       const freeTime=planned
@@ -138,6 +139,7 @@
     if(l.age<18)return personal;
     return [...personal,
       {id:'work',label:'工作迁居',render:()=>workSpending(l)},
+      ...(G.CNLiving?[{id:'business',label:'创业',render:()=>G.CNLiving.options(l,assetButton,'business')}]:[]),
       {id:'money',label:'资金',render:page=>funds(l,page)},
       {id:'family',label:'家人',render:()=>familySpending(l)}
     ];
@@ -166,8 +168,10 @@
     const plan=family.planning(l);
     const planning=plan?'<article class="cn-asset-card"><b>生育打算</b><p>'+esc(plan.reason||'两个人一起商量。可能没怀上，孩子出生后要安排照护。')+'</p>'+
       button(plan.label,'tryChild',{},'这次就跟对方商量。要是没怀上，隔两年才能再试。',!!plan.reason)+'</article>':'';
-    const adoption=l.age>=30&&l.age<=55?`<h4>迎接新的家人</h4><div class="mopts">${button(l.kinship.adoption?'领养申请审核中':'开始办理领养','adopt',{},'预留 '+m(G.CNPrices.cost(l,2000))+' 用于材料与出行，等待明年的审核消息。',!l.alive||l.savings<G.CNPrices.cost(l,2000)||!!l.kinship.adoption||l.flags.adoptionYear===l.age||l.kids.filter(k=>k.alive!==false).length>=3)}</div>`:'';
-    return (childcare?`<h4>育儿安排</h4><div class="cn-asset-status"><b>${esc(childcare)}</b></div>`:'')+(care?`<h4>父母照护</h4><div class="cn-asset-status"><b>${esc(care)}</b></div>`:'')+parentHosting(l)+planning+(G.CNLiving?.options(l,button,'family')||'')+services(l,true)+adoption+`<details class="cn-move"><summary>包一份红包</summary><p class="small muted">按预算表达心意，每年可给同一个人送一次日常红包。</p>${family.recipients(l).map(p=>`<article class="cn-asset-card"><b>${esc(p.label)}</b><div class="cn-asset-actions">${family.amounts(l).map(amount=>button(E.money(amount),'gift',{id:p.id,amount},`给${p.label}包 ${E.money(amount)} 红包。`,!l.alive||l.savings<amount||l.kinship.gifts.some(g=>g.age===l.age&&g.to===p.id&&g.occasion==='日常心意'))).join('')}</div></article>`).join('')||'<p>暂时没有可以送红包的人。</p>'}</details>`;
+    const application=G.CNFamily.adoptionPlan(l);
+    const info='申请时孩子 '+application.min+' 至 '+application.max+' 岁。材料和路费共 '+m(application.fee)+'，明年出结果。';
+    const adoption=`<h4>领养孩子</h4><div class="mopts">${button(l.kinship.adoption?'领养申请审核中':'开始办理领养','adopt',{},info,!l.alive||!!application.reason)}</div><p class="small muted">${esc(application.reason||info)}</p>`;
+    return (childcare?`<h4>育儿安排</h4><div class="cn-asset-status"><b>${esc(childcare)}</b></div>`:'')+(care?`<h4>父母照护</h4><div class="cn-asset-status"><b>${esc(care)}</b></div>`:'')+parentHosting(l)+planning+adoption+(G.CNLiving?.options(l,button,'family')||'')+services(l,true)+`<details class="cn-move"><summary>包一份红包</summary><p class="small muted">按预算表达心意，每年可给同一个人送一次日常红包。</p>${family.recipients(l).map(p=>`<article class="cn-asset-card"><b>${esc(p.label)}</b><div class="cn-asset-actions">${family.amounts(l).map(amount=>button(E.money(amount),'gift',{id:p.id,amount},`给${p.label}包 ${E.money(amount)} 红包。`,!l.alive||l.savings<amount||l.kinship.gifts.some(g=>g.age===l.age&&g.to===p.id&&g.occasion==='日常心意'))).join('')}</div></article>`).join('')||'<p>暂时没有可以送红包的人。</p>'}</details>`;
   }
   function assetInventory(l){
     const totals=E.assetTotals(l),offers=E.assetOptions(l),adult=l.alive&&l.age>=18;
@@ -295,7 +299,7 @@
       ${w.transfers.slice(-4).reverse().map(t=>`<small>${l.born.y+t.age} 年 · ${esc(t.label)} · 可用 ${m(t.available)}</small>`).join('<br>')}</details>`:'';
     if(page==='bills')return nav+inheritance(l)+settings+budget(l);
     if(page==='overview'&&G.CNLocal.isDependent(l))return nav+inheritance(l)+budget(l);
-    if(page==='homes')return nav+(G.CNLiving?.properties(l,homeOffer)||'')+G.CNWealth.options(l,assetButton,'home')+assetInventory(l);
+    if(page==='homes')return nav+(G.CNLiving?.options(l,assetButton,'fit')||'')+(G.CNLiving?.properties(l,homeOffer)||'')+G.CNWealth.options(l,assetButton,'home')+assetInventory(l);
     if(page==='cars')return nav+carsPage(l);
     if(page==='invest')return nav+`<h4>未还借款 · ${m(l.debt)}</h4><div class="cn-budget">${row('房贷及住房欠款',l.debt-(l.car?.credit?.balance||0)-(w?.otherDebt||0)-l.studentDebt-(l.divisionDue||0))}${row('房车折价款',l.divisionDue||0)}${row('车贷',l.car?.credit?.balance||0)}${row('教育借款',l.studentDebt)}${row('伴侣借款',w?.otherDebt||0)}</div>`+investmentSpending(l)+(G.CNMarket?.view(l)||'');
     return nav+inheritance(l)+(l.divisionDue?'<p>尚欠房车折价款 '+m(l.divisionDue)+'，每年最多拿四成存款偿还。</p>':'')+(G.CNLiving?.options(l,assetButton)||'')+`<section class="cn-totals"><small>${l.year} 年 · ${esc(l.city)} · ${w?'家庭':'个人'}净资产</small><strong>${m(total.netWorth)}</strong>

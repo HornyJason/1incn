@@ -109,7 +109,8 @@ for(const [option,mode] of ['apart','near'].entries()){
 }
 // A birth after the annual settlement is paid exactly once. The next two
 // payments do not depend on the historical calendar having a row that year.
-const infant=engine.runAuto(create(4651,1999,{settlement:'town',pref:'河南省'}),27);
+// 4651 can now move into the partner’s family home and has a different birth year.
+const infant=engine.runAuto(create(4932,1999,{settlement:'town',pref:'河南省'}),27);
 const child=engine.pendingDecisions(infant)[0];
 assert.equal(child.id,'children');
 engine.resolve(infant,child,0);
